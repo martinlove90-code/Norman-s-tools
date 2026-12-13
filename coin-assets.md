@@ -1,9 +1,10 @@
 # 擲硬幣圖片素材
 
-使用內建 `image_gen` 生成，正反面各生成一張透明背景 PNG，原始檔已複製至專案根目錄。
+使用內建 `image_gen` 生成，正反面各生成一張透明背景 PNG，原始檔保存於 `assets-src/` 目錄。
 
-- 正面：`coin-10-heads.png`
-- 反面：`coin-10-tails.png`
+- 原始正面：`assets-src/coin-10-heads.png`
+- 原始反面：`assets-src/coin-10-tails.png`
+- 頁面載入使用壓縮版本 `coin-10-heads.webp`、`coin-10-tails.webp`：640 × 640、品質 86%、保留透明背景，合計 234,242 位元組。原始 PNG 合計 6,236,257 位元組；壓縮版本減少約 96.2% 傳輸量。
 - 使用頁面：`CoinFlip.html`
 - 外觀參考：[中央銀行：中華民國建國一百年流通拾圓硬幣](https://www.cbc.gov.tw/public/data/issue/money/A2/100th10.htm)。圖片為生成的遊戲素材。
 

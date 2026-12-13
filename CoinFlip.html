@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>擲硬幣・新臺幣 10 元</title>
-    <link rel="stylesheet" href="theme.css">
+    <link rel="preload" as="image" href="coin-10-heads.webp" type="image/webp" fetchpriority="high">
+    <link rel="preload" as="image" href="coin-10-tails.webp" type="image/webp" fetchpriority="high">
     <style>
         .coin-tool { width: 100%; max-width: 640px; text-align: center; }
         .coin-tool h1 { margin-bottom: 8px; }
@@ -26,6 +27,7 @@
         .coin-stats strong { display: block; font-size: 1.5rem; color: var(--text-main); }
         @media (max-width: 400px) { .coin-stage { height: 290px; } .coin { width: 220px; } }
     </style>
+    <link rel="stylesheet" href="theme.css">
 </head>
 <body class="tool-page">
     <nav class="site-header" aria-label="網站導覽">
@@ -37,8 +39,8 @@
         <p>新臺幣 10 元｜正面：人像・反面：10 圓</p>
         <div class="coin-stage" aria-hidden="true">
             <div id="coin" class="coin">
-                <div class="coin-face"><img src="coin-10-heads.png" alt="" width="1254" height="1254"></div>
-                <div class="coin-face coin-back"><img src="coin-10-tails.png" alt="" width="1254" height="1254"></div>
+                <div class="coin-face"><img src="coin-10-heads.webp" alt="" width="640" height="640" decoding="async" fetchpriority="high"></div>
+                <div class="coin-face coin-back"><img src="coin-10-tails.webp" alt="" width="640" height="640" decoding="async" fetchpriority="high"></div>
             </div>
         </div>
         <div id="coinResult" role="status" aria-live="polite">正在載入硬幣…</div>

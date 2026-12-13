@@ -13,12 +13,12 @@ function payload(overrides = {}) {
         result: 'success', base_code: 'TWD',
         time_last_update_unix: (now - 3 * hour) / 1000,
         time_next_update_unix: (now + 21 * hour) / 1000,
-        rates: { TWD: 1, JPY: 5, KRW: 40, CNY: 0.2, THB: 1.1 },
+        rates: { TWD: 1, JPY: 5, KRW: 40, CNY: 0.2, THB: 1.1, MYR: 0.14 },
         ...overrides
     };
 }
 
-test('all 25 currency pairs convert via a common base and round-trip correctly', () => {
+test('all 36 currency pairs convert via a common base and round-trip correctly', () => {
     const rates = payload().rates;
     for (const { code: from } of currencies) for (const { code: to } of currencies) {
         const converted = convert(1234.56, from, to, rates);
@@ -29,6 +29,7 @@ test('all 25 currency pairs convert via a common base and round-trip correctly',
     assert.equal(convert(1000, 'JPY', 'TWD', rates), 200);
     assert.equal(convert(1000, 'KRW', 'JPY', rates), 125);
     assert.equal(convert(1000, 'CNY', 'THB', rates), 5500);
+    assert.equal(convert(1000, 'TWD', 'MYR', rates), 140);
 });
 
 test('amount validation accepts zero and decimals but rejects malformed or excessive amounts', () => {

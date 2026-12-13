@@ -1,11 +1,11 @@
 # 紅色半月筊杯素材與判讀
 
-使用內建 image_gen 生成兩張透明背景 PNG，已複製至專案根目錄供 `Jiaobei.html` 使用。
+使用內建 image_gen 生成兩張透明背景 PNG，原始檔保存於 `assets-src/` 目錄。
 
-- 平面：`jiaobei-flat.png`
-- 凸面：`jiaobei-convex.png`
+- 原始平面：`assets-src/jiaobei-flat.png`
+- 原始凸面：`assets-src/jiaobei-convex.png`
 
-頁面載入使用壓縮版本 `jiaobei-flat.webp`、`jiaobei-convex.webp`：640 × 640、品質 85%、保留透明背景，合計 99,612 位元組。原始 PNG 保留，合計 2,045,661 位元組；壓縮版本減少約 95.1% 傳輸量。
+頁面載入使用壓縮版本 `jiaobei-flat.webp`、`jiaobei-convex.webp`：640 × 640、品質 85%、保留透明背景，合計 99,612 位元組。原始 PNG 保留於 `assets-src/`，合計 2,045,661 位元組；壓縮版本減少約 95.1% 傳輸量。
 
 ## 判讀參考
 

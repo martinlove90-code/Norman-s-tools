@@ -4,7 +4,8 @@ const CurrencyConverter = (() => {
         { code: 'JPY', name: '日幣' },
         { code: 'KRW', name: '韓圜' },
         { code: 'CNY', name: '人民幣' },
-        { code: 'THB', name: '泰銖' }
+        { code: 'THB', name: '泰銖' },
+        { code: 'MYR', name: '馬來西亞令吉' }
     ];
     const endpoint = 'https://open.er-api.com/v6/latest/TWD';
     const maxAmount = 1e12;

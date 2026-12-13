@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>五幣匯率換算・安姆工具箱</title>
+    <title>六幣匯率換算・安姆工具箱</title>
     <style>
         .currency-tool { width: 100%; max-width: 820px; }
         .currency-tool .intro { text-align: center; margin: -12px 0 28px; }
@@ -42,8 +42,8 @@
         <a href="index.html" class="back-link">← 返回控制台</a>
     </nav>
     <main class="container currency-tool">
-        <h1>💱 五幣匯率換算</h1>
-        <p class="intro">輸入一筆金額，即時換算新台幣、日幣、韓圜、人民幣與泰銖。</p>
+        <h1>💱 六幣匯率換算</h1>
+        <p class="intro">輸入一筆金額，即時換算新台幣、日幣、韓圜、人民幣、泰銖與馬來西亞令吉。</p>
         <div class="currency-inputs">
             <div class="currency-field">
                 <label for="currencyAmount">換算金額</label>
@@ -57,11 +57,12 @@
                     <option value="KRW">韓圜 KRW</option>
                     <option value="CNY">人民幣 CNY</option>
                     <option value="THB">泰銖 THB</option>
+                    <option value="MYR">馬來西亞令吉 MYR</option>
                 </select>
             </div>
         </div>
         <p id="amountError" role="status" aria-live="polite"></p>
-        <dl id="currencyResults" class="currency-results" aria-label="五種幣別換算結果" aria-live="polite" aria-atomic="true"></dl>
+        <dl id="currencyResults" class="currency-results" aria-label="六種幣別換算結果" aria-live="polite" aria-atomic="true"></dl>
         <section class="currency-source" aria-label="匯率資料狀態">
             <div class="currency-status-row">
                 <p id="rateStatus" role="status" aria-live="polite">正在取得匯率…</p>
