@@ -1,175 +1,244 @@
-body {
-     display: flex;
-     flex-direction: column;
-     align-items: center;
-     justify-content: center;
-     min-height: 100vh;
-     margin: 0;
-     background-color: #000011;
-     color: #ffffff;
-     font-family: 'Arial', sans-serif;
-     overflow: visible; /* 允許溢出以顯示固定定位的控制按鈕 */
-     position: relative;
- }
+.shooter-page .game-header {
+    max-width: 820px;
+    width: 100%;
+    text-align: center;
+    margin-bottom: 12px;
+}
+
+.shooter-page .game-header h1 {
+    margin-bottom: 14px;
+}
+
+.hud-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+body.tool-page.shooter-page .hud-chip,
+body.tool-page.shooter-page #score-display,
+body.tool-page.shooter-page #lives-display {
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 0.9rem;
+    color: #94a3b8;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-variant-numeric: tabular-nums;
+}
+
+.hud-chip strong {
+    color: #f8fafc;
+    font-weight: 700;
+}
+
+#game-controls {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+#game-controls button {
+    min-width: 112px;
+}
+
+#bomb-button {
+    background: linear-gradient(135deg, #f59e0b, #ea580c);
+    color: #fff;
+    border-color: rgba(251, 191, 36, 0.5);
+}
+
+#bomb-button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.stage-wrap {
+    max-width: 820px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.canvas-shell {
+    position: relative;
+    width: 100%;
+    max-width: 800px;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 20px 50px rgba(2, 6, 23, 0.55);
+}
 
 #gameCanvas {
-     background-color: #000033;
-     border: 2px solid #00aaff;
-     display: block;
-     /* 尺寸由JavaScript動態控制以適應不同螢幕大小 */
-     width: 100%;
-     height: auto;
-     max-width: 800px;
-     max-height: 500px;
- }
+    display: block;
+    width: 100%;
+    height: auto;
+    background: #060b1d;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 18px;
+    box-sizing: border-box;
+    touch-action: none;
+    cursor: crosshair;
+}
 
-#game-info {
-      width: 100%;
-      max-width: 800px;
-      display: flex;
-      justify-content: space-between;
-      padding: 10px 0;
-      font-size: 1.2em;
-      position: relative;
-      z-index: 100;
-      box-sizing: border-box;
- }
+.game-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 24px;
+    text-align: center;
+    background: rgba(6, 11, 29, 0.82);
+    backdrop-filter: blur(6px);
+    z-index: 10;
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 18px !important;
+}
 
+.game-overlay h2 {
+    margin: 0;
+    font-size: clamp(1.35rem, 3.5vw, 1.9rem);
+    color: #38bdf8;
+    letter-spacing: 0.04em;
+}
 
+.game-overlay p {
+    margin: 0;
+    max-width: 560px;
+    color: #cbd5e1;
+    font-size: 0.95rem;
+}
 
-#score-display, #lives-display {
-     padding: 5px 15px;
-     background-color: rgba(0, 0, 0, 0.5);
-     border-radius: 5px;
- }
+.overlay-stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin: 4px 0;
+}
 
-/* Virtual controls styling for mobile touch */
+.overlay-stat {
+    background: rgba(30, 41, 59, 0.9);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 12px;
+    padding: 8px 14px;
+    min-width: 96px;
+}
+
+.overlay-stat span {
+    display: block;
+    font-size: 0.78rem;
+    color: #94a3b8;
+}
+
+.overlay-stat strong {
+    display: block;
+    font-size: 1.2rem;
+    color: #f8fafc;
+}
+
+.overlay-stat.record strong {
+    color: #fbbf24;
+}
+
+.legend-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+    max-width: 480px;
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.75);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    font-size: 0.85rem;
+    color: #e2e8f0;
+    text-align: left;
+}
+
+.controls-hint {
+    font-size: 0.82rem !important;
+    color: #94a3b8 !important;
+    line-height: 1.5;
+}
+
+#start-button {
+    min-width: 180px;
+    padding: 12px 28px;
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+#touch-controls {
+    width: 100%;
+    max-width: 800px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+}
+
 #virtual-controls {
-      position: fixed;
-      bottom: 30px;
-      left: 10px;
-      right: 10px;
-      width: auto;
-      display: flex;
-      justify-content: space-between;
-      padding: 0;
-      box-sizing: border-box;
-      z-index: 1000;
- }
+    display: flex;
+    gap: 12px;
+}
 
 #virtual-controls button {
-     background-color: rgba(0, 170, 255, 0.7);
-     color: white;
-     border: none;
-     width: 60px;
-     height: 60px;
-     font-size: 24px;
-     border-radius: 50%;
-     display: flex;
-     align-items: center;
-     justify-content: center;
-     cursor: pointer;
-     box-shadow: 0 2px 4px rgba(0,0,0,0.3);
- }
+    width: 62px;
+    height: 62px;
+    border-radius: 50%;
+    font-size: 24px;
+    padding: 0;
+    touch-action: none;
+    user-select: none;
+}
 
-#virtual-controls button:active {
-     background-color: rgba(0, 170, 255, 0.9);
- }
-
-/* Optional: hide virtual controls on desktop if desired */
-/* @media (min-width: 768px) {
-      #virtual-controls {
-          display: none;
-      }
-  } */
-
-/* Back to control panel link */
-.back-link {
-      position: absolute;
-      top: 10px;
-      left: 10px;
-      background-color: rgba(0, 170, 255, 0.7);
-      color: white;
-      border: none;
-      padding: 8px 16px;
-      border-radius: 20px;
-      font-size: 14px;
-      cursor: pointer;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.3);
-      z-index: 1001;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
- }
-
-.back-link:hover {
-      background-color: rgba(0, 170, 255, 0.9);
- }
-
-/* Fire button styling and positioning */
 #fire-control {
-     position: relative;
-     z-index: 100;
-     margin-top: 30px;
-     padding: 20px;
-     text-align: center;
- }
+    display: flex;
+    align-items: center;
+}
 
-#fire-button {
-     background-color: rgba(255, 69, 0, 0.9); /* Orange-red */
-     color: white;
-     border: none;
-     width: 100px;
-     height: 100px;
-     font-size: 28px;
-     border-radius: 50%;
-     display: inline-flex;
-     align-items: center;
-     justify-content: center;
-     cursor: pointer;
-     box-shadow: 0 8px 16px rgba(0,0,0,0.6);
-     border: 5px solid rgba(255, 255, 255, 0.5);
-     transition: all 0.1s ease;
-     touch-action: manipulation; /* Better touch handling */
- }
+body.tool-page.shooter-page #fire-button {
+    width: auto;
+    min-width: 132px;
+    height: 56px;
+    padding: 0 22px;
+    border-radius: 999px;
+    font-size: 1rem;
+    font-weight: 700;
+    touch-action: manipulation;
+}
 
-#fire-button:active {
-     background-color: rgba(255, 69, 0, 1);
-     transform: scale(0.95);
- }
+body.tool-page.shooter-page #fire-button[aria-pressed="true"] {
+    background: linear-gradient(135deg, #f97316, #dc2626);
+    border-color: rgba(251, 146, 60, 0.7);
+}
 
-#fire-button:focus {
-     outline: none;
-     box-shadow: 0 0 0 4px rgba(255, 69, 0, 0.7);
- }
+@media (max-width: 560px) {
+    .legend-grid {
+        grid-template-columns: 1fr;
+        font-size: 0.8rem;
+    }
 
-/* Add ripple effect for better touch feedback */
-#fire-button::after {
-     content: '';
-     position: absolute;
-     top: 50%;
-     left: 50%;
-     width: 0;
-     height: 0;
-     background: rgba(255, 255, 255, 0.3);
-     border-radius: 50%;
-     transform: translate(-50%, -50%);
-     transition: width 0.6s ease, height 0.6s ease;
- }
+    .hud-chip {
+        font-size: 0.8rem;
+        padding: 4px 10px;
+    }
 
-#fire-button:active::after {
-     width: 200px;
-     height: 200px;
-     opacity: 0;
- }
-
-body { justify-content: flex-start; box-sizing: border-box; padding: 50px 20px 110px; }
-header { max-width: 800px; width: 100%; text-align: center; }
-main { max-width: 800px; width: 100%; }
-#gameCanvas { box-sizing: border-box; }
-#virtual-controls button { touch-action: none; user-select: none; }
-@media (max-width: 480px) {
-    header h1 { font-size: 1.5rem; }
-    #game-info { font-size: 1rem; flex-wrap: wrap; }
+    .game-overlay {
+        padding: 16px;
+        gap: 8px;
+    }
 }

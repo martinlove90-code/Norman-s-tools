@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>飛空戰鬥機 - Shooter Game</title>
-    <meta name="description" content="免費線上射擊遊戲，操控飛行戰機擊毀敵機，收集分數與獎勵。">
-    <link rel="stylesheet" href="shooter_game.css">
+    <title>飛空戰鬥機・安姆工具箱</title>
+    <meta name="description" content="免費線上街機射擊遊戲，操控星際戰機迎戰多波敵機與關卡頭目，收集武器升級、護盾與 EMP 炸彈。">
+    <link rel="stylesheet" href="shooter_game.css?v=2">
     <link rel="stylesheet" href="theme.css">
 </head>
 <body class="tool-page shooter-page">
@@ -16,36 +16,53 @@
 
     <header class="game-header">
         <h1>🚀 飛空戰鬥機射擊遊戲</h1>
-        <section id="start-screen">
-            <h2>飛空戰鬥機</h2>
-            <p>說明：使用左右箭頭鍵或 A/D 移動，空白鍵發射子彈。</p>
-            <button id="start-button">開始遊戲</button>
-        </section>
+        <div class="hud-bar" id="game-info">
+            <div class="hud-chip" id="score-display" aria-live="polite">分數 <strong>0</strong></div>
+            <div class="hud-chip" id="high-score-display">最高 <strong>0</strong></div>
+            <div class="hud-chip" id="wave-display" aria-live="polite">波次 <strong>1</strong></div>
+            <div class="hud-chip" id="weapon-display">火力 <strong>Lv.1</strong></div>
+            <div class="hud-chip" id="lives-display" aria-live="polite">生命 <strong>❤️❤️❤️</strong></div>
+        </div>
         <div id="game-controls">
-            <button id="pause-button" disabled>暫停</button>
+            <button id="pause-button" type="button" disabled>暫停</button>
+            <button id="bomb-button" type="button" disabled>💣 EMP 炸彈 (<span id="bomb-count">1</span>)</button>
         </div>
     </header>
-    <main>
-        <canvas id="gameCanvas" aria-label="射擊遊戲畫布" role="img" tabindex="0"></canvas>
-        <!-- 新增發射按鈕，放在畫布下方，位於飛機下方 -->
-        <div id="fire-control" style="text-align:center;margin-top:8px;">
-            <button id="fire-button" aria-label="發射子彈">發射</button>
+
+    <main class="stage-wrap">
+        <div class="canvas-shell">
+            <canvas id="gameCanvas" aria-label="射擊遊戲畫布" role="img" tabindex="0"></canvas>
+            <section id="start-screen" class="game-overlay" aria-live="polite">
+                <h2 id="overlay-title">星際攔截任務</h2>
+                <p id="overlay-summary">迎戰多波敵機與關卡頭目，收集道具升級火力、護盾與 EMP 炸彈！</p>
+                <div id="overlay-stats" class="overlay-stats" hidden></div>
+                <div class="legend-grid">
+                    <span>⚡ 火力升級（最高 3 連發）</span>
+                    <span>🛡️ 能量護盾（抵擋傷害）</span>
+                    <span>💣 EMP 炸彈（清屏消彈）</span>
+                    <span>❤️ 修復核心（恢復生命）</span>
+                </div>
+                <p class="controls-hint">鍵盤：方向鍵 / WASD 四向移動・空白鍵射擊・B / Shift 炸彈・P 暫停<br>觸控／滑鼠：直接拖曳畫布移動並自動射擊，或使用下方按鈕</p>
+                <button id="start-button" type="button">開始出擊</button>
+            </section>
         </div>
-        <!-- 虛擬方向鍵，放在畫布下方左右兩側 -->
-        <div id="virtual-controls">
-            <button id="btn-left">←</button>
-            <button id="btn-right">→</button>
+
+        <div id="touch-controls">
+            <div id="virtual-controls">
+                <button id="btn-left" type="button" aria-label="向左移動">←</button>
+                <button id="btn-right" type="button" aria-label="向右移動">→</button>
+            </div>
+            <div id="fire-control">
+                <button id="fire-button" type="button" aria-label="切換自動發射">自動射擊</button>
+            </div>
         </div>
     </main>
-    <section id="game-info">
-        <div id="score-display" aria-live="polite">分數: 0</div>
-        <div id="lives-display" aria-live="polite">生命: ❤️❤️❤️</div>
-    </section>
+
     <noscript>
         為了正常遊玩，請啟用 JavaScript。
     </noscript>
     <script src="storage.js"></script>
     <script src="tool-audio.js"></script>
-    <script src="shooter_game.js" defer></script>
+    <script src="shooter_game.js?v=2" defer></script>
 </body>
 </html>
