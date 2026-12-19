@@ -99,25 +99,27 @@ test('weapon levels 1-7 produce expected patterns (single, twin, spread, continu
     assert.ok(spread[1].vx < 0 && spread[2].vx > 0);
 
     const lv4 = buildPlayerBullets(player, 4);
-    assert.equal(lv4.length, 1);
-    assert.equal(lv4[0].kind, 'laser');
-    assert.ok(lv4[0].height >= 150, 'laser segment is long enough to overlap continuously');
-    assert.ok(lv4[0].pierce >= 2);
+    assert.equal(lv4.length, 10);
+    assert.ok(lv4.every(b => b.kind === 'laser' && b.height <= 20 && b.pierce >= 2));
+    for (let i = 1; i < lv4.length; i++) {
+        const gap = lv4[i - 1].y - (lv4[i].y + lv4[i].height);
+        assert.ok(gap <= 0, 'adjacent short laser segments overlap continuously without gaps');
+    }
 
     const lv5 = buildPlayerBullets(player, 5);
-    assert.equal(lv5.length, 2);
-    assert.ok(lv5.every(b => b.kind === 'laser' && b.height >= 150 && b.pierce >= 2));
+    assert.equal(lv5.length, 20);
+    assert.ok(lv5.every(b => b.kind === 'laser' && b.height <= 20 && b.pierce >= 2));
 
     const lv6 = buildPlayerBullets(player, 6);
-    assert.equal(lv6.length, 3);
-    assert.equal(lv6.filter(b => b.kind === 'laser').length, 2);
+    assert.equal(lv6.length, 21);
+    assert.equal(lv6.filter(b => b.kind === 'laser').length, 20);
     const lv6Homing = lv6.filter(b => b.kind === 'homing');
     assert.equal(lv6Homing.length, 1);
     assert.equal(lv6Homing[0].maxTurnRate, HOMING_MAX_TURN_RATE);
 
     const lv7 = buildPlayerBullets(player, 7);
-    assert.equal(lv7.length, 4);
-    assert.equal(lv7.filter(b => b.kind === 'laser').length, 2);
+    assert.equal(lv7.length, 22);
+    assert.equal(lv7.filter(b => b.kind === 'laser').length, 20);
     const lv7Homing = lv7.filter(b => b.kind === 'homing');
     assert.equal(lv7Homing.length, 2);
     assert.ok(lv7Homing.every(b => b.maxTurnRate === HOMING_MAX_TURN_RATE));

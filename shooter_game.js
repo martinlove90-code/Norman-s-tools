@@ -5,6 +5,9 @@ const ShooterGame = (() => {
     const MAX_WEAPON_LEVEL = 7;
     const MAX_BOMBS = 5;
     const HOMING_MAX_TURN_RATE = 2.4; // rad/s cap on homing turn curvature
+    const LASER_BURST_COUNT = 10;
+    const LASER_SEGMENT_HEIGHT = 16;
+    const LASER_SEGMENT_STEP = 12.5; // 10 * 12.5 = 125px > 122.4px per 120ms at 1020px/s
     const COMBO_WINDOW_MS = 2600;
     const PLAYER_INVULN_MS = 1600;
     const HIGH_SCORE_KEY = 'shooter_high_score';
@@ -131,6 +134,26 @@ const ShooterGame = (() => {
         return { text: '+20', bonusScore: 20 };
     }
 
+    function buildLaserBurst(x, topY, width, damage, color) {
+        const segments = [];
+        for (let i = 0; i < LASER_BURST_COUNT; i++) {
+            segments.push({
+                x,
+                y: topY - i * LASER_SEGMENT_STEP - LASER_SEGMENT_HEIGHT,
+                width,
+                height: LASER_SEGMENT_HEIGHT,
+                vx: 0,
+                vy: -1020,
+                damage,
+                pierce: 2,
+                kind: 'laser',
+                color,
+                hitIds: new Set()
+            });
+        }
+        return segments;
+    }
+
     function buildPlayerBullets(player, weaponLevel) {
         const cx = player.x + player.width / 2;
         const topY = player.y - 8;
@@ -151,30 +174,28 @@ const ShooterGame = (() => {
             ];
         }
         if (weaponLevel === 4) {
-            // Level 4: Continuous high-energy piercing laser beam (155px height overlaps seamlessly at 120ms cadence)
-            return [
-                { x: cx - 4, y: topY - 140, width: 8, height: 155, vx: 0, vy: -1020, damage: 2.2, pierce: 2, kind: 'laser', color: '#22d3ee', hitIds: new Set() }
-            ];
+            // Level 4: 10 short overlapping piercing laser segments forming a continuous beam
+            return buildLaserBurst(cx - 4, topY, 8, 0.24, '#22d3ee');
         }
         if (weaponLevel === 5) {
-            // Level 5: Twin continuous parallel piercing laser beams
+            // Level 5: Twin continuous beams (10 short segments per beam)
             return [
-                { x: cx - 15, y: topY - 140, width: 7, height: 155, vx: 0, vy: -1020, damage: 1.8, pierce: 2, kind: 'laser', color: '#38bdf8', hitIds: new Set() },
-                { x: cx + 8, y: topY - 140, width: 7, height: 155, vx: 0, vy: -1020, damage: 1.8, pierce: 2, kind: 'laser', color: '#38bdf8', hitIds: new Set() }
+                ...buildLaserBurst(cx - 15, topY, 7, 0.2, '#38bdf8'),
+                ...buildLaserBurst(cx + 8, topY, 7, 0.2, '#38bdf8')
             ];
         }
         if (weaponLevel === 6) {
-            // Level 6: Twin continuous lasers + 1 curved auto-homing bolt (with capped turn curvature)
+            // Level 6: Twin continuous laser beams + 1 curved auto-homing bolt
             return [
-                { x: cx - 14, y: topY - 140, width: 7, height: 155, vx: 0, vy: -1020, damage: 1.8, pierce: 2, kind: 'laser', color: '#38bdf8', hitIds: new Set() },
-                { x: cx + 7, y: topY - 140, width: 7, height: 155, vx: 0, vy: -1020, damage: 1.8, pierce: 2, kind: 'laser', color: '#38bdf8', hitIds: new Set() },
+                ...buildLaserBurst(cx - 14, topY, 7, 0.2, '#38bdf8'),
+                ...buildLaserBurst(cx + 7, topY, 7, 0.2, '#38bdf8'),
                 { x: cx - 4, y: topY - 4, width: 8, height: 16, vx: 0, vy: -520, damage: 1.6, pierce: 0, kind: 'homing', color: '#c084fc', maxTurnRate: HOMING_MAX_TURN_RATE, trail: [] }
             ];
         }
-        // Level 7: Twin continuous lasers + 2 curved auto-homing bolts (with capped turn curvature)
+        // Level 7: Twin continuous laser beams + 2 curved auto-homing bolts
         return [
-            { x: cx - 14, y: topY - 140, width: 7, height: 155, vx: 0, vy: -1020, damage: 1.8, pierce: 2, kind: 'laser', color: '#38bdf8', hitIds: new Set() },
-            { x: cx + 7, y: topY - 140, width: 7, height: 155, vx: 0, vy: -1020, damage: 1.8, pierce: 2, kind: 'laser', color: '#38bdf8', hitIds: new Set() },
+            ...buildLaserBurst(cx - 14, topY, 7, 0.2, '#38bdf8'),
+            ...buildLaserBurst(cx + 7, topY, 7, 0.2, '#38bdf8'),
             { x: cx - 22, y: topY + 4, width: 8, height: 16, vx: -135, vy: -520, damage: 1.5, pierce: 0, kind: 'homing', color: '#c084fc', maxTurnRate: HOMING_MAX_TURN_RATE, trail: [] },
             { x: cx + 14, y: topY + 4, width: 8, height: 16, vx: 135, vy: -520, damage: 1.5, pierce: 0, kind: 'homing', color: '#c084fc', maxTurnRate: HOMING_MAX_TURN_RATE, trail: [] }
         ];
@@ -697,7 +718,9 @@ const ShooterGame = (() => {
                     if (checkAABBCollision(bullet, enemy)) {
                         enemy.hp -= bullet.damage;
                         enemy.hitFlash = 90;
-                        spawnParticles(bullet.x + bullet.width / 2, bullet.y, bullet.color || '#7dd3fc', 4, 0.45);
+                        if (particles.length < 180) {
+                            spawnParticles(bullet.x + bullet.width / 2, bullet.y, bullet.color || '#7dd3fc', bullet.kind === 'laser' ? 1 : 4, 0.45);
+                        }
                         if (enemy.hp <= 0) {
                             deadEnemies.add(ei);
                             window.toolAudio?.hit();
