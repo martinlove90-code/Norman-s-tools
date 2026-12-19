@@ -2,7 +2,7 @@ const ShooterGame = (() => {
     const GAME_WIDTH = 800;
     const GAME_HEIGHT = 540;
     const MAX_LIVES = 5;
-    const MAX_WEAPON_LEVEL = 7;
+    const MAX_WEAPON_LEVEL = 8;
     const MAX_BOMBS = 5;
     const HOMING_MAX_TURN_RATE = 2.4; // rad/s cap on homing turn curvature
     const LASER_BURST_COUNT = 10;
@@ -192,13 +192,75 @@ const ShooterGame = (() => {
                 { x: cx - 4, y: topY - 4, width: 8, height: 16, vx: 0, vy: -520, damage: 1.6, pierce: 0, kind: 'homing', color: '#c084fc', maxTurnRate: HOMING_MAX_TURN_RATE, trail: [] }
             ];
         }
-        // Level 7: Twin continuous laser beams + 2 curved auto-homing bolts
+        if (weaponLevel === 7) {
+            // Level 7: Twin continuous laser beams + 2 curved auto-homing bolts
+            return [
+                ...buildLaserBurst(cx - 14, topY, 7, 0.2, '#38bdf8'),
+                ...buildLaserBurst(cx + 7, topY, 7, 0.2, '#38bdf8'),
+                { x: cx - 22, y: topY + 4, width: 8, height: 16, vx: -135, vy: -520, damage: 1.5, pierce: 0, kind: 'homing', color: '#c084fc', maxTurnRate: HOMING_MAX_TURN_RATE, trail: [] },
+                { x: cx + 14, y: topY + 4, width: 8, height: 16, vx: 135, vy: -520, damage: 1.5, pierce: 0, kind: 'homing', color: '#c084fc', maxTurnRate: HOMING_MAX_TURN_RATE, trail: [] }
+            ];
+        }
+        // Level 8: Twin lasers merged into 1 wide auto-homing mega beam + 2 curved auto-homing bolts
         return [
-            ...buildLaserBurst(cx - 14, topY, 7, 0.2, '#38bdf8'),
-            ...buildLaserBurst(cx + 7, topY, 7, 0.2, '#38bdf8'),
+            { x: cx - 9, y: -30, width: 18, height: topY + 30, vx: 0, vy: 0, damage: 4.0, pierce: 4, kind: 'mega-laser', color: '#22d3ee', homing: true },
             { x: cx - 22, y: topY + 4, width: 8, height: 16, vx: -135, vy: -520, damage: 1.5, pierce: 0, kind: 'homing', color: '#c084fc', maxTurnRate: HOMING_MAX_TURN_RATE, trail: [] },
             { x: cx + 14, y: topY + 4, width: 8, height: 16, vx: 135, vy: -520, damage: 1.5, pierce: 0, kind: 'homing', color: '#c084fc', maxTurnRate: HOMING_MAX_TURN_RATE, trail: [] }
         ];
+    }
+
+    function findNearestEnemyTarget(originX, originY, enemies) {
+        if (!enemies || enemies.length === 0) return null;
+        let best = null;
+        let bestScore = Infinity;
+        for (const enemy of enemies) {
+            const ex = enemy.x + enemy.width / 2;
+            const ey = enemy.y + enemy.height / 2;
+            if (ey < -10 || ey > GAME_HEIGHT + 10) continue;
+            const distSq = (ex - originX) ** 2 + (ey - originY) ** 2;
+            // Slightly prefer enemies ahead of the ship
+            const score = ey <= originY + 24 ? distSq : distSq * 2.2;
+            if (score < bestScore) {
+                bestScore = score;
+                best = { x: ex, y: ey, id: enemy.id, radius: Math.max(enemy.width, enemy.height) * 0.62 };
+            }
+        }
+        return best;
+    }
+
+    function computeHomingBeamPoints(muzzleX, muzzleY, target, segments = 20) {
+        const points = [];
+        const steps = Math.max(2, Math.floor(segments));
+        if (!target) {
+            for (let i = 0; i <= steps; i++) {
+                const t = i / steps;
+                points.push({ x: muzzleX, y: muzzleY + (-30 - muzzleY) * t });
+            }
+            return points;
+        }
+        const tx = target.x;
+        const ty = target.y;
+        // Quadratic Bezier launching upward from muzzle and curving smoothly into the locked target
+        const controlX = muzzleX;
+        const controlY = Math.min(muzzleY - 40, (muzzleY + ty) * 0.5);
+        for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            const inv = 1 - t;
+            const x = inv * inv * muzzleX + 2 * inv * t * controlX + t * t * tx;
+            const y = inv * inv * muzzleY + 2 * inv * t * controlY + t * t * ty;
+            points.push({ x, y });
+        }
+        // Extend slightly past the locked target along the tangent for piercing feel
+        const end = points[points.length - 1];
+        const prev = points[points.length - 2];
+        const dx = end.x - prev.x;
+        const dy = end.y - prev.y;
+        const len = Math.hypot(dx, dy);
+        if (len > 0.001) {
+            const ext = 28;
+            points.push({ x: end.x + (dx / len) * ext, y: end.y + (dy / len) * ext });
+        }
+        return points;
     }
 
     function steerHomingBullet(bullet, enemies, dtSec, maxTurnRate = bullet.maxTurnRate || HOMING_MAX_TURN_RATE) {
@@ -322,6 +384,7 @@ const ShooterGame = (() => {
         let fadingBeams = [];
         let laserSoundCooldown = 0;
         let homingCooldown = 0;
+        let megaAim = null;
         let enemyBullets = [];
         let enemies = [];
         let powerUps = [];
@@ -639,12 +702,14 @@ const ShooterGame = (() => {
             homingCooldown = Math.max(0, homingCooldown - dtMs);
             const wantsToFire = Boolean(keys.Space || fireLatched || pointerActive);
             const beamChannels = (wantsToFire && state.weaponLevel >= 4)
-                ? (state.weaponLevel === 4
-                    ? [{ key: 'center', ox: 0, width: 8, color: '#22d3ee', aura: 'rgba(34, 211, 238, 0.28)', dps: 22 }]
-                    : [
-                        { key: 'left', ox: -11, width: 7, color: '#38bdf8', aura: 'rgba(56, 189, 248, 0.28)', dps: 17 },
-                        { key: 'right', ox: 11, width: 7, color: '#38bdf8', aura: 'rgba(56, 189, 248, 0.28)', dps: 17 }
-                    ])
+                ? (state.weaponLevel >= 8
+                    ? [{ key: 'mega', ox: 0, width: 18, color: '#22d3ee', aura: 'rgba(192, 132, 252, 0.36)', dps: 40, maxHit: 4, homing: true }]
+                    : state.weaponLevel === 4
+                        ? [{ key: 'center', ox: 0, width: 8, color: '#22d3ee', aura: 'rgba(34, 211, 238, 0.28)', dps: 22, maxHit: 3, homing: false }]
+                        : [
+                            { key: 'left', ox: -11, width: 7, color: '#38bdf8', aura: 'rgba(56, 189, 248, 0.28)', dps: 17, maxHit: 3, homing: false },
+                            { key: 'right', ox: 11, width: 7, color: '#38bdf8', aura: 'rgba(56, 189, 248, 0.28)', dps: 17, maxHit: 3, homing: false }
+                        ])
                 : [];
             const activeKeys = new Set(beamChannels.map(ch => ch.key));
 
@@ -652,6 +717,7 @@ const ShooterGame = (() => {
             for (const [key, beam] of activeBeams.entries()) {
                 if (!activeKeys.has(key)) {
                     beam.alive = false;
+                    beam.target = null;
                     fadingBeams.push(beam);
                     activeBeams.delete(key);
                 }
@@ -664,24 +730,46 @@ const ShooterGame = (() => {
             for (const ch of beamChannels) {
                 let beam = activeBeams.get(ch.key);
                 if (!beam) {
-                    beam = { points: [], width: ch.width, color: ch.color, aura: ch.aura, dps: ch.dps, alive: true };
+                    beam = { points: [], width: ch.width, color: ch.color, aura: ch.aura, dps: ch.dps, maxHit: ch.maxHit, homing: ch.homing, alive: true, target: null };
                     activeBeams.set(ch.key, beam);
                 }
                 beam.width = ch.width;
                 beam.color = ch.color;
                 beam.aura = ch.aura;
                 beam.dps = ch.dps;
+                beam.maxHit = ch.maxHit;
+                beam.homing = ch.homing;
                 beam.alive = true;
-                for (const pt of beam.points) {
-                    pt.y -= laserSpeed * dtSec;
-                }
-                while (beam.points.length > 0 && beam.points[beam.points.length - 1].y < -40) {
-                    beam.points.pop();
-                }
+
                 const mx = playerCx + ch.ox;
-                beam.points.unshift({ x: mx, y: muzzleY });
-                if (beam.points.length > 52) beam.points.pop();
+                if (ch.homing) {
+                    const target = findNearestEnemyTarget(mx, muzzleY, enemies);
+                    beam.target = target;
+                    if (target) {
+                        if (!megaAim) megaAim = { x: target.x, y: target.y };
+                        else {
+                            const lerp = Math.min(1, dtSec * 14);
+                            megaAim.x += (target.x - megaAim.x) * lerp;
+                            megaAim.y += (target.y - megaAim.y) * lerp;
+                        }
+                        beam.points = computeHomingBeamPoints(mx, muzzleY, megaAim, 20);
+                    } else {
+                        megaAim = null;
+                        beam.points = computeHomingBeamPoints(mx, muzzleY, null, 12);
+                    }
+                } else {
+                    beam.target = null;
+                    for (const pt of beam.points) {
+                        pt.y -= laserSpeed * dtSec;
+                    }
+                    while (beam.points.length > 0 && beam.points[beam.points.length - 1].y < -40) {
+                        beam.points.pop();
+                    }
+                    beam.points.unshift({ x: mx, y: muzzleY });
+                    if (beam.points.length > 52) beam.points.pop();
+                }
             }
+            if (!activeKeys.has('mega')) megaAim = null;
             if (beamChannels.length > 0 && laserSoundCooldown <= 0) {
                 window.toolAudio?.shoot();
                 laserSoundCooldown = 120;
@@ -835,7 +923,7 @@ const ShooterGame = (() => {
                     };
                     for (let ei = 0; ei < enemies.length; ei++) {
                         if (deadEnemies.has(ei) || hitThisBeam.has(ei)) continue;
-                        if (hitThisBeam.size >= 3) break;
+                        if (hitThisBeam.size >= (beam.maxHit || 3)) break;
                         const enemy = enemies[ei];
                         if (checkAABBCollision(segBox, enemy)) {
                             hitThisBeam.add(ei);
@@ -1235,6 +1323,15 @@ const ShooterGame = (() => {
                     ctx.beginPath();
                     ctx.arc(muzzle.x, muzzle.y, (beam.width * 0.55) * pulse, 0, Math.PI * 2);
                     ctx.fill();
+
+                    if (beam.homing && beam.target) {
+                        const r = (beam.target.radius || 22) + Math.sin(now * 0.02) * 3;
+                        ctx.strokeStyle = '#e879f9';
+                        ctx.lineWidth = 2.5;
+                        ctx.beginPath();
+                        ctx.arc(beam.target.x, beam.target.y, r, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
                 }
                 ctx.restore();
             }
@@ -1425,6 +1522,7 @@ const ShooterGame = (() => {
             fadingBeams = [];
             laserSoundCooldown = 0;
             homingCooldown = 0;
+            megaAim = null;
             enemyBullets = [];
             enemies = [];
             powerUps = [];
@@ -1596,6 +1694,8 @@ const ShooterGame = (() => {
         applyPlayerHit,
         applyPowerUp,
         buildPlayerBullets,
+        findNearestEnemyTarget,
+        computeHomingBeamPoints,
         steerHomingBullet,
         choosePowerUpType,
         initBrowserGame

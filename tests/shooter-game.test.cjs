@@ -14,6 +14,8 @@ const {
     applyPlayerHit,
     applyPowerUp,
     buildPlayerBullets,
+    findNearestEnemyTarget,
+    computeHomingBeamPoints,
     steerHomingBullet,
     choosePowerUpType
 } = require('../shooter_game.js');
@@ -70,10 +72,10 @@ test('player damage respects invulnerability, absorbs with shield first, and dow
     assert.equal(state.lives, 0);
 });
 
-test('power-ups upgrade stats within bounds up to Lv.7 and award bonus points when maxed', () => {
-    assert.equal(MAX_WEAPON_LEVEL, 7);
+test('power-ups upgrade stats within bounds up to Lv.8 and award bonus points when maxed', () => {
+    assert.equal(MAX_WEAPON_LEVEL, 8);
     const state = { lives: 3, shield: 0, bombs: 1, weaponLevel: 1 };
-    for (let i = 0; i < 6; i++) applyPowerUp(state, 'weapon');
+    for (let i = 0; i < 7; i++) applyPowerUp(state, 'weapon');
     assert.equal(state.weaponLevel, MAX_WEAPON_LEVEL);
     const maxWeapon = applyPowerUp(state, 'weapon');
     assert.equal(state.weaponLevel, MAX_WEAPON_LEVEL);
@@ -90,7 +92,7 @@ test('power-ups upgrade stats within bounds up to Lv.7 and award bonus points wh
     assert.equal(state.lives, MAX_LIVES);
 });
 
-test('weapon levels 1-7 produce expected patterns (single, twin, spread, continuous laser, twin laser, 1 homing, 2 homing)', () => {
+test('weapon levels 1-8 produce expected patterns including Lv.8 merged homing mega laser', () => {
     const player = { x: 400, y: 460, width: 46, height: 46 };
     assert.equal(buildPlayerBullets(player, 1).length, 1);
     assert.equal(buildPlayerBullets(player, 2).length, 2);
@@ -124,6 +126,12 @@ test('weapon levels 1-7 produce expected patterns (single, twin, spread, continu
     assert.equal(lv7Homing.length, 2);
     assert.ok(lv7Homing.every(b => b.maxTurnRate === HOMING_MAX_TURN_RATE));
 
+    const lv8 = buildPlayerBullets(player, 8);
+    const mega = lv8.filter(b => b.kind === 'mega-laser');
+    assert.equal(mega.length, 1);
+    assert.ok(mega[0].width >= 16 && mega[0].homing === true && mega[0].pierce >= 4);
+    assert.equal(lv8.filter(b => b.kind === 'homing').length, 2);
+
     const clampedTopLeft = clampPlayerPosition(-50, -50, 46, 46);
     assert.ok(clampedTopLeft.x >= 0 && clampedTopLeft.y >= Math.round(GAME_HEIGHT * 0.22));
     const clampedBottomRight = clampPlayerPosition(GAME_WIDTH + 50, GAME_HEIGHT + 50, 46, 46);
@@ -131,6 +139,27 @@ test('weapon levels 1-7 produce expected patterns (single, twin, spread, continu
 
     assert.equal(checkAABBCollision({ x: 0, y: 0, width: 10, height: 10 }, { x: 5, y: 5, width: 10, height: 10 }), true);
     assert.equal(checkAABBCollision({ x: 0, y: 0, width: 10, height: 10 }, { x: 20, y: 20, width: 10, height: 10 }), false);
+});
+
+test('Lv.8 homing mega beam targets nearest visible enemy and curves smoothly toward it', () => {
+    const enemies = [
+        { id: 1, x: 100, y: 120, width: 40, height: 40 },
+        { id: 2, x: 500, y: 200, width: 40, height: 40 }
+    ];
+    const target = findNearestEnemyTarget(420, 450, enemies);
+    assert.equal(target.id, 2);
+
+    const curved = computeHomingBeamPoints(420, 450, target, 16);
+    assert.equal(curved[0].x, 420);
+    assert.equal(curved[0].y, 450);
+    // Curve bends right toward target (x=520) and extends slightly past target
+    assert.ok(curved[curved.length - 2].x === target.x && curved[curved.length - 2].y === target.y);
+    assert.ok(curved[curved.length - 1].x > target.x);
+
+    // Without enemies, beam shoots straight up vertically
+    const straight = computeHomingBeamPoints(420, 450, null, 10);
+    assert.ok(straight.every(p => p.x === 420));
+    assert.equal(straight[straight.length - 1].y, -30);
 });
 
 test('homing bullet steers toward nearest enemy with capped turn curvature and preserves speed', () => {
