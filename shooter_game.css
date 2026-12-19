@@ -98,12 +98,15 @@ body.tool-page.shooter-page #lives-display {
     gap: 12px;
     padding: 24px;
     text-align: center;
-    background: rgba(6, 11, 29, 0.82);
+    background: rgba(6, 11, 29, 0.84);
     backdrop-filter: blur(6px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     z-index: 10;
     margin: 0 !important;
     border: none !important;
     border-radius: 18px !important;
+    box-sizing: border-box;
 }
 
 .game-overlay h2 {
@@ -165,6 +168,7 @@ body.tool-page.shooter-page #lives-display {
     font-size: 0.85rem;
     color: #e2e8f0;
     text-align: left;
+    box-sizing: border-box;
 }
 
 .controls-hint {
@@ -178,6 +182,7 @@ body.tool-page.shooter-page #lives-display {
     padding: 12px 28px;
     font-size: 1.05rem;
     font-weight: 700;
+    flex-shrink: 0;
 }
 
 #touch-controls {
@@ -226,19 +231,43 @@ body.tool-page.shooter-page #fire-button[aria-pressed="true"] {
     border-color: rgba(251, 146, 60, 0.7);
 }
 
-@media (max-width: 560px) {
-    .legend-grid {
-        grid-template-columns: 1fr;
-        font-size: 0.8rem;
-    }
-
-    .hud-chip {
+@media (max-width: 600px) {
+    body.tool-page.shooter-page .hud-chip,
+    body.tool-page.shooter-page #score-display,
+    body.tool-page.shooter-page #lives-display {
         font-size: 0.8rem;
         padding: 4px 10px;
     }
 
     .game-overlay {
-        padding: 16px;
+        justify-content: flex-start;
+        padding: 12px 14px;
         gap: 8px;
+    }
+
+    .game-overlay h2 {
+        font-size: 1.15rem;
+    }
+
+    .game-overlay p {
+        font-size: 0.8rem;
+        line-height: 1.4;
+    }
+
+    #start-button {
+        min-width: 160px;
+        padding: 10px 24px;
+        font-size: 0.98rem;
+    }
+
+    .legend-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 4px 8px;
+        padding: 6px 10px;
+        font-size: 0.74rem;
+    }
+
+    .controls-hint {
+        font-size: 0.72rem !important;
     }
 }
