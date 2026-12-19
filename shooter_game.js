@@ -2,8 +2,9 @@ const ShooterGame = (() => {
     const GAME_WIDTH = 800;
     const GAME_HEIGHT = 540;
     const MAX_LIVES = 5;
-    const MAX_WEAPON_LEVEL = 3;
+    const MAX_WEAPON_LEVEL = 6;
     const MAX_BOMBS = 5;
+    const HOMING_MAX_TURN_RATE = 2.4; // rad/s cap on homing turn curvature
     const COMBO_WINDOW_MS = 2600;
     const PLAYER_INVULN_MS = 1600;
     const HIGH_SCORE_KEY = 'shooter_high_score';
@@ -134,27 +135,83 @@ const ShooterGame = (() => {
         const cx = player.x + player.width / 2;
         const topY = player.y - 8;
         if (weaponLevel <= 1) {
-            return [{ x: cx - 3, y: topY, width: 6, height: 18, vx: 0, vy: -640, damage: 1, color: '#38bdf8' }];
+            return [{ x: cx - 3, y: topY, width: 6, height: 18, vx: 0, vy: -640, damage: 1, pierce: 0, kind: 'bolt', color: '#38bdf8' }];
         }
         if (weaponLevel === 2) {
             return [
-                { x: cx - 14, y: topY + 4, width: 5, height: 18, vx: -15, vy: -660, damage: 1, color: '#38bdf8' },
-                { x: cx + 9, y: topY + 4, width: 5, height: 18, vx: 15, vy: -660, damage: 1, color: '#38bdf8' }
+                { x: cx - 14, y: topY + 4, width: 5, height: 18, vx: -15, vy: -660, damage: 1, pierce: 0, kind: 'bolt', color: '#38bdf8' },
+                { x: cx + 9, y: topY + 4, width: 5, height: 18, vx: 15, vy: -660, damage: 1, pierce: 0, kind: 'bolt', color: '#38bdf8' }
             ];
         }
+        if (weaponLevel === 3) {
+            return [
+                { x: cx - 3, y: topY - 4, width: 6, height: 20, vx: 0, vy: -700, damage: 1.2, pierce: 0, kind: 'bolt', color: '#7dd3fc' },
+                { x: cx - 16, y: topY + 6, width: 5, height: 17, vx: -105, vy: -650, damage: 1, pierce: 0, kind: 'bolt', color: '#38bdf8' },
+                { x: cx + 11, y: topY + 6, width: 5, height: 17, vx: 105, vy: -650, damage: 1, pierce: 0, kind: 'bolt', color: '#38bdf8' }
+            ];
+        }
+        if (weaponLevel === 4) {
+            // Level 4: High-energy piercing laser beam
+            return [
+                { x: cx - 4, y: topY - 22, width: 8, height: 42, vx: 0, vy: -960, damage: 2.6, pierce: 2, kind: 'laser', color: '#22d3ee', hitIds: new Set() }
+            ];
+        }
+        if (weaponLevel === 5) {
+            // Level 5: Twin parallel piercing laser beams
+            return [
+                { x: cx - 15, y: topY - 20, width: 7, height: 44, vx: 0, vy: -980, damage: 2.1, pierce: 2, kind: 'laser', color: '#38bdf8', hitIds: new Set() },
+                { x: cx + 8, y: topY - 20, width: 7, height: 44, vx: 0, vy: -980, damage: 2.1, pierce: 2, kind: 'laser', color: '#38bdf8', hitIds: new Set() }
+            ];
+        }
+        // Level 6: Twin lasers + curved auto-homing bolts (with capped turn curvature)
         return [
-            { x: cx - 3, y: topY - 4, width: 6, height: 20, vx: 0, vy: -700, damage: 1.2, color: '#7dd3fc' },
-            { x: cx - 16, y: topY + 6, width: 5, height: 17, vx: -105, vy: -650, damage: 1, color: '#38bdf8' },
-            { x: cx + 11, y: topY + 6, width: 5, height: 17, vx: 105, vy: -650, damage: 1, color: '#38bdf8' }
+            { x: cx - 14, y: topY - 20, width: 7, height: 44, vx: 0, vy: -980, damage: 2.0, pierce: 2, kind: 'laser', color: '#38bdf8', hitIds: new Set() },
+            { x: cx + 7, y: topY - 20, width: 7, height: 44, vx: 0, vy: -980, damage: 2.0, pierce: 2, kind: 'laser', color: '#38bdf8', hitIds: new Set() },
+            { x: cx - 22, y: topY + 4, width: 8, height: 16, vx: -135, vy: -520, damage: 1.5, pierce: 0, kind: 'homing', color: '#c084fc', maxTurnRate: HOMING_MAX_TURN_RATE, trail: [] },
+            { x: cx + 14, y: topY + 4, width: 8, height: 16, vx: 135, vy: -520, damage: 1.5, pierce: 0, kind: 'homing', color: '#c084fc', maxTurnRate: HOMING_MAX_TURN_RATE, trail: [] }
         ];
+    }
+
+    function steerHomingBullet(bullet, enemies, dtSec, maxTurnRate = bullet.maxTurnRate || HOMING_MAX_TURN_RATE) {
+        if (!enemies || enemies.length === 0 || dtSec <= 0) return bullet;
+        const bx = bullet.x + bullet.width / 2;
+        const by = bullet.y + bullet.height / 2;
+        let nearest = null;
+        let nearestDistSq = Infinity;
+        for (const enemy of enemies) {
+            const ex = enemy.x + enemy.width / 2;
+            const ey = enemy.y + enemy.height / 2;
+            const distSq = (ex - bx) ** 2 + (ey - by) ** 2;
+            if (distSq < nearestDistSq) {
+                nearestDistSq = distSq;
+                nearest = { x: ex, y: ey };
+            }
+        }
+        if (!nearest) return bullet;
+
+        const speed = Math.hypot(bullet.vx, bullet.vy);
+        if (speed <= 0) return bullet;
+        const currentAngle = Math.atan2(bullet.vy, bullet.vx);
+        const targetAngle = Math.atan2(nearest.y - by, nearest.x - bx);
+        let diff = targetAngle - currentAngle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+
+        const maxStep = maxTurnRate * dtSec;
+        const clampedStep = Math.max(-maxStep, Math.min(maxStep, diff));
+        const nextAngle = currentAngle + clampedStep;
+        bullet.vx = Math.cos(nextAngle) * speed;
+        bullet.vy = Math.sin(nextAngle) * speed;
+        return bullet;
     }
 
     function choosePowerUpType(state, rng = Math.random) {
         const roll = rng();
-        if (state.weaponLevel < MAX_WEAPON_LEVEL && roll < 0.36) return 'weapon';
-        if (state.lives <= 2 && roll < 0.62) return 'life';
-        if (state.shield === 0 && roll < 0.78) return 'shield';
-        if (roll < 0.90) return 'bomb';
+        // EMP bomb drop probability halved to 6% (previously 12% base band).
+        if (roll < 0.06) return 'bomb';
+        if (state.weaponLevel < MAX_WEAPON_LEVEL && roll < 0.44) return 'weapon';
+        if (state.lives <= 2 && roll < 0.70) return 'life';
+        if (state.shield === 0 && roll < 0.88) return 'shield';
         return state.lives < MAX_LIVES ? 'life' : 'weapon';
     }
 
@@ -382,11 +439,14 @@ const ShooterGame = (() => {
             updateHud();
         }
 
+        let nextEnemyId = 1;
+
         function spawnEnemy(cfg) {
             if (cfg.isBossWave) {
                 if (!state.bossSpawned) {
                     const spec = ENEMY_SPECS.boss;
                     enemies.push({
+                        id: nextEnemyId++,
                         type: 'boss',
                         x: (GAME_WIDTH - spec.width) / 2,
                         y: -spec.height - 10,
@@ -419,6 +479,7 @@ const ShooterGame = (() => {
             const margin = 24;
             const x = margin + Math.random() * (GAME_WIDTH - spec.width - margin * 2);
             enemies.push({
+                id: nextEnemyId++,
                 type,
                 x,
                 originX: x,
@@ -544,14 +605,19 @@ const ShooterGame = (() => {
             if (wantsToFire && state.fireCooldown <= 0) {
                 bullets.push(...buildPlayerBullets(player, state.weaponLevel));
                 window.toolAudio?.shoot();
-                state.fireCooldown = state.weaponLevel === 3 ? 135 : 150;
+                state.fireCooldown = state.weaponLevel >= 4 ? 145 : state.weaponLevel === 3 ? 135 : 150;
             }
 
             // Update player bullets
             bullets = bullets.filter(b => {
+                if (b.kind === 'homing') {
+                    steerHomingBullet(b, enemies, dtSec);
+                    b.trail.push({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+                    if (b.trail.length > 7) b.trail.shift();
+                }
                 b.x += b.vx * dtSec;
                 b.y += b.vy * dtSec;
-                return b.y + b.height > -10 && b.x > -20 && b.x < GAME_WIDTH + 20;
+                return b.y + b.height > -20 && b.y < GAME_HEIGHT + 20 && b.x > -30 && b.x < GAME_WIDTH + 30;
             });
 
             // Update enemy bullets
@@ -618,11 +684,11 @@ const ShooterGame = (() => {
                 for (let ei = 0; ei < enemies.length; ei++) {
                     if (deadEnemies.has(ei)) continue;
                     const enemy = enemies[ei];
+                    if (bullet.hitIds && bullet.hitIds.has(enemy.id)) continue;
                     if (checkAABBCollision(bullet, enemy)) {
-                        bulletsUsed.add(bi);
                         enemy.hp -= bullet.damage;
                         enemy.hitFlash = 90;
-                        spawnParticles(bullet.x, bullet.y, '#7dd3fc', 4, 0.45);
+                        spawnParticles(bullet.x + bullet.width / 2, bullet.y, bullet.color || '#7dd3fc', 4, 0.45);
                         if (enemy.hp <= 0) {
                             deadEnemies.add(ei);
                             window.toolAudio?.hit();
@@ -630,7 +696,13 @@ const ShooterGame = (() => {
                         } else {
                             window.toolAudio?.tick();
                         }
-                        break;
+                        if (bullet.pierce > 0) {
+                            bullet.pierce -= 1;
+                            if (bullet.hitIds) bullet.hitIds.add(enemy.id);
+                        } else {
+                            bulletsUsed.add(bi);
+                            break;
+                        }
                     }
                 }
             }
@@ -984,12 +1056,64 @@ const ShooterGame = (() => {
 
             // Player bullets
             for (const b of bullets) {
-                ctx.fillStyle = b.color;
-                ctx.beginPath();
-                ctx.roundRect(b.x, b.y, b.width, b.height, 3);
-                ctx.fill();
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(b.x + 1.5, b.y + 2, Math.max(1, b.width - 3), b.height * 0.5);
+                if (b.kind === 'laser') {
+                    ctx.save();
+                    ctx.shadowColor = b.color;
+                    ctx.shadowBlur = 14;
+                    ctx.fillStyle = b.color;
+                    ctx.beginPath();
+                    ctx.roundRect(b.x, b.y, b.width, b.height, 4);
+                    ctx.fill();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.roundRect(b.x + 2, b.y + 2, Math.max(2, b.width - 4), b.height - 4, 2);
+                    ctx.fill();
+                    ctx.restore();
+                } else if (b.kind === 'homing') {
+                    // Curved trajectory trail
+                    if (b.trail && b.trail.length > 1) {
+                        ctx.save();
+                        ctx.strokeStyle = 'rgba(192, 132, 252, 0.55)';
+                        ctx.lineWidth = 3;
+                        ctx.lineCap = 'round';
+                        ctx.beginPath();
+                        ctx.moveTo(b.trail[0].x, b.trail[0].y);
+                        for (let i = 1; i < b.trail.length; i++) {
+                            ctx.lineTo(b.trail[i].x, b.trail[i].y);
+                        }
+                        ctx.lineTo(b.x + b.width / 2, b.y + b.height / 2);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+                    const cx = b.x + b.width / 2;
+                    const cy = b.y + b.height / 2;
+                    const angle = Math.atan2(b.vy, b.vx) + Math.PI / 2;
+                    ctx.save();
+                    ctx.translate(cx, cy);
+                    ctx.rotate(angle);
+                    ctx.shadowColor = '#e879f9';
+                    ctx.shadowBlur = 10;
+                    ctx.fillStyle = b.color;
+                    ctx.beginPath();
+                    ctx.moveTo(0, -9);
+                    ctx.lineTo(5, 4);
+                    ctx.lineTo(0, 8);
+                    ctx.lineTo(-5, 4);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(0, -1, 2.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                } else {
+                    ctx.fillStyle = b.color;
+                    ctx.beginPath();
+                    ctx.roundRect(b.x, b.y, b.width, b.height, 3);
+                    ctx.fill();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(b.x + 1.5, b.y + 2, Math.max(1, b.width - 3), b.height * 0.5);
+                }
             }
 
             // Enemy bullets
@@ -1279,6 +1403,7 @@ const ShooterGame = (() => {
         MAX_LIVES,
         MAX_WEAPON_LEVEL,
         MAX_BOMBS,
+        HOMING_MAX_TURN_RATE,
         checkAABBCollision,
         clampPlayerPosition,
         getWaveConfig,
@@ -1286,6 +1411,7 @@ const ShooterGame = (() => {
         applyPlayerHit,
         applyPowerUp,
         buildPlayerBullets,
+        steerHomingBullet,
         choosePowerUpType,
         initBrowserGame
     };

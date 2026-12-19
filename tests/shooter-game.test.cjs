@@ -6,13 +6,16 @@ const {
     MAX_LIVES,
     MAX_WEAPON_LEVEL,
     MAX_BOMBS,
+    HOMING_MAX_TURN_RATE,
     checkAABBCollision,
     clampPlayerPosition,
     getWaveConfig,
     calculateKillScore,
     applyPlayerHit,
     applyPowerUp,
-    buildPlayerBullets
+    buildPlayerBullets,
+    steerHomingBullet,
+    choosePowerUpType
 } = require('../shooter_game.js');
 
 test('wave config scales enemy types, speed, and spawns a boss every 5 waves', () => {
@@ -41,7 +44,7 @@ test('combo multiplier scales every 3 kills and caps at x5', () => {
 });
 
 test('player damage respects invulnerability, absorbs with shield first, and downgrades weapon on hull hit', () => {
-    const state = { lives: 3, shield: 1, weaponLevel: 3, combo: 7, comboTimer: 1000, invulnTimer: 500 };
+    const state = { lives: 3, shield: 1, weaponLevel: 5, combo: 7, comboTimer: 1000, invulnTimer: 500 };
     assert.deepEqual(applyPlayerHit(state), { damaged: false, shieldBroken: false, gameOver: false });
     assert.equal(state.shield, 1);
 
@@ -50,14 +53,14 @@ test('player damage respects invulnerability, absorbs with shield first, and dow
     assert.deepEqual(shieldHit, { damaged: true, shieldBroken: true, gameOver: false });
     assert.equal(state.shield, 0);
     assert.equal(state.lives, 3);
-    assert.equal(state.weaponLevel, 3);
+    assert.equal(state.weaponLevel, 5);
     assert.ok(state.invulnTimer > 0);
 
     state.invulnTimer = 0;
     const hullHit = applyPlayerHit(state);
     assert.deepEqual(hullHit, { damaged: true, shieldBroken: false, gameOver: false });
     assert.equal(state.lives, 2);
-    assert.equal(state.weaponLevel, 2);
+    assert.equal(state.weaponLevel, 4);
     assert.equal(state.combo, 0);
 
     state.lives = 1;
@@ -67,10 +70,10 @@ test('player damage respects invulnerability, absorbs with shield first, and dow
     assert.equal(state.lives, 0);
 });
 
-test('power-ups upgrade stats within bounds and award bonus points when maxed', () => {
+test('power-ups upgrade stats within bounds up to Lv.6 and award bonus points when maxed', () => {
+    assert.equal(MAX_WEAPON_LEVEL, 6);
     const state = { lives: 3, shield: 0, bombs: 1, weaponLevel: 1 };
-    applyPowerUp(state, 'weapon');
-    applyPowerUp(state, 'weapon');
+    for (let i = 0; i < 5; i++) applyPowerUp(state, 'weapon');
     assert.equal(state.weaponLevel, MAX_WEAPON_LEVEL);
     const maxWeapon = applyPowerUp(state, 'weapon');
     assert.equal(state.weaponLevel, MAX_WEAPON_LEVEL);
@@ -87,13 +90,29 @@ test('power-ups upgrade stats within bounds and award bonus points when maxed', 
     assert.equal(state.lives, MAX_LIVES);
 });
 
-test('weapon levels produce 1, 2, and 3 spread bullets and player stays clamped inside arena', () => {
+test('weapon levels 1-6 produce expected patterns (single, twin, spread, laser, twin laser, curved homing)', () => {
     const player = { x: 400, y: 460, width: 46, height: 46 };
     assert.equal(buildPlayerBullets(player, 1).length, 1);
     assert.equal(buildPlayerBullets(player, 2).length, 2);
     const spread = buildPlayerBullets(player, 3);
     assert.equal(spread.length, 3);
     assert.ok(spread[1].vx < 0 && spread[2].vx > 0);
+
+    const lv4 = buildPlayerBullets(player, 4);
+    assert.equal(lv4.length, 1);
+    assert.equal(lv4[0].kind, 'laser');
+    assert.ok(lv4[0].pierce >= 2);
+
+    const lv5 = buildPlayerBullets(player, 5);
+    assert.equal(lv5.length, 2);
+    assert.ok(lv5.every(b => b.kind === 'laser' && b.pierce >= 2));
+
+    const lv6 = buildPlayerBullets(player, 6);
+    assert.equal(lv6.length, 4);
+    assert.equal(lv6.filter(b => b.kind === 'laser').length, 2);
+    const homing = lv6.filter(b => b.kind === 'homing');
+    assert.equal(homing.length, 2);
+    assert.ok(homing.every(b => b.maxTurnRate === HOMING_MAX_TURN_RATE));
 
     const clampedTopLeft = clampPlayerPosition(-50, -50, 46, 46);
     assert.ok(clampedTopLeft.x >= 0 && clampedTopLeft.y >= Math.round(GAME_HEIGHT * 0.22));
@@ -102,4 +121,34 @@ test('weapon levels produce 1, 2, and 3 spread bullets and player stays clamped 
 
     assert.equal(checkAABBCollision({ x: 0, y: 0, width: 10, height: 10 }, { x: 5, y: 5, width: 10, height: 10 }), true);
     assert.equal(checkAABBCollision({ x: 0, y: 0, width: 10, height: 10 }, { x: 20, y: 20, width: 10, height: 10 }), false);
+});
+
+test('homing bullet steers toward nearest enemy with capped turn curvature and preserves speed', () => {
+    const bullet = { x: 400, y: 400, width: 8, height: 16, vx: 0, vy: -500, maxTurnRate: HOMING_MAX_TURN_RATE };
+    // Enemy directly to the right (90 degrees away = pi/2 rad)
+    const enemies = [{ x: 600, y: 400, width: 40, height: 40 }];
+    const dtSec = 0.05; // 50ms frame
+    const beforeAngle = Math.atan2(bullet.vy, bullet.vx);
+    const beforeSpeed = Math.hypot(bullet.vx, bullet.vy);
+
+    steerHomingBullet(bullet, enemies, dtSec);
+
+    const afterAngle = Math.atan2(bullet.vy, bullet.vx);
+    const afterSpeed = Math.hypot(bullet.vx, bullet.vy);
+    const turned = afterAngle - beforeAngle;
+
+    assert.ok(turned > 0, 'bullet turns clockwise toward enemy on the right');
+    assert.ok(Math.abs(turned - HOMING_MAX_TURN_RATE * dtSec) < 1e-6, 'turn angle is strictly capped by maxTurnRate * dtSec');
+    assert.ok(Math.abs(afterSpeed - beforeSpeed) < 1e-6, 'speed magnitude stays constant while curving');
+});
+
+test('EMP bomb drop probability is halved to 6 percent', () => {
+    const state = { lives: 3, shield: 0, bombs: 1, weaponLevel: 1 };
+    const samples = 1000;
+    let bombCount = 0;
+    for (let i = 0; i < samples; i++) {
+        const type = choosePowerUpType(state, () => (i + 0.5) / samples);
+        if (type === 'bomb') bombCount += 1;
+    }
+    assert.equal(bombCount, 60);
 });
