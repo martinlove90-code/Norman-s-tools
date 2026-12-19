@@ -318,6 +318,10 @@ const ShooterGame = (() => {
         };
 
         let bullets = [];
+        let activeBeams = new Map();
+        let fadingBeams = [];
+        let laserSoundCooldown = 0;
+        let homingCooldown = 0;
         let enemyBullets = [];
         let enemies = [];
         let powerUps = [];
@@ -631,11 +635,85 @@ const ShooterGame = (() => {
 
             // Player shooting
             state.fireCooldown = Math.max(0, state.fireCooldown - dtMs);
+            laserSoundCooldown = Math.max(0, laserSoundCooldown - dtMs);
+            homingCooldown = Math.max(0, homingCooldown - dtMs);
             const wantsToFire = Boolean(keys.Space || fireLatched || pointerActive);
-            if (wantsToFire && state.fireCooldown <= 0) {
+            const beamChannels = (wantsToFire && state.weaponLevel >= 4)
+                ? (state.weaponLevel === 4
+                    ? [{ key: 'center', ox: 0, width: 8, color: '#22d3ee', aura: 'rgba(34, 211, 238, 0.28)', dps: 22 }]
+                    : [
+                        { key: 'left', ox: -11, width: 7, color: '#38bdf8', aura: 'rgba(56, 189, 248, 0.28)', dps: 17 },
+                        { key: 'right', ox: 11, width: 7, color: '#38bdf8', aura: 'rgba(56, 189, 248, 0.28)', dps: 17 }
+                    ])
+                : [];
+            const activeKeys = new Set(beamChannels.map(ch => ch.key));
+
+            // Detach any beam channels that stopped firing so they flow cleanly off-screen
+            for (const [key, beam] of activeBeams.entries()) {
+                if (!activeKeys.has(key)) {
+                    beam.alive = false;
+                    fadingBeams.push(beam);
+                    activeBeams.delete(key);
+                }
+            }
+
+            // Move and extend active continuous laser ribbons anchored to the ship muzzle
+            const laserSpeed = 1120;
+            const muzzleY = player.y - 6;
+            const playerCx = player.x + player.width / 2;
+            for (const ch of beamChannels) {
+                let beam = activeBeams.get(ch.key);
+                if (!beam) {
+                    beam = { points: [], width: ch.width, color: ch.color, aura: ch.aura, dps: ch.dps, alive: true };
+                    activeBeams.set(ch.key, beam);
+                }
+                beam.width = ch.width;
+                beam.color = ch.color;
+                beam.aura = ch.aura;
+                beam.dps = ch.dps;
+                beam.alive = true;
+                for (const pt of beam.points) {
+                    pt.y -= laserSpeed * dtSec;
+                }
+                while (beam.points.length > 0 && beam.points[beam.points.length - 1].y < -40) {
+                    beam.points.pop();
+                }
+                const mx = playerCx + ch.ox;
+                beam.points.unshift({ x: mx, y: muzzleY });
+                if (beam.points.length > 52) beam.points.pop();
+            }
+            if (beamChannels.length > 0 && laserSoundCooldown <= 0) {
+                window.toolAudio?.shoot();
+                laserSoundCooldown = 120;
+            }
+
+            // Advance detached/fading laser ribbons off the top of the screen
+            fadingBeams = fadingBeams.filter(beam => {
+                for (const pt of beam.points) {
+                    pt.y -= laserSpeed * dtSec;
+                }
+                while (beam.points.length > 0 && beam.points[beam.points.length - 1].y < -40) {
+                    beam.points.pop();
+                }
+                return beam.points.length >= 2;
+            });
+
+            // Discrete bolts (Lv.1-3) and homing bolts (Lv.6-7)
+            if (wantsToFire && state.weaponLevel < 4 && state.fireCooldown <= 0) {
                 bullets.push(...buildPlayerBullets(player, state.weaponLevel));
                 window.toolAudio?.shoot();
-                state.fireCooldown = state.weaponLevel >= 4 ? 120 : state.weaponLevel === 3 ? 135 : 150;
+                state.fireCooldown = state.weaponLevel === 3 ? 135 : 150;
+            } else if (wantsToFire && state.weaponLevel >= 6 && homingCooldown <= 0) {
+                const topY = player.y - 8;
+                if (state.weaponLevel === 6) {
+                    bullets.push({ x: playerCx - 4, y: topY - 4, width: 8, height: 16, vx: 0, vy: -520, damage: 1.6, pierce: 0, kind: 'homing', color: '#c084fc', maxTurnRate: HOMING_MAX_TURN_RATE, trail: [] });
+                } else {
+                    bullets.push(
+                        { x: playerCx - 22, y: topY + 4, width: 8, height: 16, vx: -135, vy: -520, damage: 1.5, pierce: 0, kind: 'homing', color: '#c084fc', maxTurnRate: HOMING_MAX_TURN_RATE, trail: [] },
+                        { x: playerCx + 14, y: topY + 4, width: 8, height: 16, vx: 135, vy: -520, damage: 1.5, pierce: 0, kind: 'homing', color: '#c084fc', maxTurnRate: HOMING_MAX_TURN_RATE, trail: [] }
+                    );
+                }
+                homingCooldown = 160;
             }
 
             // Update player bullets
@@ -739,6 +817,45 @@ const ShooterGame = (() => {
                 }
             }
             if (bulletsUsed.size > 0) bullets = bullets.filter((_, idx) => !bulletsUsed.has(idx));
+
+            // Collisions: continuous laser ribbons vs enemies
+            const allBeams = [...activeBeams.values(), ...fadingBeams];
+            for (const beam of allBeams) {
+                if (beam.points.length < 2) continue;
+                const halfW = beam.width * 0.5 + 3;
+                const hitThisBeam = new Set();
+                for (let pi = 0; pi < beam.points.length - 1; pi++) {
+                    const p1 = beam.points[pi];
+                    const p2 = beam.points[pi + 1];
+                    const segBox = {
+                        x: Math.min(p1.x, p2.x) - halfW,
+                        y: Math.min(p1.y, p2.y),
+                        width: Math.abs(p2.x - p1.x) + halfW * 2,
+                        height: Math.max(1, Math.abs(p2.y - p1.y))
+                    };
+                    for (let ei = 0; ei < enemies.length; ei++) {
+                        if (deadEnemies.has(ei) || hitThisBeam.has(ei)) continue;
+                        if (hitThisBeam.size >= 3) break;
+                        const enemy = enemies[ei];
+                        if (checkAABBCollision(segBox, enemy)) {
+                            hitThisBeam.add(ei);
+                            enemy.hp -= beam.dps * dtSec;
+                            enemy.hitFlash = 65;
+                            if (particles.length < 150 && Math.random() < 0.45) {
+                                const hitX = Math.max(enemy.x, Math.min(enemy.x + enemy.width, (p1.x + p2.x) * 0.5));
+                                const hitY = enemy.y + enemy.height * 0.7;
+                                spawnParticles(hitX, hitY, beam.color, 1, 0.45);
+                            }
+                            if (enemy.hp <= 0) {
+                                deadEnemies.add(ei);
+                                window.toolAudio?.hit();
+                                handleEnemyDestroyed(enemy);
+                            }
+                        }
+                    }
+                }
+            }
+
             if (deadEnemies.size > 0) enemies = enemies.filter((_, idx) => !deadEnemies.has(idx));
 
             // Player hitbox (slightly forgiving inner core)
@@ -1086,6 +1203,42 @@ const ShooterGame = (() => {
                 ctx.restore();
             }
 
+            // Continuous smooth laser ribbons (no shadowBlur for silky 60fps on mobile)
+            const renderBeams = [...fadingBeams, ...activeBeams.values()];
+            for (const beam of renderBeams) {
+                if (beam.points.length < 2) continue;
+                ctx.save();
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.beginPath();
+                ctx.moveTo(beam.points[0].x, beam.points[0].y);
+                for (let i = 1; i < beam.points.length; i++) {
+                    ctx.lineTo(beam.points[i].x, beam.points[i].y);
+                }
+                ctx.strokeStyle = beam.aura;
+                ctx.lineWidth = beam.width + 10;
+                ctx.stroke();
+                ctx.strokeStyle = beam.color;
+                ctx.lineWidth = beam.width + 1;
+                ctx.stroke();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = Math.max(2, beam.width - 3);
+                ctx.stroke();
+                if (beam.alive) {
+                    const muzzle = beam.points[0];
+                    const pulse = 1 + Math.sin(now * 0.03) * 0.18;
+                    ctx.fillStyle = beam.aura;
+                    ctx.beginPath();
+                    ctx.arc(muzzle.x, muzzle.y, (beam.width + 5) * pulse, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(muzzle.x, muzzle.y, (beam.width * 0.55) * pulse, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
             // Player bullets
             for (const b of bullets) {
                 if (b.kind === 'laser') {
@@ -1268,6 +1421,10 @@ const ShooterGame = (() => {
             player.tilt = 0;
 
             bullets = [];
+            activeBeams.clear();
+            fadingBeams = [];
+            laserSoundCooldown = 0;
+            homingCooldown = 0;
             enemyBullets = [];
             enemies = [];
             powerUps = [];
