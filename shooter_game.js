@@ -2,7 +2,7 @@ const ShooterGame = (() => {
     const GAME_WIDTH = 800;
     const GAME_HEIGHT = 540;
     const MAX_LIVES = 5;
-    const MAX_WEAPON_LEVEL = 6;
+    const MAX_WEAPON_LEVEL = 7;
     const MAX_BOMBS = 5;
     const HOMING_MAX_TURN_RATE = 2.4; // rad/s cap on homing turn curvature
     const COMBO_WINDOW_MS = 2600;
@@ -151,22 +151,30 @@ const ShooterGame = (() => {
             ];
         }
         if (weaponLevel === 4) {
-            // Level 4: High-energy piercing laser beam
+            // Level 4: Continuous high-energy piercing laser beam (155px height overlaps seamlessly at 120ms cadence)
             return [
-                { x: cx - 4, y: topY - 22, width: 8, height: 42, vx: 0, vy: -960, damage: 2.6, pierce: 2, kind: 'laser', color: '#22d3ee', hitIds: new Set() }
+                { x: cx - 4, y: topY - 140, width: 8, height: 155, vx: 0, vy: -1020, damage: 2.2, pierce: 2, kind: 'laser', color: '#22d3ee', hitIds: new Set() }
             ];
         }
         if (weaponLevel === 5) {
-            // Level 5: Twin parallel piercing laser beams
+            // Level 5: Twin continuous parallel piercing laser beams
             return [
-                { x: cx - 15, y: topY - 20, width: 7, height: 44, vx: 0, vy: -980, damage: 2.1, pierce: 2, kind: 'laser', color: '#38bdf8', hitIds: new Set() },
-                { x: cx + 8, y: topY - 20, width: 7, height: 44, vx: 0, vy: -980, damage: 2.1, pierce: 2, kind: 'laser', color: '#38bdf8', hitIds: new Set() }
+                { x: cx - 15, y: topY - 140, width: 7, height: 155, vx: 0, vy: -1020, damage: 1.8, pierce: 2, kind: 'laser', color: '#38bdf8', hitIds: new Set() },
+                { x: cx + 8, y: topY - 140, width: 7, height: 155, vx: 0, vy: -1020, damage: 1.8, pierce: 2, kind: 'laser', color: '#38bdf8', hitIds: new Set() }
             ];
         }
-        // Level 6: Twin lasers + curved auto-homing bolts (with capped turn curvature)
+        if (weaponLevel === 6) {
+            // Level 6: Twin continuous lasers + 1 curved auto-homing bolt (with capped turn curvature)
+            return [
+                { x: cx - 14, y: topY - 140, width: 7, height: 155, vx: 0, vy: -1020, damage: 1.8, pierce: 2, kind: 'laser', color: '#38bdf8', hitIds: new Set() },
+                { x: cx + 7, y: topY - 140, width: 7, height: 155, vx: 0, vy: -1020, damage: 1.8, pierce: 2, kind: 'laser', color: '#38bdf8', hitIds: new Set() },
+                { x: cx - 4, y: topY - 4, width: 8, height: 16, vx: 0, vy: -520, damage: 1.6, pierce: 0, kind: 'homing', color: '#c084fc', maxTurnRate: HOMING_MAX_TURN_RATE, trail: [] }
+            ];
+        }
+        // Level 7: Twin continuous lasers + 2 curved auto-homing bolts (with capped turn curvature)
         return [
-            { x: cx - 14, y: topY - 20, width: 7, height: 44, vx: 0, vy: -980, damage: 2.0, pierce: 2, kind: 'laser', color: '#38bdf8', hitIds: new Set() },
-            { x: cx + 7, y: topY - 20, width: 7, height: 44, vx: 0, vy: -980, damage: 2.0, pierce: 2, kind: 'laser', color: '#38bdf8', hitIds: new Set() },
+            { x: cx - 14, y: topY - 140, width: 7, height: 155, vx: 0, vy: -1020, damage: 1.8, pierce: 2, kind: 'laser', color: '#38bdf8', hitIds: new Set() },
+            { x: cx + 7, y: topY - 140, width: 7, height: 155, vx: 0, vy: -1020, damage: 1.8, pierce: 2, kind: 'laser', color: '#38bdf8', hitIds: new Set() },
             { x: cx - 22, y: topY + 4, width: 8, height: 16, vx: -135, vy: -520, damage: 1.5, pierce: 0, kind: 'homing', color: '#c084fc', maxTurnRate: HOMING_MAX_TURN_RATE, trail: [] },
             { x: cx + 14, y: topY + 4, width: 8, height: 16, vx: 135, vy: -520, damage: 1.5, pierce: 0, kind: 'homing', color: '#c084fc', maxTurnRate: HOMING_MAX_TURN_RATE, trail: [] }
         ];
@@ -207,12 +215,13 @@ const ShooterGame = (() => {
 
     function choosePowerUpType(state, rng = Math.random) {
         const roll = rng();
-        // EMP bomb drop probability halved to 6% (previously 12% base band).
+        // EMP bomb drop probability: 6%
         if (roll < 0.06) return 'bomb';
-        if (state.weaponLevel < MAX_WEAPON_LEVEL && roll < 0.44) return 'weapon';
-        if (state.lives <= 2 && roll < 0.70) return 'life';
-        if (state.shield === 0 && roll < 0.88) return 'shield';
-        return state.lives < MAX_LIVES ? 'life' : 'weapon';
+        // Weapon upgrade drop probability halved to 19% (previously 38% band: 0.06..0.44).
+        if (state.weaponLevel < MAX_WEAPON_LEVEL && roll < 0.25) return 'weapon';
+        if (state.lives <= 2 && roll < 0.62) return 'life';
+        if (state.shield === 0 && roll < 0.86) return 'shield';
+        return state.lives < MAX_LIVES ? 'life' : (state.shield < 2 ? 'shield' : 'weapon');
     }
 
     function initBrowserGame() {
@@ -605,7 +614,7 @@ const ShooterGame = (() => {
             if (wantsToFire && state.fireCooldown <= 0) {
                 bullets.push(...buildPlayerBullets(player, state.weaponLevel));
                 window.toolAudio?.shoot();
-                state.fireCooldown = state.weaponLevel >= 4 ? 145 : state.weaponLevel === 3 ? 135 : 150;
+                state.fireCooldown = state.weaponLevel >= 4 ? 120 : state.weaponLevel === 3 ? 135 : 150;
             }
 
             // Update player bullets
@@ -1059,15 +1068,11 @@ const ShooterGame = (() => {
                 if (b.kind === 'laser') {
                     ctx.save();
                     ctx.shadowColor = b.color;
-                    ctx.shadowBlur = 14;
+                    ctx.shadowBlur = 16;
                     ctx.fillStyle = b.color;
-                    ctx.beginPath();
-                    ctx.roundRect(b.x, b.y, b.width, b.height, 4);
-                    ctx.fill();
+                    ctx.fillRect(b.x, b.y, b.width, b.height);
                     ctx.fillStyle = '#ffffff';
-                    ctx.beginPath();
-                    ctx.roundRect(b.x + 2, b.y + 2, Math.max(2, b.width - 4), b.height - 4, 2);
-                    ctx.fill();
+                    ctx.fillRect(b.x + 2, b.y, Math.max(2, b.width - 4), b.height);
                     ctx.restore();
                 } else if (b.kind === 'homing') {
                     // Curved trajectory trail

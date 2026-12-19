@@ -70,10 +70,10 @@ test('player damage respects invulnerability, absorbs with shield first, and dow
     assert.equal(state.lives, 0);
 });
 
-test('power-ups upgrade stats within bounds up to Lv.6 and award bonus points when maxed', () => {
-    assert.equal(MAX_WEAPON_LEVEL, 6);
+test('power-ups upgrade stats within bounds up to Lv.7 and award bonus points when maxed', () => {
+    assert.equal(MAX_WEAPON_LEVEL, 7);
     const state = { lives: 3, shield: 0, bombs: 1, weaponLevel: 1 };
-    for (let i = 0; i < 5; i++) applyPowerUp(state, 'weapon');
+    for (let i = 0; i < 6; i++) applyPowerUp(state, 'weapon');
     assert.equal(state.weaponLevel, MAX_WEAPON_LEVEL);
     const maxWeapon = applyPowerUp(state, 'weapon');
     assert.equal(state.weaponLevel, MAX_WEAPON_LEVEL);
@@ -90,7 +90,7 @@ test('power-ups upgrade stats within bounds up to Lv.6 and award bonus points wh
     assert.equal(state.lives, MAX_LIVES);
 });
 
-test('weapon levels 1-6 produce expected patterns (single, twin, spread, laser, twin laser, curved homing)', () => {
+test('weapon levels 1-7 produce expected patterns (single, twin, spread, continuous laser, twin laser, 1 homing, 2 homing)', () => {
     const player = { x: 400, y: 460, width: 46, height: 46 };
     assert.equal(buildPlayerBullets(player, 1).length, 1);
     assert.equal(buildPlayerBullets(player, 2).length, 2);
@@ -101,18 +101,26 @@ test('weapon levels 1-6 produce expected patterns (single, twin, spread, laser, 
     const lv4 = buildPlayerBullets(player, 4);
     assert.equal(lv4.length, 1);
     assert.equal(lv4[0].kind, 'laser');
+    assert.ok(lv4[0].height >= 150, 'laser segment is long enough to overlap continuously');
     assert.ok(lv4[0].pierce >= 2);
 
     const lv5 = buildPlayerBullets(player, 5);
     assert.equal(lv5.length, 2);
-    assert.ok(lv5.every(b => b.kind === 'laser' && b.pierce >= 2));
+    assert.ok(lv5.every(b => b.kind === 'laser' && b.height >= 150 && b.pierce >= 2));
 
     const lv6 = buildPlayerBullets(player, 6);
-    assert.equal(lv6.length, 4);
+    assert.equal(lv6.length, 3);
     assert.equal(lv6.filter(b => b.kind === 'laser').length, 2);
-    const homing = lv6.filter(b => b.kind === 'homing');
-    assert.equal(homing.length, 2);
-    assert.ok(homing.every(b => b.maxTurnRate === HOMING_MAX_TURN_RATE));
+    const lv6Homing = lv6.filter(b => b.kind === 'homing');
+    assert.equal(lv6Homing.length, 1);
+    assert.equal(lv6Homing[0].maxTurnRate, HOMING_MAX_TURN_RATE);
+
+    const lv7 = buildPlayerBullets(player, 7);
+    assert.equal(lv7.length, 4);
+    assert.equal(lv7.filter(b => b.kind === 'laser').length, 2);
+    const lv7Homing = lv7.filter(b => b.kind === 'homing');
+    assert.equal(lv7Homing.length, 2);
+    assert.ok(lv7Homing.every(b => b.maxTurnRate === HOMING_MAX_TURN_RATE));
 
     const clampedTopLeft = clampPlayerPosition(-50, -50, 46, 46);
     assert.ok(clampedTopLeft.x >= 0 && clampedTopLeft.y >= Math.round(GAME_HEIGHT * 0.22));
@@ -142,13 +150,16 @@ test('homing bullet steers toward nearest enemy with capped turn curvature and p
     assert.ok(Math.abs(afterSpeed - beforeSpeed) < 1e-6, 'speed magnitude stays constant while curving');
 });
 
-test('EMP bomb drop probability is halved to 6 percent', () => {
+test('EMP bomb drop probability is 6 percent and weapon upgrade drop probability is halved to 19 percent', () => {
     const state = { lives: 3, shield: 0, bombs: 1, weaponLevel: 1 };
     const samples = 1000;
     let bombCount = 0;
+    let weaponCount = 0;
     for (let i = 0; i < samples; i++) {
         const type = choosePowerUpType(state, () => (i + 0.5) / samples);
         if (type === 'bomb') bombCount += 1;
+        if (type === 'weapon') weaponCount += 1;
     }
     assert.equal(bombCount, 60);
+    assert.equal(weaponCount, 190);
 });
