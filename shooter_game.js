@@ -63,18 +63,27 @@ const ShooterGame = (() => {
     function getWaveConfig(wave) {
         const safeWave = Math.max(1, Math.floor(wave));
         const isBossWave = safeWave % 5 === 0;
+        const lateWaves = Math.max(0, safeWave - 7);
         const allowedTypes = ['scout'];
         if (safeWave >= 2) allowedTypes.push('zigzag');
         if (safeWave >= 3) allowedTypes.push('striker');
         if (safeWave >= 4) allowedTypes.push('tank');
+        const enemySpeedScale = safeWave <= 7
+            ? Number((1 + (safeWave - 1) * 0.08).toFixed(4))
+            : Number((1.48 + lateWaves * 0.06).toFixed(4));
+        const enemyHpScale = Number((1 + lateWaves * 0.15).toFixed(4));
+        const bossSpeedScale = Number((1 + lateWaves * 0.04).toFixed(4));
+        const baseBossHp = 38 + Math.floor(safeWave / 5) * 24;
         return {
             wave: safeWave,
             isBossWave,
             spawnIntervalMs: Math.max(460, 1280 - (safeWave - 1) * 75),
             maxEnemies: isBossWave ? 4 : Math.min(12, 5 + Math.floor(safeWave * 0.9)),
             enemiesToClear: isBossWave ? 1 : 8 + safeWave * 3,
-            enemySpeedScale: Math.min(1.85, 1 + (safeWave - 1) * 0.08),
-            bossHp: 38 + Math.floor(safeWave / 5) * 24,
+            enemySpeedScale,
+            enemyHpScale,
+            bossSpeedScale,
+            bossHp: Math.round(baseBossHp * (1 + lateWaves * 0.12)),
             allowedTypes
         };
     }
@@ -552,7 +561,7 @@ const ShooterGame = (() => {
                         height: spec.height,
                         hp: cfg.bossHp,
                         maxHp: cfg.bossHp,
-                        speed: spec.speed,
+                        speed: spec.speed * cfg.bossSpeedScale,
                         dir: 1,
                         points: spec.points + state.wave * 20,
                         color: spec.color,
@@ -575,6 +584,7 @@ const ShooterGame = (() => {
             const spec = ENEMY_SPECS[type];
             const margin = 24;
             const x = margin + Math.random() * (GAME_WIDTH - spec.width - margin * 2);
+            const scaledHp = Number((spec.hp * cfg.enemyHpScale).toFixed(2));
             enemies.push({
                 id: nextEnemyId++,
                 type,
@@ -583,8 +593,8 @@ const ShooterGame = (() => {
                 y: -spec.height - 8,
                 width: spec.width,
                 height: spec.height,
-                hp: spec.hp,
-                maxHp: spec.hp,
+                hp: scaledHp,
+                maxHp: scaledHp,
                 speed: spec.speed * cfg.enemySpeedScale * (0.9 + Math.random() * 0.25),
                 points: spec.points,
                 color: spec.color,

@@ -37,6 +37,30 @@ test('wave config scales enemy types, speed, and spawns a boss every 5 waves', (
     assert.ok(w5.bossHp > 40);
 });
 
+test('starting from Wave 8, enemy speed and HP scale linearly and smoothly without abrupt jumps', () => {
+    const w7 = getWaveConfig(7);
+    const w8 = getWaveConfig(8);
+    const w9 = getWaveConfig(9);
+    const w15 = getWaveConfig(15);
+    const w20 = getWaveConfig(20);
+
+    // Waves 1-7 stay at baseline 1.0x HP
+    assert.equal(getWaveConfig(1).enemyHpScale, 1);
+    assert.equal(w7.enemyHpScale, 1);
+
+    // Smooth linear step (+0.06 speed, +0.15 HP per wave from Wave 8 onward)
+    assert.ok(Math.abs((w8.enemySpeedScale - w7.enemySpeedScale) - 0.06) < 1e-6);
+    assert.ok(Math.abs((w9.enemySpeedScale - w8.enemySpeedScale) - 0.06) < 1e-6);
+    assert.ok(Math.abs((w8.enemyHpScale - w7.enemyHpScale) - 0.15) < 1e-6);
+    assert.ok(Math.abs((w9.enemyHpScale - w8.enemyHpScale) - 0.15) < 1e-6);
+
+    // Continues growing linearly past Wave 12 (no premature plateau)
+    assert.ok(w15.enemySpeedScale > 1.85);
+    assert.ok(w20.enemySpeedScale > w15.enemySpeedScale);
+    assert.ok(w20.enemyHpScale > w15.enemyHpScale);
+    assert.ok(w20.bossSpeedScale > w15.bossSpeedScale);
+});
+
 test('combo multiplier scales every 3 kills and caps at x5', () => {
     assert.deepEqual(calculateKillScore(10, 0), { points: 10, multiplier: 1 });
     assert.deepEqual(calculateKillScore(10, 2), { points: 10, multiplier: 1 });
