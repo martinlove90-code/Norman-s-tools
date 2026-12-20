@@ -772,11 +772,11 @@ const ShooterGame = (() => {
                     for (const pt of beam.points) {
                         pt.y -= laserSpeed * dtSec;
                     }
-                    while (beam.points.length > 0 && beam.points[beam.points.length - 1].y < -40) {
+                    beam.points.unshift({ x: mx, y: muzzleY });
+                    while (beam.points.length > 2 && beam.points[beam.points.length - 2].y < -40) {
                         beam.points.pop();
                     }
-                    beam.points.unshift({ x: mx, y: muzzleY });
-                    if (beam.points.length > 52) beam.points.pop();
+                    if (beam.points.length > 320) beam.points.pop();
                 }
             }
             if (!activeKeys.has('mega')) megaAim = null;
@@ -790,10 +790,10 @@ const ShooterGame = (() => {
                 for (const pt of beam.points) {
                     pt.y -= laserSpeed * dtSec;
                 }
-                while (beam.points.length > 0 && beam.points[beam.points.length - 1].y < -40) {
+                while (beam.points.length > 2 && beam.points[beam.points.length - 2].y < -40) {
                     beam.points.pop();
                 }
-                return beam.points.length >= 2;
+                return beam.points.length >= 2 && beam.points[0].y > -40;
             });
 
             // Discrete bolts (Lv.1-3) and homing bolts (Lv.6-7)
