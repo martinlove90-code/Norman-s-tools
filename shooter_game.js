@@ -4,6 +4,9 @@ const ShooterGame = (() => {
     const MAX_LIVES = 5;
     const MAX_WEAPON_LEVEL = 8;
     const MAX_BOMBS = 5;
+    const MAX_WINGMEN = 2;
+    const MAGNET_DURATION_MS = 12000;
+    const MAGNET_PULL_RADIUS = 380;
     const HOMING_MAX_TURN_RATE = 2.4; // rad/s cap on homing turn curvature
     const LASER_BURST_COUNT = 10;
     const LASER_SEGMENT_HEIGHT = 16;
@@ -12,6 +15,28 @@ const ShooterGame = (() => {
     const PLAYER_INVULN_MS = 1600;
     const HIGH_SCORE_KEY = 'shooter_high_score';
     const BEST_WAVE_KEY = 'shooter_best_wave';
+    const SELECTED_SHIP_KEY = 'shooter_selected_ship';
+
+    const SHIP_SPECS = {
+        falcon: {
+            id: 'falcon', name: '蒼鷹號', role: '均衡型',
+            speed: 370, lives: 3, shield: 0, bombs: 1,
+            comboWindowMs: 2600, fireRateScale: 1, dpsScale: 1,
+            wingColor: '#0284c7', bodyColor: '#e2e8f0', cockpitColor: '#38bdf8', flameColor: '#38bdf8'
+        },
+        lightning: {
+            id: 'lightning', name: '閃電號', role: '高速型',
+            speed: 465, lives: 3, shield: 0, bombs: 1,
+            comboWindowMs: 3800, fireRateScale: 0.9, dpsScale: 1.1,
+            wingColor: '#059669', bodyColor: '#ecfdf5', cockpitColor: '#34d399', flameColor: '#34d399'
+        },
+        titan: {
+            id: 'titan', name: '泰坦號', role: '重裝型',
+            speed: 315, lives: 4, shield: 1, bombs: 2,
+            comboWindowMs: 2600, fireRateScale: 1.05, dpsScale: 1,
+            wingColor: '#b45309', bodyColor: '#fef3c7', cockpitColor: '#f59e0b', flameColor: '#fbbf24'
+        }
+    };
 
     const ENEMY_SPECS = {
         scout: {
@@ -40,7 +65,9 @@ const ShooterGame = (() => {
         weapon: { label: '⚡', title: '火力升級！', color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.5)' },
         shield: { label: '🛡️', title: '能量護盾！', color: '#22d3ee', glow: 'rgba(34, 211, 238, 0.5)' },
         bomb: { label: '💣', title: 'EMP 炸彈 +1', color: '#f59e0b', glow: 'rgba(245, 158, 11, 0.5)' },
-        life: { label: '❤️', title: '生命修復 +1', color: '#fb7185', glow: 'rgba(251, 113, 133, 0.5)' }
+        life: { label: '❤️', title: '生命修復 +1', color: '#fb7185', glow: 'rgba(251, 113, 133, 0.5)' },
+        wingman: { label: '🛸', title: '伴飛僚機部署！', color: '#a78bfa', glow: 'rgba(167, 139, 250, 0.5)' },
+        magnet: { label: '🧲', title: '磁力吸取啟動！', color: '#f472b6', glow: 'rgba(244, 114, 182, 0.5)' }
     };
 
     function checkAABBCollision(a, b) {
@@ -97,6 +124,10 @@ const ShooterGame = (() => {
         };
     }
 
+    function getShipSpec(shipId) {
+        return SHIP_SPECS[shipId] || SHIP_SPECS.falcon;
+    }
+
     function applyPlayerHit(state) {
         if (state.invulnTimer > 0) {
             return { damaged: false, shieldBroken: false, gameOver: false };
@@ -108,6 +139,9 @@ const ShooterGame = (() => {
         }
         state.lives = Math.max(0, state.lives - 1);
         state.weaponLevel = Math.max(1, state.weaponLevel - 1);
+        if (typeof state.wingmen === 'number') {
+            state.wingmen = Math.max(0, state.wingmen - 1);
+        }
         state.combo = 0;
         state.comboTimer = 0;
         state.invulnTimer = PLAYER_INVULN_MS;
@@ -139,6 +173,18 @@ const ShooterGame = (() => {
                 return { text: '生命修復 +1', bonusScore: 20 };
             }
             return { text: '生命已滿 +80', bonusScore: 80 };
+        }
+        if (type === 'wingman') {
+            const current = state.wingmen || 0;
+            if (current < MAX_WINGMEN) {
+                state.wingmen = current + 1;
+                return { text: state.wingmen === 1 ? '🛸 伴飛僚機部署！' : '🛸 雙僚機編隊！', bonusScore: 30 };
+            }
+            return { text: '僚機滿編 +80', bonusScore: 80 };
+        }
+        if (type === 'magnet') {
+            state.magnetTimer = Math.min(MAGNET_DURATION_MS * 1.5, (state.magnetTimer || 0) + MAGNET_DURATION_MS);
+            return { text: '🧲 磁力吸取啟動！', bonusScore: 25 };
         }
         return { text: '+20', bonusScore: 20 };
     }
@@ -305,15 +351,32 @@ const ShooterGame = (() => {
         return bullet;
     }
 
+    function applyMagnetPull(powerUp, targetX, targetY, dtSec, magnetActive, pullRadius = MAGNET_PULL_RADIUS) {
+        if (!magnetActive || dtSec <= 0) return false;
+        const px = powerUp.x + powerUp.width / 2;
+        const py = powerUp.y + powerUp.height / 2;
+        const dx = targetX - px;
+        const dy = targetY - py;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= 1 || dist > pullRadius) return false;
+        const pullSpeed = 420 + (1 - dist / pullRadius) * 260;
+        const step = Math.min(dist, pullSpeed * dtSec);
+        powerUp.x += (dx / dist) * step;
+        powerUp.y += (dy / dist) * step;
+        return true;
+    }
+
     function choosePowerUpType(state, rng = Math.random) {
         const roll = rng();
         // EMP bomb drop probability: 6%
         if (roll < 0.06) return 'bomb';
-        // Weapon upgrade drop probability halved to 19% (previously 38% band: 0.06..0.44).
+        // Weapon upgrade drop probability: 19% (0.06..0.25)
         if (state.weaponLevel < MAX_WEAPON_LEVEL && roll < 0.25) return 'weapon';
-        if (state.lives <= 2 && roll < 0.62) return 'life';
-        if (state.shield === 0 && roll < 0.86) return 'shield';
-        return state.lives < MAX_LIVES ? 'life' : (state.shield < 2 ? 'shield' : 'weapon');
+        if ((state.wingmen || 0) < MAX_WINGMEN && roll < 0.41) return 'wingman';
+        if (roll < 0.55) return 'magnet';
+        if (state.lives <= 2 && roll < 0.78) return 'life';
+        if (state.shield === 0 && roll < 0.92) return 'shield';
+        return state.lives < MAX_LIVES ? 'life' : (state.shield < 2 ? 'shield' : 'wingman');
     }
 
     function initBrowserGame() {
@@ -353,12 +416,17 @@ const ShooterGame = (() => {
         let bestWave = Number(window.toolStorage?.get(BEST_WAVE_KEY)) || 1;
         if (!Number.isFinite(highScore) || highScore < 0) highScore = 0;
         if (!Number.isFinite(bestWave) || bestWave < 1) bestWave = 1;
+        const savedShip = window.toolStorage?.get(SELECTED_SHIP_KEY);
+        let selectedShipId = SHIP_SPECS[savedShip] ? savedShip : 'falcon';
 
         const state = {
+            shipId: selectedShipId,
             score: 0,
-            lives: 3,
-            shield: 0,
-            bombs: 1,
+            lives: getShipSpec(selectedShipId).lives,
+            shield: getShipSpec(selectedShipId).shield,
+            bombs: getShipSpec(selectedShipId).bombs,
+            wingmen: 0,
+            magnetTimer: 0,
             weaponLevel: 1,
             wave: 1,
             waveKills: 0,
@@ -384,10 +452,15 @@ const ShooterGame = (() => {
             y: GAME_HEIGHT - 74,
             width: 46,
             height: 46,
-            speed: 370,
+            speed: getShipSpec(selectedShipId).speed,
             tilt: 0
         };
 
+        const wingmanPos = [
+            { x: player.x - 20, y: player.y + 18 },
+            { x: player.x + player.width + 20, y: player.y + 18 }
+        ];
+        let wingmanCooldown = 0;
         let bullets = [];
         let activeBeams = new Map();
         let fadingBeams = [];
@@ -406,12 +479,40 @@ const ShooterGame = (() => {
         let pointerTarget = { x: player.x + player.width / 2, y: player.y + player.height / 2 };
         let lastFrameTime = performance.now();
 
+        const shipButtons = [...document.querySelectorAll('.ship-option')];
+        function selectShip(shipId) {
+            if (!SHIP_SPECS[shipId]) return;
+            selectedShipId = shipId;
+            state.shipId = shipId;
+            window.toolStorage?.set(SELECTED_SHIP_KEY, shipId);
+            if (!state.isRunning) {
+                const spec = getShipSpec(shipId);
+                player.speed = spec.speed;
+                state.lives = spec.lives;
+                state.shield = spec.shield;
+                state.bombs = spec.bombs;
+            }
+            for (const btn of shipButtons) {
+                const active = btn.dataset.ship === shipId;
+                btn.classList.toggle('is-selected', active);
+                btn.setAttribute('aria-pressed', String(active));
+            }
+            updateHud();
+        }
+        for (const btn of shipButtons) {
+            btn.addEventListener('click', () => selectShip(btn.dataset.ship));
+        }
+
         function updateHud() {
             scoreEl.innerHTML = `分數 <strong>${state.score.toLocaleString('zh-TW')}</strong>`;
             highScoreEl.innerHTML = `最高 <strong>${highScore.toLocaleString('zh-TW')}</strong>`;
             waveEl.innerHTML = `波次 <strong>${state.wave}</strong>`;
-            const shieldBadge = state.shield > 0 ? ` +🛡️${state.shield > 1 ? '×' + state.shield : ''}` : '';
-            weaponEl.innerHTML = `火力 <strong>Lv.${state.weaponLevel}${shieldBadge}</strong>`;
+            const badges = [];
+            if (state.shield > 0) badges.push(`🛡️${state.shield > 1 ? '×' + state.shield : ''}`);
+            if (state.wingmen > 0) badges.push(`🛸×${state.wingmen}`);
+            if (state.magnetTimer > 0) badges.push(`🧲${Math.ceil(state.magnetTimer / 1000)}s`);
+            const extra = badges.length > 0 ? ` ${badges.join(' ')}` : '';
+            weaponEl.innerHTML = `火力 <strong>Lv.${state.weaponLevel}${extra}</strong>`;
             const hearts = state.lives > 0 ? '❤️'.repeat(state.lives) : '💀';
             livesEl.innerHTML = `生命 <strong>${hearts}</strong>`;
             bombCountEl.textContent = String(state.bombs);
@@ -485,7 +586,7 @@ const ShooterGame = (() => {
             const cy = enemy.y + enemy.height / 2;
             state.combo += 1;
             state.maxCombo = Math.max(state.maxCombo, state.combo);
-            state.comboTimer = COMBO_WINDOW_MS;
+            state.comboTimer = getShipSpec(state.shipId).comboWindowMs;
 
             const { points, multiplier } = calculateKillScore(enemy.points, state.combo - 1);
             state.score += points;
@@ -670,10 +771,13 @@ const ShooterGame = (() => {
             if (state.invulnTimer > 0) state.invulnTimer = Math.max(0, state.invulnTimer - dtMs);
             if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dtMs);
             if (state.bannerTimer > 0) state.bannerTimer = Math.max(0, state.bannerTimer - dtMs);
+            if (state.magnetTimer > 0) state.magnetTimer = Math.max(0, state.magnetTimer - dtMs);
             if (state.comboTimer > 0) {
                 state.comboTimer = Math.max(0, state.comboTimer - dtMs);
                 if (state.comboTimer === 0) state.combo = 0;
             }
+
+            const shipSpec = getShipSpec(state.shipId);
 
             // Player movement (keyboard + pointer)
             let dx = 0;
@@ -706,19 +810,33 @@ const ShooterGame = (() => {
             player.x = clamped.x;
             player.y = clamped.y;
 
+            const playerCx = player.x + player.width / 2;
+            const playerCy = player.y + player.height / 2;
+
+            // Smooth spring follow for wingman drones
+            const wingmanFollow = Math.min(1, dtSec * 11);
+            const wingOffsets = [-42, 42];
+            for (let i = 0; i < MAX_WINGMEN; i++) {
+                const targetX = playerCx + wingOffsets[i];
+                const targetY = playerCy + 10;
+                wingmanPos[i].x += (targetX - wingmanPos[i].x) * wingmanFollow;
+                wingmanPos[i].y += (targetY - wingmanPos[i].y) * wingmanFollow;
+            }
+
             // Player shooting
             state.fireCooldown = Math.max(0, state.fireCooldown - dtMs);
             laserSoundCooldown = Math.max(0, laserSoundCooldown - dtMs);
             homingCooldown = Math.max(0, homingCooldown - dtMs);
+            wingmanCooldown = Math.max(0, wingmanCooldown - dtMs);
             const wantsToFire = Boolean(keys.Space || fireLatched || pointerActive);
             const beamChannels = (wantsToFire && state.weaponLevel >= 4)
                 ? (state.weaponLevel >= 8
-                    ? [{ key: 'mega', ox: 0, width: 18, color: '#22d3ee', aura: 'rgba(192, 132, 252, 0.36)', dps: 40, maxHit: 4, homing: true }]
+                    ? [{ key: 'mega', ox: 0, width: 18, color: '#22d3ee', aura: 'rgba(192, 132, 252, 0.36)', dps: 40 * shipSpec.dpsScale, maxHit: 4, homing: true }]
                     : state.weaponLevel === 4
-                        ? [{ key: 'center', ox: 0, width: 8, color: '#22d3ee', aura: 'rgba(34, 211, 238, 0.28)', dps: 22, maxHit: 3, homing: false }]
+                        ? [{ key: 'center', ox: 0, width: 8, color: '#22d3ee', aura: 'rgba(34, 211, 238, 0.28)', dps: 22 * shipSpec.dpsScale, maxHit: 3, homing: false }]
                         : [
-                            { key: 'left', ox: -11, width: 7, color: '#38bdf8', aura: 'rgba(56, 189, 248, 0.28)', dps: 17, maxHit: 3, homing: false },
-                            { key: 'right', ox: 11, width: 7, color: '#38bdf8', aura: 'rgba(56, 189, 248, 0.28)', dps: 17, maxHit: 3, homing: false }
+                            { key: 'left', ox: -11, width: 7, color: '#38bdf8', aura: 'rgba(56, 189, 248, 0.28)', dps: 17 * shipSpec.dpsScale, maxHit: 3, homing: false },
+                            { key: 'right', ox: 11, width: 7, color: '#38bdf8', aura: 'rgba(56, 189, 248, 0.28)', dps: 17 * shipSpec.dpsScale, maxHit: 3, homing: false }
                         ])
                 : [];
             const activeKeys = new Set(beamChannels.map(ch => ch.key));
@@ -736,7 +854,6 @@ const ShooterGame = (() => {
             // Move and extend active continuous laser ribbons anchored to the ship muzzle
             const laserSpeed = 1120;
             const muzzleY = player.y - 6;
-            const playerCx = player.x + player.width / 2;
             for (const ch of beamChannels) {
                 let beam = activeBeams.get(ch.key);
                 if (!beam) {
@@ -796,11 +913,11 @@ const ShooterGame = (() => {
                 return beam.points.length >= 2 && beam.points[0].y > -40;
             });
 
-            // Discrete bolts (Lv.1-3) and homing bolts (Lv.6-7)
+            // Discrete bolts (Lv.1-3) and homing bolts (Lv.6-8)
             if (wantsToFire && state.weaponLevel < 4 && state.fireCooldown <= 0) {
                 bullets.push(...buildPlayerBullets(player, state.weaponLevel));
                 window.toolAudio?.shoot();
-                state.fireCooldown = state.weaponLevel === 3 ? 135 : 150;
+                state.fireCooldown = Math.round((state.weaponLevel === 3 ? 135 : 150) * shipSpec.fireRateScale);
             } else if (wantsToFire && state.weaponLevel >= 6 && homingCooldown <= 0) {
                 const topY = player.y - 8;
                 if (state.weaponLevel === 6) {
@@ -811,7 +928,19 @@ const ShooterGame = (() => {
                         { x: playerCx + 14, y: topY + 4, width: 8, height: 16, vx: 135, vy: -520, damage: 1.5, pierce: 0, kind: 'homing', color: '#c084fc', maxTurnRate: HOMING_MAX_TURN_RATE, trail: [] }
                     );
                 }
-                homingCooldown = 160;
+                homingCooldown = Math.round(160 * shipSpec.fireRateScale);
+            }
+
+            // Wingman drone synchronized support fire
+            if (wantsToFire && state.wingmen > 0 && wingmanCooldown <= 0) {
+                for (let i = 0; i < state.wingmen; i++) {
+                    const wm = wingmanPos[i];
+                    bullets.push({
+                        x: wm.x - 2.5, y: wm.y - 14, width: 5, height: 14,
+                        vx: 0, vy: -680, damage: 0.9, pierce: 0, kind: 'bolt', color: '#a78bfa'
+                    });
+                }
+                wingmanCooldown = Math.round(300 * shipSpec.fireRateScale);
             }
 
             // Update player bullets
@@ -875,10 +1004,12 @@ const ShooterGame = (() => {
             }
             enemies = keptEnemies;
 
-            // Update power-ups
+            // Update power-ups (with magnet pull when active)
+            const magnetActive = state.magnetTimer > 0;
             powerUps = powerUps.filter(p => {
                 p.y += p.vy * dtSec;
                 p.phase += dtSec * 5;
+                applyMagnetPull(p, playerCx, playerCy, dtSec, magnetActive);
                 return p.y < GAME_HEIGHT + 30;
             });
 
@@ -1074,6 +1205,50 @@ const ShooterGame = (() => {
 
             const cx = player.x + player.width / 2;
             const cy = player.y + player.height / 2;
+            const spec = getShipSpec(state.shipId);
+
+            // Magnet field aura when active
+            if (state.magnetTimer > 0) {
+                ctx.save();
+                ctx.strokeStyle = 'rgba(244, 114, 182, 0.55)';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([7, 7]);
+                ctx.lineDashOffset = -(now * 0.06);
+                ctx.beginPath();
+                ctx.arc(cx, cy, 44 + Math.sin(now * 0.01) * 3, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Flanking wingman drones
+            for (let i = 0; i < state.wingmen; i++) {
+                const wm = wingmanPos[i];
+                const bob = Math.sin(now * 0.008 + i * Math.PI) * 3;
+                ctx.save();
+                ctx.translate(wm.x, wm.y + bob);
+                // Drone thruster
+                ctx.fillStyle = '#c4b5fd';
+                ctx.beginPath();
+                ctx.moveTo(-3, 7);
+                ctx.lineTo(0, 13 + Math.sin(now * 0.04 + i) * 2.5);
+                ctx.lineTo(3, 7);
+                ctx.fill();
+                // Hexagonal drone hull
+                ctx.fillStyle = '#7c3aed';
+                ctx.beginPath();
+                ctx.moveTo(0, -10);
+                ctx.lineTo(9, -2);
+                ctx.lineTo(7, 8);
+                ctx.lineTo(-7, 8);
+                ctx.lineTo(-9, -2);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = '#e0e7ff';
+                ctx.beginPath();
+                ctx.arc(0, -1, 3.2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
 
             ctx.save();
             ctx.translate(cx, cy);
@@ -1081,7 +1256,7 @@ const ShooterGame = (() => {
 
             // Animated thruster flames
             const flameLen = 11 + Math.sin(now * 0.04) * 4;
-            ctx.fillStyle = '#38bdf8';
+            ctx.fillStyle = spec.flameColor;
             ctx.beginPath();
             ctx.moveTo(-10, 16);
             ctx.lineTo(-5, 16 + flameLen);
@@ -1091,33 +1266,85 @@ const ShooterGame = (() => {
             ctx.lineTo(10, 16);
             ctx.fill();
 
-            // Main swept wings
-            ctx.fillStyle = '#0284c7';
-            ctx.beginPath();
-            ctx.moveTo(0, -14);
-            ctx.lineTo(23, 14);
-            ctx.lineTo(10, 16);
-            ctx.lineTo(-10, 16);
-            ctx.lineTo(-23, 14);
-            ctx.closePath();
-            ctx.fill();
+            if (spec.id === 'lightning') {
+                // Sleek forward-swept high-speed interceptor
+                ctx.fillStyle = spec.wingColor;
+                ctx.beginPath();
+                ctx.moveTo(0, -18);
+                ctx.lineTo(24, 4);
+                ctx.lineTo(15, 16);
+                ctx.lineTo(6, 10);
+                ctx.lineTo(-6, 10);
+                ctx.lineTo(-15, 16);
+                ctx.lineTo(-24, 4);
+                ctx.closePath();
+                ctx.fill();
 
-            // Fuselage
-            ctx.fillStyle = '#e2e8f0';
-            ctx.beginPath();
-            ctx.moveTo(0, -23);
-            ctx.lineTo(9, 10);
-            ctx.lineTo(5, 18);
-            ctx.lineTo(-5, 18);
-            ctx.lineTo(-9, 10);
-            ctx.closePath();
-            ctx.fill();
+                ctx.fillStyle = spec.bodyColor;
+                ctx.beginPath();
+                ctx.moveTo(0, -25);
+                ctx.lineTo(7, 12);
+                ctx.lineTo(0, 18);
+                ctx.lineTo(-7, 12);
+                ctx.closePath();
+                ctx.fill();
 
-            // Glowing cockpit
-            ctx.fillStyle = '#38bdf8';
-            ctx.beginPath();
-            ctx.ellipse(0, -4, 4, 8, 0, 0, Math.PI * 2);
-            ctx.fill();
+                ctx.fillStyle = spec.cockpitColor;
+                ctx.beginPath();
+                ctx.ellipse(0, -6, 3.2, 9, 0, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (spec.id === 'titan') {
+                // Broad twin-hull heavy armored gunship
+                ctx.fillStyle = spec.wingColor;
+                ctx.beginPath();
+                ctx.moveTo(-18, -12);
+                ctx.lineTo(18, -12);
+                ctx.lineTo(25, 12);
+                ctx.lineTo(14, 18);
+                ctx.lineTo(-14, 18);
+                ctx.lineTo(-25, 12);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = spec.bodyColor;
+                ctx.beginPath();
+                ctx.roundRect(-13, -18, 26, 34, 6);
+                ctx.fill();
+                ctx.fillStyle = spec.wingColor;
+                ctx.fillRect(-19, -15, 5, 22);
+                ctx.fillRect(14, -15, 5, 22);
+
+                ctx.fillStyle = spec.cockpitColor;
+                ctx.beginPath();
+                ctx.roundRect(-6, -10, 12, 12, 4);
+                ctx.fill();
+            } else {
+                // Falcon: classic swept-wing starfighter
+                ctx.fillStyle = spec.wingColor;
+                ctx.beginPath();
+                ctx.moveTo(0, -14);
+                ctx.lineTo(23, 14);
+                ctx.lineTo(10, 16);
+                ctx.lineTo(-10, 16);
+                ctx.lineTo(-23, 14);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = spec.bodyColor;
+                ctx.beginPath();
+                ctx.moveTo(0, -23);
+                ctx.lineTo(9, 10);
+                ctx.lineTo(5, 18);
+                ctx.lineTo(-5, 18);
+                ctx.lineTo(-9, 10);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = spec.cockpitColor;
+                ctx.beginPath();
+                ctx.ellipse(0, -4, 4, 8, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
 
             ctx.restore();
 
@@ -1504,10 +1731,14 @@ const ShooterGame = (() => {
             fireLatched = false;
             pointerActive = false;
 
+            const shipSpec = getShipSpec(selectedShipId);
+            state.shipId = shipSpec.id;
             state.score = 0;
-            state.lives = 3;
-            state.shield = 0;
-            state.bombs = 1;
+            state.lives = shipSpec.lives;
+            state.shield = shipSpec.shield;
+            state.bombs = shipSpec.bombs;
+            state.wingmen = 0;
+            state.magnetTimer = 0;
             state.weaponLevel = 1;
             state.wave = 1;
             state.waveKills = 0;
@@ -1525,7 +1756,14 @@ const ShooterGame = (() => {
 
             player.x = (GAME_WIDTH - player.width) / 2;
             player.y = GAME_HEIGHT - 74;
+            player.speed = shipSpec.speed;
             player.tilt = 0;
+
+            wingmanPos[0].x = player.x - 20;
+            wingmanPos[0].y = player.y + 18;
+            wingmanPos[1].x = player.x + player.width + 20;
+            wingmanPos[1].y = player.y + 18;
+            wingmanCooldown = 0;
 
             bullets = [];
             activeBeams.clear();
@@ -1547,7 +1785,7 @@ const ShooterGame = (() => {
             fireButton.textContent = '自動射擊';
             fireButton.setAttribute('aria-pressed', 'false');
 
-            setBanner('WAVE 1', '星際攔截任務開始！', 1800);
+            setBanner('WAVE 1', `${shipSpec.name}（${shipSpec.role}）出擊！`, 1800);
             updateHud();
         }
 
@@ -1686,7 +1924,7 @@ const ShooterGame = (() => {
             if (state.isRunning && !state.isPaused) togglePause();
         });
 
-        updateHud();
+        selectShip(selectedShipId);
         requestAnimationFrame(loop);
     }
 
@@ -1696,13 +1934,18 @@ const ShooterGame = (() => {
         MAX_LIVES,
         MAX_WEAPON_LEVEL,
         MAX_BOMBS,
+        MAX_WINGMEN,
+        MAGNET_DURATION_MS,
         HOMING_MAX_TURN_RATE,
+        SHIP_SPECS,
+        getShipSpec,
         checkAABBCollision,
         clampPlayerPosition,
         getWaveConfig,
         calculateKillScore,
         applyPlayerHit,
         applyPowerUp,
+        applyMagnetPull,
         buildPlayerBullets,
         findNearestEnemyTarget,
         computeHomingBeamPoints,

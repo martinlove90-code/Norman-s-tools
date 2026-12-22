@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>飛空戰鬥機・安姆工具箱</title>
     <meta name="description" content="免費線上街機射擊遊戲，操控星際戰機迎戰多波敵機與關卡頭目，收集武器升級、護盾與 EMP 炸彈。">
-    <link rel="stylesheet" href="shooter_game.css?v=3">
+    <link rel="stylesheet" href="shooter_game.css?v=4">
     <link rel="stylesheet" href="theme.css">
 </head>
 <body class="tool-page shooter-page">
@@ -34,11 +34,27 @@
             <canvas id="gameCanvas" aria-label="射擊遊戲畫布" role="img" tabindex="0"></canvas>
             <section id="start-screen" class="game-overlay" aria-live="polite">
                 <h2 id="overlay-title">星際攔截任務</h2>
-                <p id="overlay-summary">迎戰多波敵機與關卡頭目，收集道具升級火力、護盾與 EMP 炸彈！</p>
+                <p id="overlay-summary">選擇戰機出擊，迎戰多波敵機與關卡頭目！</p>
                 <div id="overlay-stats" class="overlay-stats" hidden></div>
+                <div id="ship-selector" class="ship-selector" role="group" aria-label="選擇出擊戰機">
+                    <button type="button" class="ship-option is-selected" data-ship="falcon" aria-pressed="true">
+                        <strong>蒼鷹號</strong>
+                        <span>均衡型・標準手感</span>
+                    </button>
+                    <button type="button" class="ship-option" data-ship="lightning" aria-pressed="false">
+                        <strong>閃電號</strong>
+                        <span>高速型・極速連擊</span>
+                    </button>
+                    <button type="button" class="ship-option" data-ship="titan" aria-pressed="false">
+                        <strong>泰坦號</strong>
+                        <span>重裝型・4命+護盾+2彈</span>
+                    </button>
+                </div>
                 <button id="start-button" type="button">開始出擊</button>
                 <div class="legend-grid">
-                    <span>⚡ 火力升級（最高 8 段：合體追蹤光束）</span>
+                    <span>⚡ 火力升級（最高 8 段）</span>
+                    <span>🛸 伴飛僚機（最多 2 架）</span>
+                    <span>🧲 磁力吸取（自動吸寶）</span>
                     <span>🛡️ 能量護盾（抵擋傷害）</span>
                     <span>💣 EMP 炸彈（清屏消彈）</span>
                     <span>❤️ 修復核心（恢復生命）</span>
@@ -63,6 +79,6 @@
     </noscript>
     <script src="storage.js"></script>
     <script src="tool-audio.js"></script>
-    <script src="shooter_game.js?v=9" defer></script>
+    <script src="shooter_game.js?v=10" defer></script>
 </body>
 </html>

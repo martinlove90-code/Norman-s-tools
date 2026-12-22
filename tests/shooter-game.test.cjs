@@ -6,13 +6,18 @@ const {
     MAX_LIVES,
     MAX_WEAPON_LEVEL,
     MAX_BOMBS,
+    MAX_WINGMEN,
+    MAGNET_DURATION_MS,
     HOMING_MAX_TURN_RATE,
+    SHIP_SPECS,
+    getShipSpec,
     checkAABBCollision,
     clampPlayerPosition,
     getWaveConfig,
     calculateKillScore,
     applyPlayerHit,
     applyPowerUp,
+    applyMagnetPull,
     buildPlayerBullets,
     findNearestEnemyTarget,
     computeHomingBeamPoints,
@@ -205,16 +210,53 @@ test('homing bullet steers toward nearest enemy with capped turn curvature and p
     assert.ok(Math.abs(afterSpeed - beforeSpeed) < 1e-6, 'speed magnitude stays constant while curving');
 });
 
-test('EMP bomb drop probability is 6 percent and weapon upgrade drop probability is halved to 19 percent', () => {
-    const state = { lives: 3, shield: 0, bombs: 1, weaponLevel: 1 };
+test('EMP bomb drop probability is 6 percent, weapon is 19 percent, and wingman/magnet are included', () => {
+    const state = { lives: 3, shield: 0, bombs: 1, weaponLevel: 1, wingmen: 0 };
     const samples = 1000;
-    let bombCount = 0;
-    let weaponCount = 0;
+    const counts = { bomb: 0, weapon: 0, wingman: 0, magnet: 0, shield: 0, life: 0 };
     for (let i = 0; i < samples; i++) {
         const type = choosePowerUpType(state, () => (i + 0.5) / samples);
-        if (type === 'bomb') bombCount += 1;
-        if (type === 'weapon') weaponCount += 1;
+        counts[type] = (counts[type] || 0) + 1;
     }
-    assert.equal(bombCount, 60);
-    assert.equal(weaponCount, 190);
+    assert.equal(counts.bomb, 60);
+    assert.equal(counts.weapon, 190);
+    assert.equal(counts.wingman, 160);
+    assert.equal(counts.magnet, 140);
+});
+
+test('three selectable ships have distinct balanced, fast, and heavy profiles with safe fallback', () => {
+    assert.deepEqual(Object.keys(SHIP_SPECS).sort(), ['falcon', 'lightning', 'titan']);
+    const falcon = getShipSpec('falcon');
+    const lightning = getShipSpec('lightning');
+    const titan = getShipSpec('titan');
+
+    assert.ok(lightning.speed > falcon.speed && falcon.speed > titan.speed);
+    assert.ok(lightning.comboWindowMs > falcon.comboWindowMs);
+    assert.ok(titan.lives > falcon.lives && titan.shield >= 1 && titan.bombs >= 2);
+    assert.equal(getShipSpec('unknown-ship').id, 'falcon');
+});
+
+test('wingman drones stack up to 2, drop by 1 on hull hit, and magnet pulls nearby power-ups', () => {
+    const state = { lives: 3, shield: 0, bombs: 1, weaponLevel: 3, wingmen: 0, magnetTimer: 0, invulnTimer: 0, combo: 0, comboTimer: 0 };
+    applyPowerUp(state, 'wingman');
+    assert.equal(state.wingmen, 1);
+    applyPowerUp(state, 'wingman');
+    assert.equal(state.wingmen, MAX_WINGMEN);
+    const maxed = applyPowerUp(state, 'wingman');
+    assert.equal(state.wingmen, MAX_WINGMEN);
+    assert.ok(maxed.bonusScore >= 80);
+
+    // Hull hit drops 1 wingman
+    applyPlayerHit(state);
+    assert.equal(state.wingmen, 1);
+
+    // Magnet activates duration and pulls power-ups toward player
+    applyPowerUp(state, 'magnet');
+    assert.equal(state.magnetTimer, MAGNET_DURATION_MS);
+
+    const drop = { x: 200, y: 200, width: 30, height: 30 };
+    assert.equal(applyMagnetPull(drop, 400, 350, 0.05, false), false);
+    assert.equal(drop.x, 200);
+    assert.equal(applyMagnetPull(drop, 400, 350, 0.05, true), true);
+    assert.ok(drop.x > 200 && drop.y > 200, 'magnet pulls power-up closer to player');
 });
