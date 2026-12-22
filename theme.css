@@ -272,6 +272,107 @@ body.dashboard-page .grid-container { width: 100%; gap: 24px; }
 body.dashboard-page .card:hover { background: var(--card-hover); border-color: var(--accent); }
 body.dashboard-page .card h2 { font-size: 1.25rem; }
 
+/* Shared v3.0 compact action bars (CSV import/export & result copy) */
+body.tool-page .list-io-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+}
+body.tool-page button.list-io-btn,
+body.tool-page button.copy-result-btn {
+    min-height: 36px;
+    padding: 7px 12px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-main);
+    background: rgba(30, 41, 59, 0.9);
+    border: 1px solid var(--theme-border);
+    border-radius: 10px;
+    box-shadow: none;
+    width: auto;
+    flex: 1 1 auto;
+}
+body.tool-page button.list-io-btn:hover:not(:disabled),
+body.tool-page button.copy-result-btn:hover:not(:disabled) {
+    background: #334155;
+    border-color: var(--accent);
+    transform: translateY(-1px);
+}
+body.tool-page .result-share-row {
+    display: flex;
+    justify-content: center;
+    margin-top: 8px;
+    min-height: 36px;
+}
+body.tool-page button.copy-result-btn {
+    flex: 0 0 auto;
+    padding: 6px 14px;
+    color: #7dd3fc;
+    border-color: rgba(56, 189, 248, 0.35);
+    background: rgba(56, 189, 248, 0.1);
+}
+body.tool-page button.copy-result-btn[hidden] {
+    display: none;
+}
+
+/* PWA update toast banner */
+.pwa-update-banner {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: calc(100vw - 32px);
+    padding: 12px 14px;
+    background: rgba(15, 23, 42, 0.96);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 14px;
+    box-shadow: 0 12px 32px rgba(2, 6, 23, 0.55);
+    color: var(--text-main);
+    font-size: 0.9rem;
+    backdrop-filter: blur(10px);
+}
+.pwa-update-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+body .pwa-update-banner button.pwa-update-btn {
+    min-height: 32px;
+    padding: 6px 12px;
+    width: auto;
+    font-size: 0.85rem;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #38bdf8, #818cf8);
+    color: #0f172a;
+    border: none;
+    box-shadow: none;
+    cursor: pointer;
+    font-weight: 700;
+}
+body .pwa-update-banner button.pwa-close-btn {
+    min-height: 32px;
+    width: 32px;
+    padding: 0;
+    font-size: 1.1rem;
+    line-height: 1;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-sub);
+    border: 1px solid var(--theme-border);
+    box-shadow: none;
+    cursor: pointer;
+}
+body .pwa-update-banner button.pwa-close-btn:hover {
+    color: var(--text-main);
+    background: rgba(148, 163, 184, 0.16);
+    transform: none;
+}
+
 @media (max-width: 480px) {
     body.tool-page, body.dashboard-page { padding: 16px 16px 32px; }
     body .site-header { margin-bottom: 24px; gap: 8px; padding-bottom: 16px; }
@@ -281,8 +382,9 @@ body.dashboard-page .card h2 { font-size: 1.25rem; }
     body.tool-page .container { padding: 24px 16px; }
     body.tool-page .main-container > .controls { padding: 20px 16px; }
     body.tool-page .wheel-section { padding: 26px 16px 16px; }
-    body.tool-page button:not(.top-btn) { padding: 12px 14px; }
+    body.tool-page button:not(.top-btn):not(.list-io-btn):not(.copy-result-btn):not(.pwa-update-btn):not(.pwa-close-btn) { padding: 12px 14px; }
     body.tool-page.shooter-page { padding-bottom: 110px; }
+    .pwa-update-banner { left: 16px; right: 16px; justify-content: space-between; }
 }
 
 @media (prefers-reduced-motion: reduce) {

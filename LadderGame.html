@@ -216,6 +216,10 @@
 
     </style>
     <link rel="stylesheet" href="theme.css">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body class="tool-page">
     <nav class="site-header" aria-label="網站導覽">
@@ -232,17 +236,25 @@
             <canvas id="ladderCanvas"></canvas>
             <div class="bottom-row" id="bottomRow"></div>
             <div id="result"></div>
+            <div class="result-share-row">
+                <button type="button" id="copyResultBtn" class="copy-result-btn" hidden>📋 複製爬梯結果</button>
+            </div>
         </div>
 
         <div class="controls">
             <h3>✏️ 自訂底部選項</h3>
-            <p>請輸入底部項目，每行一個。<br>建議選項字數不要過長。</p>
+            <p>請輸入底部項目，每行一個（也支援匯入 .csv / .txt 名單）。<br>建議選項字數不要過長。</p>
             <textarea id="optionsInput">
 玩 PoE 1
 學 Python
 研究投資
 整理裝備
 買貓罐頭</textarea>
+            <div class="list-io-bar">
+                <button type="button" id="importListBtn" class="list-io-btn">📥 匯入名單</button>
+                <button type="button" id="exportListBtn" class="list-io-btn">📤 匯出 CSV</button>
+                <input type="file" id="importListFile" accept=".csv,.txt,text/csv,text/plain" hidden>
+            </div>
 
             <label class="toggle-container">
                 <input type="checkbox" id="blindModeCheckbox" checked>
@@ -254,7 +266,8 @@
     </div>
 
     <script src="storage.js"></script>
-<script src="tool-audio.js"></script>
+    <script src="tool-audio.js"></script>
+    <script src="list-io.js?v=1"></script>
     <script>
         const canvas = document.getElementById('ladderCanvas');
         const ctx = canvas.getContext('2d');
@@ -263,8 +276,14 @@
         const optionsInput = document.getElementById('optionsInput');
         const generateBtn = document.getElementById('generateBtn');
         const resultDiv = document.getElementById('result');
+        const copyResultBtn = document.getElementById('copyResultBtn');
+        const importListBtn = document.getElementById('importListBtn');
+        const exportListBtn = document.getElementById('exportListBtn');
+        const importListFile = document.getElementById('importListFile');
         const gameSection = document.getElementById('gameSection');
         const blindModeCheckbox = document.getElementById('blindModeCheckbox');
+        let lastLadderResultText = '';
+        let activeStartIndex = 0;
 
         let items = [];
         let rungs = []; 
@@ -430,6 +449,10 @@
             toolAudio.unlock();
             toolAudio.start();
             isAnimating = true;
+            activeStartIndex = startIndex;
+            lastLadderResultText = '';
+            copyResultBtn.hidden = true;
+            importListBtn.disabled = true;
             
             // 點擊瞬間揭露所有橫線
             isRevealed = true;
@@ -470,9 +493,13 @@
             if (pointIndex >= points.length - 1) {
                 toolAudio.win();
                 isAnimating = false;
+                importListBtn.disabled = false;
                 document.querySelectorAll('.top-btn').forEach(btn => btn.disabled = false);
                 document.getElementById('bottomRow').children[finalCol].classList.add('highlight');
+                lastLadderResultText = `🪜 命運爬梯子結果：起點 ${activeStartIndex + 1} → ${items[finalCol]}`;
                 resultDiv.innerText = `🎉 結果出爐：${items[finalCol]}！`;
+                copyResultBtn.textContent = '📋 複製爬梯結果';
+                copyResultBtn.hidden = false;
                 return;
             }
 
@@ -509,7 +536,52 @@
             requestAnimationFrame(step);
         }
 
-        generateBtn.addEventListener('click', initLadder);
+        generateBtn.addEventListener('click', () => {
+            lastLadderResultText = '';
+            copyResultBtn.hidden = true;
+            initLadder();
+        });
+
+        importListBtn.addEventListener('click', () => importListFile.click());
+        importListFile.addEventListener('change', async (event) => {
+            const file = event.target.files && event.target.files[0];
+            event.target.value = '';
+            if (!file) return;
+            try {
+                const text = await ListIO.readTextFile(file);
+                const imported = ListIO.parseImportedList(text);
+                if (imported.length < 2) {
+                    alert('爬梯子至少需要匯入 2 個有效選項喔！');
+                    return;
+                }
+                optionsInput.value = imported.join('\n');
+                saveOptions();
+                lastLadderResultText = '';
+                copyResultBtn.hidden = true;
+                initLadder();
+            } catch {
+                alert('無法讀取檔案，請確認格式為 UTF-8 的 .csv 或 .txt 檔。');
+            }
+        });
+
+        exportListBtn.addEventListener('click', () => {
+            const list = ListIO.parseImportedList(optionsInput.value);
+            if (list.length === 0) {
+                alert('目前沒有可匯出的選項喔！');
+                return;
+            }
+            const csv = ListIO.formatExportCsv(list);
+            ListIO.downloadCsv('ladder-game-options.csv', csv);
+        });
+
+        copyResultBtn.addEventListener('click', async () => {
+            if (!lastLadderResultText) return;
+            const copied = await ListIO.copyText(lastLadderResultText);
+            copyResultBtn.textContent = copied ? '✅ 已複製爬梯結果！' : '❌ 複製失敗';
+            setTimeout(() => {
+                copyResultBtn.textContent = '📋 複製爬梯結果';
+            }, 1800);
+        });
         
         // 監聽盲抽模式切換，即時重繪畫面
         blindModeCheckbox.addEventListener('change', () => {
@@ -531,5 +603,6 @@
         
         initLadder();
     </script>
+    <script src="pwa-register.js?v=1" defer></script>
 </body>
 </html>

@@ -183,6 +183,10 @@
         #result { overflow-wrap: anywhere; }
     </style>
     <link rel="stylesheet" href="theme.css">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body class="tool-page">
     <nav class="site-header" aria-label="網站導覽">
@@ -201,11 +205,19 @@
             </div>
             <button id="spinBtn">開始轉動！</button>
             <div id="result"></div>
+            <div class="result-share-row">
+                <button type="button" id="copyResultBtn" class="copy-result-btn" hidden>📋 複製抽獎結果</button>
+            </div>
         </div>
 
         <div class="controls">
             <h3>✏️ 動態設定機率</h3>
-            <p>拖曳拉桿即時調整每個選項的權重比率。</p>
+            <p>拖曳拉桿即時調整每個選項的權重比率（支援匯入「名稱,權重」CSV）。</p>
+            <div class="list-io-bar">
+                <button type="button" id="importCsvBtn" class="list-io-btn">📥 匯入 CSV</button>
+                <button type="button" id="exportCsvBtn" class="list-io-btn">📤 匯出 CSV</button>
+                <input type="file" id="importCsvFile" accept=".csv,.txt,text/csv,text/plain" hidden>
+            </div>
             
             <div id="optionsList">
                 </div>
@@ -216,13 +228,19 @@
 
     <script src="storage.js"></script>
     <script src="tool-audio.js"></script>
+    <script src="list-io.js?v=1"></script>
     <script>
         const canvas = document.getElementById('wheel');
         const ctx = canvas.getContext('2d');
         const spinBtn = document.getElementById('spinBtn');
         const resultDiv = document.getElementById('result');
+        const copyResultBtn = document.getElementById('copyResultBtn');
+        const importCsvBtn = document.getElementById('importCsvBtn');
+        const exportCsvBtn = document.getElementById('exportCsvBtn');
+        const importCsvFile = document.getElementById('importCsvFile');
         const optionsList = document.getElementById('optionsList');
         const addOptionBtn = document.getElementById('addOptionBtn');
+        let lastWinnerText = '';
 
         // 預設資料陣列
         let options = [
@@ -392,12 +410,14 @@
             if (isSpinning) return;
             toolAudio.unlock();
             isSpinning = true;
+            lastWinnerText = '';
+            copyResultBtn.hidden = true;
             resultDiv.innerText = "轉動中...";
             spinBtn.style.opacity = "0.5";
             spinBtn.style.cursor = "not-allowed";
 
             // 轉動時將輸入框鎖定，避免干擾運算
-            document.querySelectorAll('.opt-name, .opt-weight, .opt-del, .btn-add').forEach(el => el.disabled = true);
+            document.querySelectorAll('.opt-name, .opt-weight, .opt-del, .btn-add, .list-io-btn').forEach(el => el.disabled = true);
 
             const spinTimeTotal = Math.random() * 3000 + 6000; 
             let spinTime = 0;
@@ -428,13 +448,14 @@
             spinBtn.style.cursor = "pointer";
 
             // 解除輸入框鎖定
-            document.querySelectorAll('.opt-name, .opt-weight, .opt-del, .btn-add').forEach(el => el.disabled = false);
+            document.querySelectorAll('.opt-name, .opt-weight, .opt-del, .btn-add, .list-io-btn').forEach(el => el.disabled = false);
 
             const degrees = (currentAngle * 180 / Math.PI) % 360;
             const pointAngle = (360 - degrees + 270) % 360;
             
             let cumulativeDeg = 0;
             let resultText = "";
+            let resultPercent = "";
 
             for (let i = 0; i < options.length; i++) {
                 const segmentDeg = (options[i].weight / totalWeight) * 360;
@@ -442,18 +463,60 @@
                 
                 if (pointAngle <= cumulativeDeg) {
                     resultText = options[i].name;
+                    const pct = ((options[i].weight / totalWeight) * 100).toFixed(1).replace(/\.0$/, '');
+                    resultPercent = `${pct}%`;
                     break;
                 }
             }
             
+            lastWinnerText = `🎚️ 視覺化機率轉盤抽獎結果：${resultText}（機率 ${resultPercent}）`;
             resultDiv.innerText = `🎉 恭喜抽中：${resultText}！ 🎉`;
+            copyResultBtn.textContent = '📋 複製抽獎結果';
+            copyResultBtn.hidden = false;
             toolAudio.win();
         }
 
         spinBtn.addEventListener('click', spin);
+
+        importCsvBtn.addEventListener('click', () => importCsvFile.click());
+        importCsvFile.addEventListener('change', async (event) => {
+            const file = event.target.files && event.target.files[0];
+            event.target.value = '';
+            if (!file) return;
+            try {
+                const text = await ListIO.readTextFile(file);
+                const imported = ListIO.parseImportedList(text, { weighted: true });
+                if (imported.length === 0) {
+                    alert('檔案中沒有有效的權重選項資料喔！（格式：名稱,權重）');
+                    return;
+                }
+                options = imported.map((item) => ({ id: idCounter++, name: item.name, weight: item.weight }));
+                lastWinnerText = '';
+                copyResultBtn.hidden = true;
+                renderOptionsUI();
+            } catch {
+                alert('無法讀取檔案，請確認格式為 UTF-8 的 .csv 或 .txt 檔。');
+            }
+        });
+
+        exportCsvBtn.addEventListener('click', () => {
+            if (options.length === 0) return;
+            const csv = ListIO.formatExportCsv(options, { weighted: true });
+            ListIO.downloadCsv('weighted-wheel-options.csv', csv);
+        });
+
+        copyResultBtn.addEventListener('click', async () => {
+            if (!lastWinnerText) return;
+            const copied = await ListIO.copyText(lastWinnerText);
+            copyResultBtn.textContent = copied ? '✅ 已複製抽獎結果！' : '❌ 複製失敗';
+            setTimeout(() => {
+                copyResultBtn.textContent = '📋 複製抽獎結果';
+            }, 1800);
+        });
         
         // 初始載入
         renderOptionsUI();
     </script>
+    <script src="pwa-register.js?v=1" defer></script>
 </body>
 </html>

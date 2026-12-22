@@ -43,13 +43,11 @@
 - **清理歷史遺留檔案**：移除過時的 `shooter_game_review.md`（保留 `LadderGame.html.html` 作為舊網址自動導向相容頁）
 - **強化自動化驗證**：於 `npm test` 新增 `shooter/main.js` ↔ `shooter_game.html` DOM ID 一致性檢查、Canvas 渲染器煙霧測試，以及全站 HTML 本地 script/stylesheet 資源路徑完整性檢查
 
----
-
-## 後續版本規劃
-
-### 🌐 v3.0 — 安姆的專屬控制台全站平台升級
-- **PWA 離線安裝支援**：新增 `manifest.json`、App 圖示與具自動更新提醒的 Service Worker，支援手機「加入主畫面」離線使用
-- **首頁體驗升級（`index.html`）**：加入分類標籤（遊戲、抽獎決策、日常實用）、快速搜尋與「常用釘選／最近使用」
+### ✅ v3.0 — 安姆的專屬控制台全站平台升級
+- **PWA 離線安裝支援**：新增 `manifest.json`、專屬 App 圖示（`icon.svg`、`icon-192.png`、`icon-512.png`）、Network-First + Stale-While-Revalidate 快取策略之 `sw.js`，以及具自動更新提醒與桌面安裝鈕的 `pwa-register.js`，全站 14 個主要頁面皆支援手機「加入主畫面」離線使用
+- **首頁體驗升級（`index.html` + `dashboard.js`）**：加入即時關鍵字搜尋、分類標籤（全部／已釘選／遊戲娛樂／抽獎決策／日常實用）、卡片 `📌` 釘選置頂，以及「快速存取（釘選＋最近使用）」捷徑列
 - **常用工具強化**：
-  - `CurrencyConverter.html`：常用金額快捷鍵（100 / 500 / 1,000 / 10,000）與常用幣別置頂
-  - 抽籤／轉盤／戳戳樂群組：支援名單文字／CSV 匯入匯出與結果一鍵複製分享
+  - `CurrencyConverter.html` + `currency-converter.js`：新增常用金額快選鈕（`100` / `500` / `1,000` / `5,000` / `10,000`）與幣別 `☆/★` 釘選置頂（獨立持久化於 `currencyConverterPinned`）
+  - `Randomtool01.html`、`WeightedWheel.html`、`LadderGame.html` + `list-io.js`：支援 `.csv`／`.txt` 名單匯入匯出（含權重轉盤 `名稱,權重` CSV 格式）與抽獎／爬梯結果一鍵複製分享
+- **平台自動化測試**：新增 `tests/platform-v3.test.cjs`，驗證搜尋與釘選排序、匯率快選與釘選排序、CSV 匯入匯出往返解析、PWA Manifest/PNG 圖示與 Service Worker 預快取資源完整性
+

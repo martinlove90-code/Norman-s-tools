@@ -189,8 +189,239 @@
             from { opacity: 0; transform: translateY(20px); }
             to { opacity: 1; transform: translateY(0); }
         }
+
+        /* v3.0 控制台搜尋、分類與釘選工具列 */
+        .dashboard-toolbar {
+            width: 100%;
+            max-width: 1000px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            margin-bottom: 24px;
+            box-sizing: border-box;
+        }
+        .toolbar-top-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+        }
+        .search-box {
+            position: relative;
+            flex: 1 1 260px;
+            display: flex;
+            align-items: center;
+        }
+        .search-icon {
+            position: absolute;
+            left: 14px;
+            color: var(--text-sub);
+            pointer-events: none;
+            font-size: 0.95rem;
+        }
+        #toolSearch {
+            width: 100%;
+            box-sizing: border-box;
+            min-height: 44px;
+            padding: 10px 40px 10px 40px;
+            background: rgba(15, 23, 42, 0.78);
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            border-radius: 12px;
+            color: var(--text-main);
+            font: inherit;
+            font-size: 0.95rem;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        #toolSearch::placeholder { color: var(--text-sub); }
+        #toolSearch:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+        }
+        .clear-search-btn {
+            position: absolute;
+            right: 8px;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(148, 163, 184, 0.2);
+            color: var(--text-main);
+            cursor: pointer;
+            font-size: 1rem;
+            line-height: 1;
+            display: grid;
+            place-items: center;
+        }
+        .clear-search-btn[hidden] { display: none; }
+        .clear-search-btn:hover { background: rgba(148, 163, 184, 0.35); }
+        .toolbar-meta {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-left: auto;
+        }
+        .tool-count-label {
+            color: var(--text-sub);
+            font-size: 0.88rem;
+            white-space: nowrap;
+        }
+        .install-app-btn {
+            min-height: 40px;
+            padding: 8px 14px;
+            border-radius: 12px;
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            background: rgba(56, 189, 248, 0.14);
+            color: #7dd3fc;
+            font: inherit;
+            font-size: 0.88rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.2s;
+            white-space: nowrap;
+        }
+        .install-app-btn[hidden] { display: none; }
+        .install-app-btn:hover {
+            background: rgba(56, 189, 248, 0.25);
+            transform: translateY(-1px);
+        }
+        .category-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .category-tab {
+            padding: 8px 14px;
+            border-radius: 999px;
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            background: rgba(30, 41, 59, 0.72);
+            color: #cbd5e1;
+            font: inherit;
+            font-size: 0.88rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .category-tab:hover {
+            border-color: var(--accent);
+            color: var(--text-main);
+        }
+        .category-tab.active {
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(129, 140, 248, 0.25));
+            border-color: var(--accent);
+            color: #fff;
+            box-shadow: 0 4px 12px rgba(56, 189, 248, 0.16);
+        }
+        .quick-access-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 14px;
+            border-radius: 14px;
+            background: rgba(15, 23, 42, 0.56);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        .quick-access-bar[hidden] { display: none; }
+        .quick-access-label {
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: var(--text-sub);
+            margin-right: 4px;
+        }
+        .quick-access-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .quick-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 5px 11px;
+            border-radius: 999px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            text-decoration: none;
+            color: var(--text-main);
+            background: rgba(30, 41, 59, 0.86);
+            border: 1px solid rgba(148, 163, 184, 0.26);
+            transition: border-color 0.2s, transform 0.2s;
+        }
+        .quick-chip-pin {
+            border-color: rgba(251, 191, 36, 0.42);
+            background: rgba(251, 191, 36, 0.1);
+        }
+        .quick-chip:hover {
+            border-color: var(--accent);
+            transform: translateY(-1px);
+        }
+        .card[hidden] { display: none; }
+        .card.is-pinned {
+            border-color: rgba(251, 191, 36, 0.52);
+            box-shadow: 0 8px 24px rgba(2, 6, 23, 0.35), 0 0 0 1px rgba(251, 191, 36, 0.16);
+        }
+        .card .status-badge { right: 56px; }
+        .pin-btn {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            width: 32px;
+            height: 32px;
+            padding: 0;
+            border-radius: 50%;
+            border: 1px solid rgba(148, 163, 184, 0.26);
+            background: rgba(15, 23, 42, 0.65);
+            color: var(--text-sub);
+            font-size: 0.9rem;
+            cursor: pointer;
+            display: grid;
+            place-items: center;
+            opacity: 0.72;
+            transition: all 0.2s ease;
+            z-index: 2;
+        }
+        .pin-btn:hover {
+            opacity: 1;
+            border-color: #fbbf24;
+            transform: scale(1.08);
+        }
+        .pin-btn.is-pinned {
+            opacity: 1;
+            background: rgba(251, 191, 36, 0.2);
+            border-color: #fbbf24;
+            color: #fde68a;
+        }
+        .empty-tools-state {
+            width: 100%;
+            max-width: 1000px;
+            padding: 36px 20px;
+            text-align: center;
+            background: rgba(30, 41, 59, 0.6);
+            border: 1px dashed rgba(148, 163, 184, 0.3);
+            border-radius: 16px;
+            color: var(--text-sub);
+            margin-bottom: 24px;
+            box-sizing: border-box;
+        }
+        .empty-tools-state[hidden] { display: none; }
+        .empty-tools-state button {
+            margin-top: 12px;
+            padding: 8px 18px;
+            border-radius: 10px;
+            border: 1px solid var(--accent);
+            background: rgba(56, 189, 248, 0.16);
+            color: var(--text-main);
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+        }
     </style>
     <link rel="stylesheet" href="theme.css">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body class="dashboard-page">
     <nav class="site-header" aria-label="網站導覽">
@@ -204,97 +435,127 @@
         <p>系統連線正常。今天想啟動哪個模組？</p>
     </header>
 
-    <div class="grid-container">
-        <a href="Randomtool01.html" class="card">
+    <section class="dashboard-toolbar" aria-label="工具搜尋與篩選">
+        <div class="toolbar-top-row">
+            <div class="search-box">
+                <span class="search-icon" aria-hidden="true">🔍</span>
+                <input type="search" id="toolSearch" placeholder="搜尋工具名稱或關鍵字（例如：匯率、轉盤、射擊、亂數…）" autocomplete="off" aria-label="搜尋工具">
+                <button type="button" id="clearSearchBtn" class="clear-search-btn" aria-label="清除搜尋" hidden>×</button>
+            </div>
+            <div class="toolbar-meta">
+                <span id="toolCountLabel" class="tool-count-label">共 13 個模組</span>
+                <button type="button" id="installAppBtn" class="install-app-btn" hidden>📲 安裝到桌面</button>
+            </div>
+        </div>
+        <div class="category-tabs" role="group" aria-label="工具分類篩選">
+            <button type="button" class="category-tab active" data-category="all" aria-pressed="true">✦ 全部</button>
+            <button type="button" class="category-tab" data-category="pinned" aria-pressed="false">📌 已釘選 (0)</button>
+            <button type="button" class="category-tab" data-category="game" aria-pressed="false">🎮 遊戲娛樂</button>
+            <button type="button" class="category-tab" data-category="draw" aria-pressed="false">🎲 抽獎決策</button>
+            <button type="button" class="category-tab" data-category="utility" aria-pressed="false">🛠️ 日常實用</button>
+        </div>
+        <div id="quickAccessBar" class="quick-access-bar" aria-label="釘選與最近使用" hidden>
+            <span class="quick-access-label">快速存取</span>
+            <div id="quickAccessList" class="quick-access-list"></div>
+        </div>
+    </section>
+
+    <div id="emptyToolsState" class="empty-tools-state" hidden>
+        <p>找不到符合條件的工具模組。</p>
+        <button type="button" id="resetFilterBtn">重設篩選條件</button>
+    </div>
+
+    <div class="grid-container" id="toolGrid">
+        <a href="Randomtool01.html" class="card" data-tool="lucky-wheel" data-category="draw" data-keywords="轉盤 抽獎 決策 wheel random csv">
              <span class="status-badge status-active">Online</span>
              <div class="icon">🎯</div>
              <h2>好運抽獎轉盤</h2>
-             <p>選擇困難症發作？快速輸入選項，交給機率來決定下一步的行動。</p>
+             <p>選擇困難症發作？快速輸入選項（支援 CSV 匯入匯出與結果複製），交給機率決定下一步。</p>
          </a>
 
-         <a href="PunchBoard.html" class="card">
+         <a href="PunchBoard.html" class="card" data-tool="punch-board" data-category="game" data-keywords="洞洞樂 抽抽樂 翻牌 派對">
              <span class="status-badge status-active">Online</span>
              <div class="icon">🎁</div>
              <h2>驚喜洞洞樂</h2>
              <p>設定 X 個洞，依序顯示 1～X，每次隨機翻開一個位置，抽過的格子不重複。</p>
          </a>
 
-         <a href="LottoTool.html" class="card">
+         <a href="LottoTool.html" class="card" data-tool="lotto" data-category="draw" data-keywords="大樂透 樂透 號碼 選號 彩券">
              <span class="status-badge status-active">Online</span>
              <div class="icon">🎰</div>
              <h2>大樂透隨機選號</h2>
              <p>一鍵生成 6 個不重複幸運號碼，交給電腦挑出今天的發財金組合！</p>
          </a>
 
-         <a href="LadderGame.html" class="card">
+         <a href="LadderGame.html" class="card" data-tool="ladder-game" data-category="draw" data-keywords="爬梯子 阿彌陀籤 盲抽 決定 路線 csv">
              <span class="status-badge status-active">Online</span>
              <div class="icon">🪜</div>
              <h2>命運爬梯子</h2>
-             <p>經典的阿彌陀籤！自動隨機生成路線與動畫追蹤，視覺化決定今晚的行程。</p>
+             <p>經典的阿彌陀籤！支援盲抽模式、名單匯入匯出與結果分享，視覺化決定今晚的行程。</p>
          </a>
 
           <!-- 新增的中獎洞洞樂模組 -->
-          <a href="PunchBoardLucky.html" class="card">
+          <a href="PunchBoardLucky.html" class="card" data-tool="punch-board-lucky" data-category="game" data-keywords="洞洞樂 中獎 翻牌 抽卡 尾牙">
               <span class="status-badge status-active">Online</span>
               <div class="icon">🏆</div>
               <h2>中獎洞洞樂</h2>
               <p>自訂中獎卡片數量的翻牌抽卡遊戲，抽中會有特別特效。</p>
           </a>
 
-          <a href="RandomNumber.html" class="card">
+          <a href="RandomNumber.html" class="card" data-tool="random-number" data-category="draw" data-keywords="隨機 數字 號碼 抽號 滾動">
               <span class="status-badge status-active">Online</span>
               <div class="icon">🎲</div>
               <h2>隨機數字抽取器</h2>
               <p>自訂數字範圍，每次抽出一個號碼，搭配逐位滾動的開獎動畫。</p>
           </a>
 
-          <a href="RandomNumberBatch.html" class="card">
+          <a href="RandomNumberBatch.html" class="card" data-tool="random-number-batch" data-category="draw" data-keywords="亂數 批次 抽號 不重複 數字">
               <span class="status-badge status-active">Online</span>
               <div class="icon">🔢</div>
               <h2>隨機亂數產生器</h2>
               <p>自訂範圍與產生數量，支援不重複抽取、橫排與列表顯示。適合抽號碼與批次選號。</p>
           </a>
 
-          <a href="CoinFlip.html" class="card">
+          <a href="CoinFlip.html" class="card" data-tool="coin-flip" data-category="draw" data-keywords="擲硬幣 硬幣 正反面 10元 決策">
               <span class="status-badge status-active">Online</span>
               <div class="icon">🪙</div>
               <h2>擲硬幣</h2>
               <p>以新臺幣 10 元硬幣擲出正反面，搭配翻轉動畫、音效與次數統計。</p>
           </a>
 
-          <a href="Jiaobei.html" class="card">
+          <a href="Jiaobei.html" class="card" data-tool="jiaobei" data-category="draw" data-keywords="擲杯 擲筊 聖杯 笑杯 哭杯 問事">
               <span class="status-badge status-active">Online</span>
               <div class="icon">🌙</div>
               <h2>擲杯（擲筊）</h2>
               <p>拋擲一對紅色半月筊杯，辨識聖杯、笑杯與哭杯，搭配翻轉動畫與結果說明。</p>
           </a>
 
-          <a href="PunchBoardClick.html" class="card">
+          <a href="PunchBoardClick.html" class="card" data-tool="punch-board-click" data-category="game" data-keywords="點擊 翻牌 洞洞樂 中獎 尋寶">
                <span class="status-badge status-active">Online</span>
                <div class="icon">🎯</div>
                <h2>點擊翻牌洞洞樂</h2>
                <p>點擊卡片翻牌尋找中獎卡片！自訂卡片數量與中獎數量，考驗你的觀察力與運氣。</p>
           </a>
 
-          <a href="WeightedWheel.html" class="card">
+          <a href="WeightedWheel.html" class="card" data-tool="weighted-wheel" data-category="draw" data-keywords="機率 權重 轉盤 抽卡 拉桿 csv">
               <span class="status-badge status-active">Online</span>
               <div class="icon">🎚️</div>
               <h2>視覺化機率轉盤</h2>
-              <p>可動態拖曳拉桿自訂機率權重。適合特殊決策或機率不對等的抽卡模擬。</p>
+              <p>可動態拖曳拉桿自訂機率權重，並支援 CSV 權重匯入匯出與結果分享。</p>
           </a>
 
-           <a href="shooter_game.html" class="card">
+           <a href="shooter_game.html" class="card" data-tool="shooter-game" data-category="game" data-keywords="射擊 戰鬥機 飛機 遊戲 roguelite boss 每日挑戰">
                <span class="status-badge status-active">Online</span>
                <div class="icon">🚀</div>
                <h2>飛空戰鬥機射擊遊戲</h2>
                <p>街機＋Roguelite 星際射擊！每日種子挑戰、隨機波次事件、3 機體大招、4 大頭目、擦彈狂熱與成就塗裝。</p>
            </a>
 
-        <a href="CurrencyConverter.html" class="card">
+        <a href="CurrencyConverter.html" class="card" data-tool="currency-converter" data-category="utility" data-keywords="匯率 換算 台幣 日幣 韓幣 人民幣 泰銖 馬幣 twd jpy krw cny thb myr 旅遊">
              <span class="status-badge status-active">Online</span>
              <div class="icon">💱</div>
              <h2>六幣匯率換算</h2>
-             <p>輸入金額，自動換算新台幣、日幣、韓圜、人民幣、泰銖與馬來西亞令吉。每日匯率更新，支援離線快取。</p>
+             <p>輸入金額或點選常用快選金額，即時換算六國幣別，支援常用幣別釘選與離線快取。</p>
          </a>
     </div>
 
@@ -307,6 +568,8 @@
     </footer>
 
 <script src="storage.js"></script>
+<script src="dashboard.js?v=1" defer></script>
+<script src="pwa-register.js?v=1" defer></script>
 <script>
     // This public CounterAPI V2 counter allows browser requests without credentials.
     const counterEndpoint = 'https://api.counterapi.dev/v2/normanyangs-team-3848/first-counter-3848/up';

@@ -5,10 +5,10 @@
 
 ## 🌟 專案特色 (Features)
 
-目前系統包含 12 款隨機互動工具與 1 款匯率換算工具，採用共用視覺風格，並支援**手機版響應式排版**；互動工具提供**可切換音效**：
+目前系統包含 12 款隨機互動工具與 1 款匯率換算工具，採用共用視覺風格、支援**手機版響應式排版**與 **PWA 離線安裝（加入主畫面＋新版本更新提醒）**；首頁控制台提供**即時關鍵字搜尋、分類篩選（遊戲娛樂／抽獎決策／日常實用）、卡片釘選置頂與最近使用快速存取列**；互動工具提供**可切換音效**：
 
 1. **🎯 好運抽獎轉盤 (`Randomtool01.html`)**
-    - 快速輸入選項，交給機率決定下一步。
+    - 快速輸入選項，交給機率決定下一步；支援 `.csv`／`.txt` 名單匯入匯出與抽獎結果一鍵複製分享。
     - 具備 `LocalStorage` 自動記憶功能，下次開啟無需重新輸入。
     - 即時連動今天的日期作為專屬標題。
     - 轉動跨過區塊時播放提示音，抽中後播放短旋律；音效開關會記憶，下次開啟沿用設定。
@@ -24,7 +24,7 @@
     - 帶有懸念感的「彈跳翻牌」開獎視覺特效。
 
 4. **🪜 命運爬梯子 (`LadderGame.html`)**
-    - 經典的阿彌陀籤遊戲。
+    - 經典的阿彌陀籤遊戲，支援 `.csv`／`.txt` 名單匯入匯出與爬梯結果一鍵複製分享。
     - 具備自動防撞線演算法與動態路徑追蹤動畫。
     - 支援「🙈 盲抽模式」，點擊瞬間才揭露橫線，懸念拉滿。
     - 具備 `LocalStorage` 自動記憶功能，下次開啟無需重新輸入選項及盲抽模式設定.
@@ -46,7 +46,7 @@
 
 8. **🎚️ 視覺化機率轉盤 (`WeightedWheel.html`)**
     - 進階版轉盤，可透過「拉桿」即時動態調整每個選項的機率權重。
-    - 自動計算並顯示各區塊的精準百分比。
+    - 自動計算並顯示各區塊的精準百分比，支援 `名稱,權重` CSV 匯入匯出與中獎結果（含機率）一鍵複製分享。
     - 適合機率不對等的抽卡模擬或特殊決策.
 
 9. **🚀 飛空戰鬥機射擊遊戲 (`shooter_game.html`)**
@@ -62,7 +62,7 @@
     - 內建 **10 項成就稱號圖鑑** 與 **4 套成就解鎖戰機／光束塗裝**（星際原廠、賽博霓虹、皇家黃金、王牌猩紅）、專屬 Web Audio 合成戰鬥音效以及可開關的**手機防遮指偏移**與**震動回饋**設定，自動透過 `localStorage` 保存偏好與紀錄。
     - 支援鍵盤四向移動（WASD／方向鍵、空白鍵射擊、E／Q／X 大招、B／Shift 炸彈、P 暫停）、畫布直接滑鼠／觸控拖曳（自動射擊），以及下方虛擬按鍵與手機大招快捷鍵。
     - 模組架構：拆分於 `shooter/config.js`（設定表）、`shooter/simulation.js`（純邏輯）、`shooter/renderer.js`（Canvas 繪製）與 `shooter/main.js`（執行期與輸入），並保留 `shooter_game.js` 作為測試相容入口。
-    - 測試：`node --test tests/shooter-game.test.cjs`；後續版本規劃見 [`ROADMAP.md`](./ROADMAP.md)。
+    - 測試：`node --test tests/shooter-game.test.cjs`；完整版本里程碑見 [`ROADMAP.md`](./ROADMAP.md)。
 
 10. **🔢 隨機亂數產生器 (`RandomNumberBatch.html`)**
     - 自訂正整數範圍與數量，一次產生 1～1,000 個數字，可選擇不重複。
@@ -92,11 +92,11 @@
     - 判讀及圖片完整提示詞見 [jiaobei-assets.md](jiaobei-assets.md)。
 
 13. **💱 六幣匯率換算 (`CurrencyConverter.html`)**
-    - 輸入金額並選擇原始幣別，同時換算新台幣 TWD、日幣 JPY、韓圜 KRW、人民幣 CNY、泰銖 THB 與馬來西亞令吉 MYR，六種幣別可互相換算。
+    - 輸入金額（或點擊 `100` / `500` / `1,000` / `5,000` / `10,000` 常用金額快選鈕）並選擇原始幣別，同時換算新台幣 TWD、日幣 JPY、韓圜 KRW、人民幣 CNY、泰銖 THB 與馬來西亞令吉 MYR，六種幣別可互相換算，並支援點選幣別右上角 `☆/★` 釘選置頂。
     - 使用 [ExchangeRate-API 公開端點](https://www.exchangerate-api.com/docs/free) `https://open.er-api.com/v6/latest/TWD`，免金鑰、支援靜態網站；供應商每日更新一次，頁面保留來源連結。
     - 以 `金額 × 目標幣別匯率 ÷ 原始幣別匯率` 計算；內部保留精度，結果顯示至小數點後 2 位。接受 0～1,000,000,000,000 的金額。
     - 顯示資料更新及下次預計更新時間（台北時間），有效快取直接使用；頁面開啟期間每分鐘檢查到期狀態，自動連線嘗試每小時最多一次，也可手動更新（間隔至少 1 分鐘）。
-    - `currencyConverterSettings` 記住金額與原始幣別，`currencyConverterRates` 保存已驗證匯率。連線失敗時明確標示並沿用舊匯率；首次使用且無快取時不顯示推測的換算結果。儲存被封鎖時仍可線上換算。
+    - `currencyConverterSettings` 記住金額與原始幣別，`currencyConverterPinned` 記住釘選幣別，`currencyConverterRates` 保存已驗證匯率。連線失敗時明確標示並沿用舊匯率；首次使用且無快取時不顯示推測的換算結果。儲存被封鎖時仍可線上換算。
     - 匯率僅供參考，未計入銀行買賣價差與手續費。模組邏輯位於 `currency-converter.js`；測試：`node --test tests/currency-converter.test.cjs`。
 
 ## 🛠️ 技術棧 (Tech Stack)
@@ -105,7 +105,8 @@
 
 - **HTML5**: 語義化架構。
 - **CSS3**: 使用 CSS Grid/Flexbox 進行 RWD 排版，並結合 `@keyframes` 與 `transition` 實現大量 UI 動畫。
-- **JavaScript (ES6+)**: 負責核心邏輯、Canvas 畫布渲染 (轉盤與梯子繪製) 與 `requestAnimationFrame` 物理動畫運算。
+- **JavaScript (ES6+)**: 負責核心邏輯、Canvas 畫布渲染 (轉盤、梯子與射擊遊戲繪製)、`requestAnimationFrame` 物理動畫運算、首頁搜尋釘選 (`dashboard.js`) 與 CSV 名單匯入匯出 (`list-io.js`)。
+- **PWA (Progressive Web App)**: 透過 `manifest.json`、SVG/PNG 圖示、`sw.js`（Network-First + Stale-While-Revalidate 快取）與 `pwa-register.js` 支援離線啟動與新版本即時更新提示。
 - **Data Storage**: 使用 `window.localStorage` 實現無資料庫的本地個人化記憶功能。
 - **Visit Counter**: 首頁直接串接公開 CounterAPI V2 雲端計數器，連線失敗時改顯示本機啟動次數。
 

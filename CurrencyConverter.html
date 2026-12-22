@@ -12,12 +12,63 @@
         .currency-field input, .currency-field select { width: 100%; min-height: 50px; }
         .currency-field select { box-sizing: border-box; padding: 10px 12px; color: var(--text-main); background: var(--theme-input); border: 1px solid #475569; border-radius: 10px; font: inherit; }
         .currency-field select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+        .currency-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+        .currency-presets-label { font-size: .82rem; color: var(--text-sub); margin-right: 2px; }
+        body.tool-page button.currency-preset-btn {
+            min-height: 32px;
+            padding: 4px 12px;
+            font-size: .84rem;
+            font-weight: 600;
+            border-radius: 999px;
+            color: #cbd5e1;
+            background: rgba(15, 23, 42, .65);
+            border: 1px solid var(--theme-border);
+            box-shadow: none;
+            width: auto;
+        }
+        body.tool-page button.currency-preset-btn:hover:not(:disabled) {
+            background: #25334b;
+            border-color: var(--accent);
+            color: var(--text-main);
+            transform: translateY(-1px);
+        }
+        body.tool-page button.currency-preset-btn.is-active {
+            background: rgba(56, 189, 248, .2);
+            border-color: var(--accent);
+            color: #fff;
+        }
         #amountError { min-height: 26px; margin: 8px 0 16px; color: #fda4af; font-size: .85rem; }
         .currency-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
         .currency-result { padding: 18px; min-width: 0; border: 1px solid var(--theme-border); border-radius: 14px; background: rgba(15, 23, 42, .4); }
         .currency-result.is-base { border-color: var(--accent); background: rgba(56, 189, 248, .07); }
-        .currency-result dt { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: #cbd5e1; }
+        .currency-result.is-pinned:not(.is-base) { border-color: rgba(251, 191, 36, .48); background: rgba(251, 191, 36, .06); }
+        .currency-result dt { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; color: #cbd5e1; }
+        .currency-code-group { display: inline-flex; align-items: center; gap: 6px; }
         .currency-code { font-size: .8rem; color: var(--text-sub); }
+        body.tool-page button.currency-pin-btn {
+            min-height: 26px;
+            width: 26px;
+            padding: 0;
+            border-radius: 50%;
+            font-size: .82rem;
+            line-height: 1;
+            color: var(--text-sub);
+            background: transparent;
+            border: 1px solid transparent;
+            box-shadow: none;
+            opacity: .65;
+        }
+        body.tool-page button.currency-pin-btn:hover:not(:disabled) {
+            background: rgba(251, 191, 36, .14);
+            border-color: rgba(251, 191, 36, .45);
+            color: #fbbf24;
+            opacity: 1;
+            transform: none;
+        }
+        body.tool-page button.currency-pin-btn.is-pinned {
+            color: #fbbf24;
+            opacity: 1;
+        }
         .currency-result dd { margin: 10px 0 0; }
         .currency-result output { display: block; color: var(--text-main); font-size: clamp(1.3rem, 3vw, 1.85rem); font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
         .currency-result small { display: block; margin-top: 8px; color: var(--text-sub); font-size: .8rem; overflow-wrap: anywhere; }
@@ -35,6 +86,10 @@
         }
     </style>
     <link rel="stylesheet" href="theme.css">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body class="tool-page">
     <nav class="site-header" aria-label="網站導覽">
@@ -43,7 +98,7 @@
     </nav>
     <main class="container currency-tool">
         <h1>💱 六幣匯率換算</h1>
-        <p class="intro">輸入一筆金額，即時換算新台幣、日幣、韓圜、人民幣、泰銖與馬來西亞令吉。</p>
+        <p class="intro">輸入一筆金額或點選快選金額，即時換算六國幣別；點選幣別右上角 ☆ 可釘選置頂。</p>
         <div class="currency-inputs">
             <div class="currency-field">
                 <label for="currencyAmount">換算金額</label>
@@ -61,6 +116,14 @@
                 </select>
             </div>
         </div>
+        <div id="currencyPresets" class="currency-presets" role="group" aria-label="常用金額快選">
+            <span class="currency-presets-label">常用金額</span>
+            <button type="button" class="currency-preset-btn" data-amount="100">100</button>
+            <button type="button" class="currency-preset-btn" data-amount="500">500</button>
+            <button type="button" class="currency-preset-btn" data-amount="1000">1,000</button>
+            <button type="button" class="currency-preset-btn" data-amount="5000">5,000</button>
+            <button type="button" class="currency-preset-btn" data-amount="10000">10,000</button>
+        </div>
         <p id="amountError" role="status" aria-live="polite"></p>
         <dl id="currencyResults" class="currency-results" aria-label="六種幣別換算結果" aria-live="polite" aria-atomic="true"></dl>
         <section class="currency-source" aria-label="匯率資料狀態">
@@ -75,6 +138,7 @@
         <noscript><p>請啟用 JavaScript 以取得匯率及換算金額。</p></noscript>
     </main>
     <script src="storage.js"></script>
-    <script src="currency-converter.js?v=2"></script>
+    <script src="currency-converter.js?v=3"></script>
+    <script src="pwa-register.js?v=1" defer></script>
 </body>
 </html>

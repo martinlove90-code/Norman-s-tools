@@ -177,6 +177,10 @@
         }
     </style>
     <link rel="stylesheet" href="theme.css">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body class="tool-page lucky-wheel-page">
     <nav class="site-header" aria-label="網站導覽">
@@ -195,6 +199,9 @@
             </div>
             <button id="spinBtn">開始轉動！</button>
             <div id="result"></div>
+            <div class="result-share-row">
+                <button type="button" id="copyResultBtn" class="copy-result-btn" hidden>📋 複製抽獎結果</button>
+            </div>
         </div>
 
         <div class="controls">
@@ -202,8 +209,13 @@
             <input type="text" id="titleInput" class="title-input" placeholder="請輸入轉盤名稱...">
 
             <h3>✏️ 自訂轉盤選項</h3>
-            <p>請輸入選項，每一行代表一個區塊：</p>
+            <p>請輸入選項，每一行代表一個區塊（也支援匯入 .csv / .txt 名單）：</p>
             <textarea id="optionsInput"></textarea>
+            <div class="list-io-bar">
+                <button type="button" id="importListBtn" class="list-io-btn">📥 匯入名單</button>
+                <button type="button" id="exportListBtn" class="list-io-btn">📤 匯出 CSV</button>
+                <input type="file" id="importListFile" accept=".csv,.txt,text/csv,text/plain" hidden>
+            </div>
             <button id="updateBtn" class="btn-update">更新選項</button>
             
         </div>
@@ -211,6 +223,7 @@
 
     <script src="storage.js"></script>
     <script src="tool-audio.js"></script>
+    <script src="list-io.js?v=1"></script>
     <script>
         const mainTitle = document.getElementById('mainTitle');
         const titleInput = document.getElementById('titleInput');
@@ -221,7 +234,12 @@
         const spinBtn = document.getElementById('spinBtn');
         const updateBtn = document.getElementById('updateBtn');
         const resultDiv = document.getElementById('result');
+        const copyResultBtn = document.getElementById('copyResultBtn');
+        const importListBtn = document.getElementById('importListBtn');
+        const exportListBtn = document.getElementById('exportListBtn');
+        const importListFile = document.getElementById('importListFile');
         const wheelSound = toolAudio;
+        let lastWinnerText = '';
 
         let segments = [];
         const colors = ['#f1c40f', '#e67e22', '#e74c3c', '#9b59b6', '#3498db', '#1abc9c', '#f39c12', '#d35400', '#c0392b', '#8e44ad', '#2980b9', '#27ae60'];
@@ -325,10 +343,13 @@
             if (isSpinning) return;
             wheelSound.unlock();
             isSpinning = true;
+            lastWinnerText = '';
+            copyResultBtn.hidden = true;
             resultDiv.innerText = "轉動中...";
             spinBtn.style.opacity = "0.5";
             spinBtn.style.cursor = "not-allowed";
             updateBtn.disabled = true;
+            importListBtn.disabled = true;
 
             const spinTimeTotal = Math.random() * 3000 + 7000; 
             let spinTime = 0;
@@ -360,6 +381,7 @@
             spinBtn.style.opacity = "1";
             spinBtn.style.cursor = "pointer";
             updateBtn.disabled = false;
+            importListBtn.disabled = false;
 
             const degrees = (currentAngle * 180 / Math.PI) % 360;
             const arcSize = 360 / segments.length;
@@ -367,19 +389,68 @@
             const index = Math.floor(pointAngle / arcSize);
             
             const resultText = segments[index];
+            const wheelName = titleInput.value.trim() || defaultTitle;
+            lastWinnerText = `🎯 ${wheelName} 抽獎結果：${resultText}`;
             resultDiv.innerText = `🎉 恭喜抽中：${resultText}！ 🎉`;
+            copyResultBtn.textContent = '📋 複製抽獎結果';
+            copyResultBtn.hidden = false;
             wheelSound.win();
         }
 
         // 綁定事件
         titleInput.addEventListener('input', updateTitle);
-        updateBtn.addEventListener('click', updateSegments);
+        updateBtn.addEventListener('click', () => {
+            lastWinnerText = '';
+            copyResultBtn.hidden = true;
+            updateSegments();
+        });
         spinBtn.addEventListener('click', spin);
+
+        importListBtn.addEventListener('click', () => importListFile.click());
+        importListFile.addEventListener('change', async (event) => {
+            const file = event.target.files && event.target.files[0];
+            event.target.value = '';
+            if (!file) return;
+            try {
+                const text = await ListIO.readTextFile(file);
+                const imported = ListIO.parseImportedList(text);
+                if (imported.length === 0) {
+                    alert('檔案中沒有有效的選項資料喔！');
+                    return;
+                }
+                optionsInput.value = imported.join('\n');
+                lastWinnerText = '';
+                copyResultBtn.hidden = true;
+                updateSegments();
+            } catch {
+                alert('無法讀取檔案，請確認格式為 UTF-8 的 .csv 或 .txt 檔。');
+            }
+        });
+
+        exportListBtn.addEventListener('click', () => {
+            const items = ListIO.parseImportedList(optionsInput.value);
+            if (items.length === 0) {
+                alert('目前沒有可匯出的選項喔！');
+                return;
+            }
+            const csv = ListIO.formatExportCsv(items);
+            ListIO.downloadCsv('lucky-wheel-options.csv', csv);
+        });
+
+        copyResultBtn.addEventListener('click', async () => {
+            if (!lastWinnerText) return;
+            const copied = await ListIO.copyText(lastWinnerText);
+            copyResultBtn.textContent = copied ? '✅ 已複製抽獎結果！' : '❌ 複製失敗';
+            setTimeout(() => {
+                copyResultBtn.textContent = '📋 複製抽獎結果';
+            }, 1800);
+        });
         
         // 系統啟動順序
         loadSavedData();  // 第一步：先去記憶體找找看有沒有存檔
         updateTitle();    // 第二步：把標題畫出來
         updateSegments(); // 第三步：把轉盤畫出來
     </script>
+    <script src="pwa-register.js?v=1" defer></script>
 </body>
 </html>

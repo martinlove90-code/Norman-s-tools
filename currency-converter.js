@@ -42,6 +42,21 @@ const CurrencyConverter = (() => {
         return Number.isFinite(result) ? result : null;
     }
 
+    const PRESET_AMOUNTS = ['100', '500', '1000', '5000', '10000'];
+
+    function togglePinnedCurrency(pinnedList, code) {
+        const list = Array.isArray(pinnedList) ? pinnedList.filter(supports) : [];
+        if (!supports(code)) return [...list];
+        if (list.includes(code)) return list.filter(item => item !== code);
+        return [...list, code];
+    }
+
+    function computeCurrencyOrder(code, source, pinnedList) {
+        if (code === source) return '-2';
+        if (Array.isArray(pinnedList) && pinnedList.includes(code)) return '-1';
+        return '0';
+    }
+
     function init() {
         const amountInput = document.getElementById('currencyAmount');
         const sourceInput = document.getElementById('sourceCurrency');
@@ -51,10 +66,14 @@ const CurrencyConverter = (() => {
         const refreshButton = document.getElementById('refreshRates');
         const updatedTime = document.getElementById('rateUpdated');
         const nextTime = document.getElementById('rateNextUpdate');
+        const presetsContainer = document.getElementById('currencyPresets');
         const settingsKey = 'currencyConverterSettings';
         const cacheKey = 'currencyConverterRates';
+        const pinnedKey = 'currencyConverterPinned';
         const settings = toolStorage.getJSON(settingsKey);
         const cached = toolStorage.getJSON(cacheKey);
+        const rawPinned = toolStorage.getJSON(pinnedKey);
+        let pinnedCurrencies = Array.isArray(rawPinned) ? rawPinned.filter(supports) : [];
         let snapshot = parseRates(cached?.payload);
         let inFlight = false;
         let lastAttempt = Number.isFinite(cached?.fetchedAt) && cached.fetchedAt <= Date.now() ? cached.fetchedAt : 0;
@@ -76,10 +95,24 @@ const CurrencyConverter = (() => {
             const label = document.createElement('dt');
             const name = document.createElement('span');
             name.textContent = currency.name;
+            const codeGroup = document.createElement('span');
+            codeGroup.className = 'currency-code-group';
             const code = document.createElement('span');
             code.className = 'currency-code';
             code.textContent = currency.code;
-            label.append(name, code);
+            const pinButton = document.createElement('button');
+            pinButton.type = 'button';
+            pinButton.className = 'currency-pin-btn';
+            pinButton.textContent = '☆';
+            pinButton.setAttribute('aria-label', `釘選 ${currency.name}`);
+            pinButton.setAttribute('aria-pressed', 'false');
+            pinButton.addEventListener('click', () => {
+                pinnedCurrencies = togglePinnedCurrency(pinnedCurrencies, currency.code);
+                toolStorage.set(pinnedKey, JSON.stringify(pinnedCurrencies));
+                render();
+            });
+            codeGroup.append(code, pinButton);
+            label.append(name, codeGroup);
             const detail = document.createElement('dd');
             const output = document.createElement('output');
             output.id = `result${currency.code}`;
@@ -88,18 +121,32 @@ const CurrencyConverter = (() => {
             detail.append(output, rate);
             card.append(label, detail);
             results.append(card);
-            cards.set(currency.code, { card, output, rate });
+            cards.set(currency.code, { card, output, rate, pinButton, name: currency.name });
         }
+
+        const presetButtons = presetsContainer && typeof presetsContainer.querySelectorAll === 'function'
+            ? Array.from(presetsContainer.querySelectorAll('.currency-preset-btn'))
+            : [];
 
         function render() {
             const amount = parseAmount(amountInput.value);
             const source = sourceInput.value;
+            const trimmedAmount = String(amountInput.value || '').trim();
             amountError.textContent = amount === null ? '請輸入 0～1,000,000,000,000 的金額，可包含小數。' : '';
             amountInput.setAttribute('aria-invalid', String(amount === null));
+            for (const btn of presetButtons) {
+                btn.classList.toggle('is-active', btn.dataset.amount === trimmedAmount);
+            }
             for (const { code } of currencies) {
                 const row = cards.get(code);
+                const isPinned = pinnedCurrencies.includes(code);
                 row.card.classList.toggle('is-base', code === source);
-                row.card.style.order = code === source ? '-1' : '0';
+                row.card.classList.toggle('is-pinned', isPinned);
+                row.card.style.order = computeCurrencyOrder(code, source, pinnedCurrencies);
+                row.pinButton.classList.toggle('is-pinned', isPinned);
+                row.pinButton.textContent = isPinned ? '★' : '☆';
+                row.pinButton.setAttribute('aria-pressed', String(isPinned));
+                row.pinButton.setAttribute('title', isPinned ? `取消釘選 ${row.name}` : `釘選 ${row.name}`);
                 const value = amount === null ? null : code === source ? amount
                     : snapshot ? convert(amount, source, code, snapshot.rates) : null;
                 row.output.textContent = value === null ? '—' : formatter.format(value);
@@ -181,6 +228,13 @@ const CurrencyConverter = (() => {
 
         amountInput.addEventListener('input', saveAndRender);
         sourceInput.addEventListener('change', saveAndRender);
+        for (const btn of presetButtons) {
+            btn.addEventListener('click', () => {
+                if (!btn.dataset.amount) return;
+                amountInput.value = btn.dataset.amount;
+                saveAndRender();
+            });
+        }
         refreshButton.addEventListener('click', () => { if (Date.now() >= manualAvailableAt) void refresh(); });
         document.addEventListener('visibilitychange', checkForUpdate);
         window.addEventListener('online', checkForUpdate);
@@ -191,7 +245,7 @@ const CurrencyConverter = (() => {
         setInterval(checkForUpdate, 60000);
     }
 
-    return { currencies, parseAmount, parseRates, convert, init };
+    return { currencies, PRESET_AMOUNTS, parseAmount, parseRates, convert, togglePinnedCurrency, computeCurrencyOrder, init };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = CurrencyConverter;
