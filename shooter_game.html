@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>飛空戰鬥機・安姆工具箱</title>
-    <meta name="description" content="免費線上街機射擊遊戲，支援標準無盡與 Boss Rush 頭目連戰、三選一強化卡流派、黃金運輸機、分裂機、護盾艦與成就圖鑑。">
-    <link rel="stylesheet" href="shooter_game.css?v=5">
+    <meta name="description" content="免費線上街機射擊遊戲，支援標準無盡與 Boss Rush 頭目連戰、三機體專屬大招、擦彈狂熱、三選一強化卡流派協同、黃金運輸機與成就圖鑑。">
+    <link rel="stylesheet" href="shooter_game.css?v=6">
     <link rel="stylesheet" href="theme.css">
 </head>
 <body class="tool-page shooter-page">
@@ -25,8 +25,13 @@
         </div>
         <div id="game-controls">
             <button id="pause-button" type="button" disabled>暫停</button>
-            <button id="bomb-button" type="button" disabled>💣 EMP 炸彈 (<span id="bomb-count">1</span>)</button>
-            <button id="trophy-button" type="button">🏆 圖鑑 (0/8)</button>
+            <button id="ult-button" type="button" disabled>🚀 大招 (0%)</button>
+            <button id="bomb-button" type="button" disabled>💣 EMP (<span id="bomb-count">1</span>)</button>
+            <button id="trophy-button" type="button">🏆 圖鑑 (0/10)</button>
+        </div>
+        <div class="quick-toggles" role="group" aria-label="手感與回饋設定">
+            <button id="finger-offset-toggle" class="toggle-pill is-active" type="button" aria-pressed="true">👆 防遮指：開</button>
+            <button id="haptics-toggle" class="toggle-pill is-active" type="button" aria-pressed="true">📳 震動：開</button>
         </div>
     </header>
 
@@ -36,7 +41,7 @@
 
             <section id="start-screen" class="game-overlay" aria-live="polite">
                 <h2 id="overlay-title">星際攔截任務</h2>
-                <p id="overlay-summary">選擇模式與戰機出擊，挑戰多型態頭目並構築強化卡流派！</p>
+                <p id="overlay-summary">選擇模式與戰機出擊，擦彈蓄能施放專屬大招、構築流派協同！</p>
                 <div id="overlay-stats" class="overlay-stats" hidden></div>
 
                 <div id="mode-selector" class="mode-selector" role="group" aria-label="選擇遊戲模式">
@@ -53,15 +58,15 @@
                 <div id="ship-selector" class="ship-selector" role="group" aria-label="選擇出擊戰機">
                     <button type="button" class="ship-option is-selected" data-ship="falcon" aria-pressed="true">
                         <strong>蒼鷹號</strong>
-                        <span>均衡型・標準手感</span>
+                        <span>均衡・大招：超載齊射</span>
                     </button>
                     <button type="button" class="ship-option" data-ship="lightning" aria-pressed="false">
                         <strong>閃電號</strong>
-                        <span>高速型・極速連擊</span>
+                        <span>高速・大招：時空緩速</span>
                     </button>
                     <button type="button" class="ship-option" data-ship="titan" aria-pressed="false">
                         <strong>泰坦號</strong>
-                        <span>重裝型・4命+護盾+2彈</span>
+                        <span>重裝・大招：絕對力場</span>
                     </button>
                 </div>
 
@@ -70,12 +75,12 @@
                 <div class="legend-grid">
                     <span>⚡ 火力升級（最高 8 段）</span>
                     <span>🛸 伴飛僚機（最多 2 架）</span>
-                    <span>🧲 磁力吸取（自動吸寶）</span>
-                    <span>🛡️ 能量護盾（抵擋傷害）</span>
-                    <span>💣 EMP 炸彈（清屏消彈）</span>
-                    <span>🃏 過關三選一強化卡</span>
+                    <span>✨ 擦彈蓄能（大招＋狂熱 x2）</span>
+                    <span>🌟 強化卡組合（觸發流派協同）</span>
+                    <span>🛡️ 能量護盾／🧲 磁力吸取</span>
+                    <span>💣 EMP 清屏／E 專屬大招</span>
                 </div>
-                <p class="controls-hint">鍵盤：方向鍵 / WASD 移動・空白鍵射擊・B / Shift 炸彈・P 暫停<br>觸控／滑鼠：直接拖曳畫布移動並自動射擊，或使用下方按鈕</p>
+                <p class="controls-hint">鍵盤：方向鍵 / WASD 移動・空白鍵射擊・E 大招・B / Shift 炸彈・P 暫停<br>觸控／滑鼠：直接拖曳畫布移動並自動射擊（支援防遮指與震動回饋）</p>
             </section>
 
             <section id="perk-screen" class="game-overlay perk-overlay" hidden aria-live="polite">
@@ -98,6 +103,7 @@
                 <button id="btn-right" type="button" aria-label="向右移動">→</button>
             </div>
             <div id="fire-control">
+                <button id="ult-touch-button" type="button" disabled aria-label="施放專屬大招">🚀 大招 (0%)</button>
                 <button id="fire-button" type="button" aria-label="切換自動發射">自動射擊</button>
             </div>
         </div>
@@ -108,6 +114,6 @@
     </noscript>
     <script src="storage.js"></script>
     <script src="tool-audio.js"></script>
-    <script src="shooter_game.js?v=11" defer></script>
+    <script src="shooter_game.js?v=12" defer></script>
 </body>
 </html>

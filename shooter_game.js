@@ -20,26 +20,47 @@ const ShooterGame = (() => {
     const ACHIEVEMENTS_KEY = 'shooter_achievements';
     const BOSS_RUSH_BEST_STAGE_KEY = 'shooter_boss_rush_best_stage';
     const BOSS_RUSH_BEST_TIME_KEY = 'shooter_boss_rush_best_time_ms';
+    const FINGER_OFFSET_KEY = 'shooter_finger_offset';
+    const HAPTICS_KEY = 'shooter_haptics';
     const BOSS_RUSH_CLEAR_TARGET = 5;
+    const TOUCH_FINGER_OFFSET_PX = 44;
+    const MAX_ULT_ENERGY = 100;
+    const GRAZE_PADDING = 22;
+    const GRAZE_ULT_GAIN = 6;
+    const GRAZE_FEVER_GAIN = 12;
+    const FEVER_MAX_GAUGE = 100;
+    const FEVER_DURATION_MS = 8000;
 
     const SHIP_SPECS = {
         falcon: {
             id: 'falcon', name: '蒼鷹號', role: '均衡型',
             speed: 370, lives: 3, shield: 0, bombs: 1,
             comboWindowMs: 2600, fireRateScale: 1, dpsScale: 1,
-            wingColor: '#0284c7', bodyColor: '#e2e8f0', cockpitColor: '#38bdf8', flameColor: '#38bdf8'
+            wingColor: '#0284c7', bodyColor: '#e2e8f0', cockpitColor: '#38bdf8', flameColor: '#38bdf8',
+            ultimate: {
+                id: 'barrage', name: '超載齊射', icon: '🚀', durationMs: 5000,
+                desc: '5秒全火力超頻＋持續齊發追蹤飛彈'
+            }
         },
         lightning: {
             id: 'lightning', name: '閃電號', role: '高速型',
             speed: 465, lives: 3, shield: 0, bombs: 1,
             comboWindowMs: 3800, fireRateScale: 0.9, dpsScale: 1.1,
-            wingColor: '#059669', bodyColor: '#ecfdf5', cockpitColor: '#34d399', flameColor: '#34d399'
+            wingColor: '#059669', bodyColor: '#ecfdf5', cockpitColor: '#34d399', flameColor: '#34d399',
+            ultimate: {
+                id: 'chrono', name: '時空緩速', icon: '⏱️', durationMs: 6000,
+                desc: '6秒敵機與敵彈減速65%，自機全速穿梭'
+            }
         },
         titan: {
             id: 'titan', name: '泰坦號', role: '重裝型',
             speed: 315, lives: 4, shield: 1, bombs: 2,
             comboWindowMs: 2600, fireRateScale: 1.05, dpsScale: 1,
-            wingColor: '#b45309', bodyColor: '#fef3c7', cockpitColor: '#f59e0b', flameColor: '#fbbf24'
+            wingColor: '#b45309', bodyColor: '#fef3c7', cockpitColor: '#f59e0b', flameColor: '#fbbf24',
+            ultimate: {
+                id: 'aegis', name: '絕對力場', icon: '🛡️', durationMs: 4500,
+                desc: '4.5秒無敵反射力場，將敵彈反彈為追蹤彈'
+            }
         }
     };
 
@@ -99,6 +120,29 @@ const ShooterGame = (() => {
         { id: 'armor_kit', icon: '❤️', name: '緊急整備', desc: '立即回復 1 生命與 1 EMP 炸彈', maxStacks: 3 }
     ];
 
+    const PERK_SYNERGIES = [
+        {
+            id: 'crit_blast', icon: '⚡', name: '爆裂電漿',
+            requires: ['crit', 'blast'],
+            desc: '暴擊時額外引爆範圍電漿衝擊波'
+        },
+        {
+            id: 'vampire_bounty', icon: '💠', name: '黃金壁壘',
+            requires: ['vampire', 'bounty'],
+            desc: '滿護盾時擊殺充能轉化為 +25 大招能量與加分'
+        },
+        {
+            id: 'wing_overclock', icon: '🌪️', name: '聯動光陣',
+            requires: ['wing_laser', 'overclock'],
+            desc: '僚機升級為雙發穿透光束且傷害 +30%'
+        },
+        {
+            id: 'magnet_armor', icon: '🔋', name: '磁能回收',
+            requires: ['magnet_core', 'armor_kit'],
+            desc: '拾取道具 +10 大招能量，每 3 個修復空護盾'
+        }
+    ];
+
     const ACHIEVEMENTS = [
         { id: 'first_boss', icon: '👑', name: '頭目獵手', desc: '擊敗第 1 隻關卡頭目' },
         { id: 'ufo_hunter', icon: '🛸', name: '黃金狙擊手', desc: '擊落 1 架黃金運輸機' },
@@ -107,7 +151,9 @@ const ShooterGame = (() => {
         { id: 'wave_10', icon: '🌌', name: '深空老兵', desc: '標準模式抵達第 10 波' },
         { id: 'perk_collector', icon: '🃏', name: '流派構築師', desc: '單局裝備 3 張強化卡' },
         { id: 'no_hit_boss', icon: '🛡️', name: '無傷王牌', desc: '無損血擊敗 1 隻頭目' },
-        { id: 'boss_rush_clear', icon: '💀', name: '頭目連戰霸主', desc: 'Boss Rush 連續擊破 5 隻頭目' }
+        { id: 'boss_rush_clear', icon: '💀', name: '頭目連戰霸主', desc: 'Boss Rush 連續擊破 5 隻頭目' },
+        { id: 'graze_master', icon: '✨', name: '擦彈舞者', desc: '單局達成 25 次擦彈蓄能' },
+        { id: 'synergy_awakened', icon: '🌟', name: '流派覺醒', desc: '單局觸發 1 個強化流派協同' }
     ];
 
     const POWERUP_SPECS = {
@@ -202,12 +248,29 @@ const ShooterGame = (() => {
         return picked;
     }
 
+    function computeTouchOffset(pointerType, fingerOffsetEnabled = true) {
+        return pointerType === 'touch' && fingerOffsetEnabled ? TOUCH_FINGER_OFFSET_PX : 0;
+    }
+
+    function getActiveSynergies(perks = {}) {
+        return PERK_SYNERGIES.filter(syn => syn.requires.every(req => (perks[req] || 0) >= 1));
+    }
+
+    function findPotentialSynergy(perks = {}, candidatePerkId) {
+        if (!candidatePerkId) return null;
+        const alreadyActive = new Set(getActiveSynergies(perks).map(s => s.id));
+        const simulated = { ...perks, [candidatePerkId]: (perks[candidatePerkId] || 0) + 1 };
+        return getActiveSynergies(simulated).find(s => !alreadyActive.has(s.id)) || null;
+    }
+
     function applyPerk(state, perkId) {
         const perk = PERK_CATALOG.find(item => item.id === perkId);
-        if (!perk) return { applied: false, text: '' };
+        if (!perk) return { applied: false, text: '', unlockedSynergies: [] };
         if (!state.perks) state.perks = {};
         const current = state.perks[perkId] || 0;
-        if (current >= perk.maxStacks) return { applied: false, text: '' };
+        if (current >= perk.maxStacks) return { applied: false, text: '', unlockedSynergies: [] };
+
+        const beforeSynergies = new Set(getActiveSynergies(state.perks).map(s => s.id));
         state.perks[perkId] = current + 1;
 
         if (perkId === 'armor_kit') {
@@ -216,7 +279,74 @@ const ShooterGame = (() => {
         } else if (perkId === 'wing_laser') {
             state.wingmen = Math.min(MAX_WINGMEN, (state.wingmen || 0) + 1);
         }
-        return { applied: true, perk, stacks: state.perks[perkId], text: `${perk.icon} ${perk.name} Lv.${state.perks[perkId]}` };
+
+        const afterSynergies = getActiveSynergies(state.perks);
+        const unlockedSynergies = afterSynergies.filter(s => !beforeSynergies.has(s.id));
+        if (typeof state.synergyCount === 'number') {
+            state.synergyCount = afterSynergies.length;
+        }
+        return {
+            applied: true,
+            perk,
+            stacks: state.perks[perkId],
+            text: `${perk.icon} ${perk.name} Lv.${state.perks[perkId]}`,
+            unlockedSynergies
+        };
+    }
+
+    function activateUltimate(state) {
+        const spec = getShipSpec(state.shipId);
+        if (!spec.ultimate) return { activated: false, ultimate: null };
+        if ((state.ultEnergy || 0) < MAX_ULT_ENERGY || (state.ultimateTimer || 0) > 0) {
+            return { activated: false, ultimate: null };
+        }
+        state.ultEnergy = 0;
+        state.ultimateActive = spec.ultimate.id;
+        state.ultimateTimer = spec.ultimate.durationMs;
+        state.ultimatesUsed = (state.ultimatesUsed || 0) + 1;
+        return { activated: true, ultimate: spec.ultimate };
+    }
+
+    function applyGraze(state) {
+        state.grazeCount = (state.grazeCount || 0) + 1;
+        const feverActive = (state.feverTimer || 0) > 0;
+        state.ultEnergy = Math.min(MAX_ULT_ENERGY, (state.ultEnergy || 0) + GRAZE_ULT_GAIN);
+        let feverTriggered = false;
+        if (!feverActive) {
+            state.feverGauge = Math.min(FEVER_MAX_GAUGE, (state.feverGauge || 0) + GRAZE_FEVER_GAIN);
+            if (state.feverGauge >= FEVER_MAX_GAUGE) {
+                state.feverGauge = 0;
+                state.feverTimer = FEVER_DURATION_MS;
+                state.feverCount = (state.feverCount || 0) + 1;
+                feverTriggered = true;
+            }
+        }
+        const bonusScore = feverActive || feverTriggered ? 30 : 15;
+        state.score = (state.score || 0) + bonusScore;
+        return { bonusScore, feverTriggered, ultEnergy: state.ultEnergy, grazeCount: state.grazeCount };
+    }
+
+    function reflectEnemyBullet(bullet, originX, originY) {
+        const bx = bullet.x + bullet.width / 2;
+        const by = bullet.y + bullet.height / 2;
+        const dx = bx - originX;
+        const dy = by - originY;
+        const len = Math.hypot(dx, dy) || 1;
+        const speed = 560;
+        return {
+            x: bx - 4,
+            y: by - 8,
+            width: 8,
+            height: 16,
+            vx: (dx / len) * speed * 0.45,
+            vy: -Math.abs((dy / len) * speed * 0.65) - speed * 0.55,
+            damage: 2.4,
+            pierce: 0,
+            kind: 'homing',
+            color: '#fbbf24',
+            maxTurnRate: HOMING_MAX_TURN_RATE * 1.35,
+            trail: []
+        };
     }
 
     function applyDamageToEnemy(enemy, damage) {
@@ -243,7 +373,9 @@ const ShooterGame = (() => {
             wave_10: runStats.mode === 'standard' && (runStats.wave || 1) >= 10,
             perk_collector: (runStats.perkCount || 0) >= 3,
             no_hit_boss: Boolean(runStats.noHitBoss),
-            boss_rush_clear: runStats.mode === 'boss_rush' && (runStats.bossesDefeated || 0) >= BOSS_RUSH_CLEAR_TARGET
+            boss_rush_clear: runStats.mode === 'boss_rush' && (runStats.bossesDefeated || 0) >= BOSS_RUSH_CLEAR_TARGET,
+            graze_master: (runStats.grazeCount || 0) >= 25,
+            synergy_awakened: (runStats.synergyCount || 0) >= 1
         };
         for (const ach of ACHIEVEMENTS) {
             if (!unlockedSet.has(ach.id) && checks[ach.id]) {
@@ -258,6 +390,7 @@ const ShooterGame = (() => {
         if (runStats.mode === 'boss_rush' && (runStats.bossesDefeated || 0) >= BOSS_RUSH_CLEAR_TARGET) return '💀 頭目連戰霸主';
         if (runStats.noHitBoss) return '🛡️ 無傷王牌';
         if ((runStats.maxWeaponLevel || 1) >= MAX_WEAPON_LEVEL) return '⚡ 光束主宰';
+        if ((runStats.grazeCount || 0) >= 25) return '✨ 彈幕舞者';
         if ((runStats.maxCombo || 0) >= 30) return '🔥 彈幕連擊王';
         if ((runStats.ufoKills || 0) >= 1) return '🛸 黃金獵人';
         if ((runStats.bossesDefeated || 0) >= 2) return '👑 星海破陣者';
@@ -265,9 +398,10 @@ const ShooterGame = (() => {
         return '🚀 星際飛官';
     }
 
-    function calculateKillScore(basePoints, combo) {
+    function calculateKillScore(basePoints, combo, feverActive = false) {
         const safeCombo = Math.max(0, Math.floor(combo));
-        const multiplier = Math.min(5, 1 + Math.floor(safeCombo / 3));
+        const baseMult = Math.min(5, 1 + Math.floor(safeCombo / 3));
+        const multiplier = feverActive ? baseMult * 2 : baseMult;
         return {
             points: basePoints * multiplier,
             multiplier
@@ -553,6 +687,10 @@ const ShooterGame = (() => {
         const startBtn = document.getElementById('start-button');
         const pauseBtn = document.getElementById('pause-button');
         const bombBtn = document.getElementById('bomb-button');
+        const ultBtn = document.getElementById('ult-button');
+        const ultTouchBtn = document.getElementById('ult-touch-button');
+        const fingerOffsetBtn = document.getElementById('finger-offset-toggle');
+        const hapticsBtn = document.getElementById('haptics-toggle');
         const bombCountEl = document.getElementById('bomb-count');
         const fireButton = document.getElementById('fire-button');
         const scoreEl = document.getElementById('score-display');
@@ -560,6 +698,161 @@ const ShooterGame = (() => {
         const waveEl = document.getElementById('wave-display');
         const weaponEl = document.getElementById('weapon-display');
         const livesEl = document.getElementById('lives-display');
+
+        // Lightweight synthesized SFX extending toolAudio for v2.1/v2.2 feedback
+        const shooterFx = (() => {
+            let audioCtx = null;
+            let outGain = null;
+            const activeVoices = new Set();
+            let lastGrazeAt = 0;
+
+            function isAudioAllowed() {
+                if (typeof document !== 'undefined' && document.hidden) return false;
+                const soundCheckbox = document.getElementById('soundEnabled');
+                return !soundCheckbox || soundCheckbox.checked;
+            }
+
+            function ensureCtx() {
+                if (!isAudioAllowed()) return null;
+                try {
+                    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioCtor) return null;
+                    if (!audioCtx) {
+                        audioCtx = new AudioCtor();
+                        outGain = audioCtx.createGain();
+                        outGain.gain.value = 0.14;
+                        outGain.connect(audioCtx.destination);
+                    }
+                    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+                    return audioCtx.state === 'running' ? audioCtx : null;
+                } catch {
+                    return null;
+                }
+            }
+
+            function sweep(fStart, fEnd, delay, duration, type = 'sine', gainPeak = 0.65) {
+                const c = ensureCtx();
+                if (!c || !outGain) return;
+                try {
+                    const start = c.currentTime + delay;
+                    const osc = c.createOscillator();
+                    const env = c.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(fStart, start);
+                    osc.frequency.exponentialRampToValueAtTime(Math.max(40, fEnd), start + duration);
+                    env.gain.setValueAtTime(0.001, start);
+                    env.gain.linearRampToValueAtTime(gainPeak, start + 0.008);
+                    env.gain.exponentialRampToValueAtTime(0.001, start + duration);
+                    osc.connect(env);
+                    env.connect(outGain);
+                    activeVoices.add(osc);
+                    osc.onended = () => {
+                        activeVoices.delete(osc);
+                        osc.disconnect();
+                        env.disconnect();
+                    };
+                    osc.start(start);
+                    osc.stop(start + duration + 0.02);
+                } catch { /* Ignore unsupported audio */ }
+            }
+
+            function stopAll() {
+                for (const v of activeVoices) {
+                    try { v.stop(); } catch { /* Already stopped */ }
+                }
+                activeVoices.clear();
+            }
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) stopAll();
+            });
+            window.addEventListener('pagehide', stopAll);
+
+            return {
+                unlock: ensureCtx,
+                stop: stopAll,
+                shieldBreak() {
+                    sweep(1320, 320, 0, 0.16, 'triangle', 0.7);
+                    sweep(920, 210, 0.04, 0.18, 'sawtooth', 0.35);
+                },
+                ufoAlert() {
+                    sweep(640, 920, 0, 0.11, 'sine', 0.5);
+                    sweep(920, 640, 0.12, 0.11, 'sine', 0.5);
+                    sweep(640, 980, 0.24, 0.13, 'sine', 0.5);
+                },
+                laserCharge() {
+                    sweep(210, 740, 0, 0.45, 'sawtooth', 0.35);
+                },
+                graze() {
+                    const now = performance.now();
+                    if (now - lastGrazeAt < 65) return;
+                    lastGrazeAt = now;
+                    sweep(1950, 2550, 0, 0.045, 'sine', 0.38);
+                },
+                ultimate() {
+                    sweep(220, 660, 0, 0.28, 'sawtooth', 0.55);
+                    sweep(330, 880, 0.06, 0.32, 'triangle', 0.6);
+                    sweep(440, 1180, 0.14, 0.34, 'sine', 0.65);
+                },
+                synergy() {
+                    [587.33, 739.99, 880, 1174.66].forEach((freq, i) => {
+                        sweep(freq, freq * 1.02, i * 0.08, 0.22, 'triangle', 0.55);
+                    });
+                },
+                fever() {
+                    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, i) => {
+                        sweep(freq, freq * 1.03, i * 0.06, 0.18, 'sine', 0.5);
+                    });
+                }
+            };
+        })();
+
+        let fingerOffsetEnabled = window.toolStorage?.get(FINGER_OFFSET_KEY) !== 'false';
+        let hapticsEnabled = window.toolStorage?.get(HAPTICS_KEY) !== 'false';
+        let lastHapticGrazeAt = 0;
+
+        function triggerHaptic(pattern, isGraze = false) {
+            if (!hapticsEnabled) return;
+            if (isGraze) {
+                const now = performance.now();
+                if (now - lastHapticGrazeAt < 90) return;
+                lastHapticGrazeAt = now;
+            }
+            try {
+                if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+                    navigator.vibrate(pattern);
+                }
+            } catch { /* Ignore unsupported vibration */ }
+        }
+
+        function updateToggleButtons() {
+            if (fingerOffsetBtn) {
+                fingerOffsetBtn.setAttribute('aria-pressed', String(fingerOffsetEnabled));
+                fingerOffsetBtn.classList.toggle('is-active', fingerOffsetEnabled);
+                fingerOffsetBtn.textContent = `👆 防遮指：${fingerOffsetEnabled ? '開' : '關'}`;
+            }
+            if (hapticsBtn) {
+                hapticsBtn.setAttribute('aria-pressed', String(hapticsEnabled));
+                hapticsBtn.classList.toggle('is-active', hapticsEnabled);
+                hapticsBtn.textContent = `📳 震動：${hapticsEnabled ? '開' : '關'}`;
+            }
+        }
+
+        if (fingerOffsetBtn) {
+            fingerOffsetBtn.addEventListener('click', () => {
+                fingerOffsetEnabled = !fingerOffsetEnabled;
+                window.toolStorage?.set(FINGER_OFFSET_KEY, String(fingerOffsetEnabled));
+                updateToggleButtons();
+            });
+        }
+        if (hapticsBtn) {
+            hapticsBtn.addEventListener('click', () => {
+                hapticsEnabled = !hapticsEnabled;
+                window.toolStorage?.set(HAPTICS_KEY, String(hapticsEnabled));
+                updateToggleButtons();
+                if (hapticsEnabled) triggerHaptic(18);
+            });
+        }
 
         const stars = Array.from({ length: 85 }, (_, idx) => {
             const layer = idx % 3;
@@ -604,6 +897,16 @@ const ShooterGame = (() => {
             waveKills: 0,
             totalKills: 0,
             vampireCounter: 0,
+            pickupCount: 0,
+            ultEnergy: 0,
+            ultimateTimer: 0,
+            ultimateActive: null,
+            ultimatesUsed: 0,
+            grazeCount: 0,
+            feverGauge: 0,
+            feverTimer: 0,
+            feverCount: 0,
+            synergyCount: 0,
             bossSpawned: false,
             bossesDefeated: 0,
             bossDamagedThisFight: false,
@@ -647,6 +950,7 @@ const ShooterGame = (() => {
             { x: player.x + player.width + 20, y: player.y + 18 }
         ];
         let wingmanCooldown = 0;
+        let barrageCooldown = 0;
         let bullets = [];
         let activeBeams = new Map();
         let fadingBeams = [];
@@ -739,23 +1043,41 @@ const ShooterGame = (() => {
             perkCardsEl.innerHTML = '';
             for (const perk of choices) {
                 const nextLv = (state.perks[perk.id] || 0) + 1;
+                const potentialSynergy = findPotentialSynergy(state.perks, perk.id);
                 const card = document.createElement('button');
                 card.type = 'button';
-                card.className = 'perk-card';
+                card.className = `perk-card${potentialSynergy ? ' is-synergy' : ''}`;
                 const badge = document.createElement('span');
                 badge.className = 'perk-icon';
                 badge.textContent = perk.icon;
+                const body = document.createElement('div');
+                body.className = 'perk-body';
                 const title = document.createElement('strong');
                 title.textContent = `${perk.name} Lv.${nextLv}`;
                 const desc = document.createElement('small');
                 desc.textContent = perk.desc;
-                card.append(badge, title, desc);
+                body.append(title, desc);
+                if (potentialSynergy) {
+                    const synTag = document.createElement('span');
+                    synTag.className = 'perk-synergy-tag';
+                    synTag.textContent = `✨ 觸發協同：${potentialSynergy.icon} ${potentialSynergy.name}`;
+                    body.append(synTag);
+                }
+                card.append(badge, body);
                 card.addEventListener('click', () => {
                     const res = applyPerk(state, perk.id);
                     if (res.applied) {
                         state.perkCount += 1;
                         addFloatingText(player.x + player.width / 2, player.y - 14, res.text, '#fde047');
-                        window.toolAudio?.win();
+                        if (res.unlockedSynergies && res.unlockedSynergies.length > 0) {
+                            const syn = res.unlockedSynergies[0];
+                            state.toastText = `🌟 流派協同覺醒：${syn.icon} ${syn.name}！`;
+                            state.toastTimer = 3600;
+                            shooterFx.synergy();
+                            triggerHaptic([20, 20, 35]);
+                        } else {
+                            window.toolAudio?.win();
+                        }
                         checkRunAchievements();
                     }
                     state.isChoosingPerk = false;
@@ -841,7 +1163,24 @@ const ShooterGame = (() => {
             const hearts = state.lives > 0 ? '❤️'.repeat(state.lives) : '💀';
             livesEl.innerHTML = `生命 <strong>${hearts}</strong>`;
             bombCountEl.textContent = String(state.bombs);
-            bombBtn.disabled = !state.isRunning || state.isPaused || state.isChoosingPerk || state.isGameOver || state.bombs <= 0;
+            const controlsLocked = !state.isRunning || state.isPaused || state.isChoosingPerk || state.isGameOver;
+            bombBtn.disabled = controlsLocked || state.bombs <= 0;
+
+            const ultSpec = getShipSpec(state.shipId).ultimate;
+            const ultReady = !controlsLocked && state.ultEnergy >= MAX_ULT_ENERGY && state.ultimateTimer <= 0;
+            const pct = Math.min(100, Math.floor((state.ultEnergy / MAX_ULT_ENERGY) * 100));
+            const ultLabel = state.ultimateTimer > 0
+                ? `${ultSpec.icon} ${ultSpec.name} ${(state.ultimateTimer / 1000).toFixed(1)}s`
+                : ultReady
+                    ? `${ultSpec.icon} 施放：${ultSpec.name}！`
+                    : `${ultSpec.icon} 大招 (${pct}%)`;
+            for (const btn of [ultBtn, ultTouchBtn]) {
+                if (!btn) continue;
+                btn.textContent = ultLabel;
+                btn.disabled = !ultReady;
+                btn.classList.toggle('is-ready', ultReady);
+                btn.classList.toggle('is-active', state.ultimateTimer > 0);
+            }
         }
 
         function setBanner(text, sub = '', duration = 2000) {
@@ -893,6 +1232,23 @@ const ShooterGame = (() => {
             });
         }
 
+        function triggerUltimate() {
+            if (!state.isRunning || state.isPaused || state.isChoosingPerk || state.isGameOver) return;
+            const res = activateUltimate(state);
+            if (!res.activated || !res.ultimate) return;
+            const cx = player.x + player.width / 2;
+            const cy = player.y + player.height / 2;
+            const ultColor = res.ultimate.id === 'chrono' ? '#34d399' : res.ultimate.id === 'aegis' ? '#fbbf24' : '#38bdf8';
+            spawnRing(cx, cy, 240, ultColor, 460);
+            spawnParticles(cx, cy, ultColor, 26, 1.4);
+            addShake(7, 240);
+            shooterFx.ultimate();
+            triggerHaptic([25, 20, 45]);
+            barrageCooldown = 0;
+            addFloatingText(cx, cy - 28, `${res.ultimate.icon} ${res.ultimate.name}啟動！`, ultColor);
+            updateHud();
+        }
+
         function triggerEmpBomb() {
             if (!state.isRunning || state.isPaused || state.isChoosingPerk || state.isGameOver || state.bombs <= 0) return;
             state.bombs -= 1;
@@ -904,6 +1260,7 @@ const ShooterGame = (() => {
             enemyBullets = [];
             bossLasers = [];
             window.toolAudio?.win();
+            triggerHaptic([25, 20, 45]);
 
             const survivors = [];
             for (const enemy of enemies) {
@@ -930,8 +1287,34 @@ const ShooterGame = (() => {
             state.maxCombo = Math.max(state.maxCombo, state.combo);
             state.comboTimer = getShipSpec(state.shipId).comboWindowMs;
 
+            const isBoss = enemy.type === 'boss';
+            const isUfo = enemy.type === 'ufo';
+            const isHeavy = enemy.type === 'tank' || enemy.type === 'shielded' || isUfo;
+
+            // Charge ultimate & fever gauge on kills
+            if (state.ultimateTimer <= 0) {
+                const energyGain = isBoss ? 25 : isHeavy ? 10 : 4;
+                const prevEnergy = state.ultEnergy;
+                state.ultEnergy = Math.min(MAX_ULT_ENERGY, state.ultEnergy + energyGain);
+                if (prevEnergy < MAX_ULT_ENERGY && state.ultEnergy >= MAX_ULT_ENERGY) {
+                    addFloatingText(player.x + player.width / 2, player.y - 26, '⚡ 大招就緒！(按 E 施放)', '#fde047');
+                }
+            }
+            if (state.feverTimer <= 0) {
+                const feverGain = isBoss ? 20 : isHeavy ? 6 : 3;
+                state.feverGauge = Math.min(FEVER_MAX_GAUGE, state.feverGauge + feverGain);
+                if (state.feverGauge >= FEVER_MAX_GAUGE) {
+                    state.feverGauge = 0;
+                    state.feverTimer = FEVER_DURATION_MS;
+                    state.feverCount += 1;
+                    shooterFx.fever();
+                    addFloatingText(player.x + player.width / 2, player.y - 42, '🔥 FEVER 狂熱 x2！', '#f472b6');
+                }
+            }
+
             const bountyStacks = state.perks.bounty || 0;
-            const { points: rawPoints, multiplier } = calculateKillScore(enemy.points, state.combo - 1);
+            const feverActive = state.feverTimer > 0;
+            const { points: rawPoints, multiplier } = calculateKillScore(enemy.points, state.combo - 1, feverActive);
             const points = Math.round(rawPoints * (1 + bountyStacks * 0.25));
             state.score += points;
             if (state.score > highScore) {
@@ -939,7 +1322,7 @@ const ShooterGame = (() => {
                 window.toolStorage?.set(HIGH_SCORE_KEY, String(highScore));
             }
 
-            // Vampire shield perk: recharge 1 shield every N kills
+            // Vampire shield perk (+ vampire_bounty synergy overflow conversion)
             const vampStacks = state.perks.vampire || 0;
             if (vampStacks > 0) {
                 state.vampireCounter += 1;
@@ -949,6 +1332,11 @@ const ShooterGame = (() => {
                     if (state.shield < 2) {
                         state.shield += 1;
                         addFloatingText(player.x + player.width / 2, player.y - 16, '🛡️ 擊殺充能！', '#22d3ee');
+                    } else if (bountyStacks > 0) {
+                        // Synergy: vampire_bounty converts overflow shield into ult energy + score
+                        state.ultEnergy = Math.min(MAX_ULT_ENERGY, state.ultEnergy + 25);
+                        state.score += 150;
+                        addFloatingText(player.x + player.width / 2, player.y - 16, '💠 黃金壁壘 +25能量', '#fde047');
                     }
                 }
             }
@@ -970,8 +1358,6 @@ const ShooterGame = (() => {
                 }
             }
 
-            const isBoss = enemy.type === 'boss';
-            const isUfo = enemy.type === 'ufo';
             spawnParticles(cx, cy, enemy.color, isBoss ? 48 : isUfo ? 30 : 16, isBoss ? 1.6 : 1);
             spawnParticles(cx, cy, enemy.accent, isBoss ? 24 : 8, isBoss ? 1.3 : 0.8);
             spawnRing(cx, cy, isBoss ? 150 : isUfo ? 80 : 42, enemy.accent, isBoss ? 520 : 280);
@@ -996,17 +1382,19 @@ const ShooterGame = (() => {
                 }
                 addShake(12, 420);
                 window.toolAudio?.win();
+                triggerHaptic([30, 30, 60]);
                 addFloatingText(cx, cy - 10, `BOSS 擊破！+${points}`, '#fbbf24');
             } else if (isUfo) {
                 state.ufoKills += 1;
                 addShake(7, 240);
                 window.toolAudio?.win();
+                triggerHaptic([20, 20, 35]);
                 addFloatingText(cx, cy - 8, `🛸 黃金運輸機擊破！+${points}`, '#fde047');
                 queuePowerUpDrop(cx - 20, cy, state.weaponLevel < MAX_WEAPON_LEVEL ? 'weapon' : 'wingman');
                 queuePowerUpDrop(cx + 20, cy, state.shield < 2 ? 'shield' : 'magnet');
             } else {
                 const comboSuffix = multiplier > 1 ? ` (x${multiplier})` : '';
-                addFloatingText(cx, cy, `+${points}${comboSuffix}`, multiplier > 1 ? '#fde047' : '#f8fafc');
+                addFloatingText(cx, cy, `+${points}${comboSuffix}`, feverActive ? '#f472b6' : (multiplier > 1 ? '#fde047' : '#f8fafc'));
             }
 
             // Splitter spawns 2 fast mini-drones upon destruction
@@ -1121,6 +1509,7 @@ const ShooterGame = (() => {
                 phase: 0,
                 hitFlash: 0
             });
+            shooterFx.ufoAlert();
             addFloatingText(GAME_WIDTH / 2, 92, '🛸 黃金運輸機出現！快擊落！', '#fde047');
         }
 
@@ -1154,6 +1543,7 @@ const ShooterGame = (() => {
                         laserInterval: pattern.laserIntervalMs,
                         laserCount: pattern.laserCount,
                         spiralAngle: 0,
+                        enragedAnnounced: false,
                         phase: 0,
                         hitFlash: 0
                     });
@@ -1214,7 +1604,7 @@ const ShooterGame = (() => {
                     locked: false
                 });
             }
-            window.toolAudio?.tick();
+            shooterFx.laserCharge();
         }
 
         function fireEnemyWeapon(enemy) {
@@ -1327,8 +1717,11 @@ const ShooterGame = (() => {
         }
 
         function updateStars(dtSec) {
+            const starSpeedScale = state.ultimateActive === 'chrono' && state.ultimateTimer > 0
+                ? 0.4
+                : (state.isRunning && !state.isPaused ? 1.35 : 0.55);
             for (const star of stars) {
-                star.y += star.speed * dtSec * (state.isRunning && !state.isPaused ? 1.35 : 0.55);
+                star.y += star.speed * dtSec * starSpeedScale;
                 if (star.y > GAME_HEIGHT) {
                     star.y = -4;
                     star.x = Math.random() * GAME_WIDTH;
@@ -1348,18 +1741,47 @@ const ShooterGame = (() => {
             if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dtMs);
             if (state.bannerTimer > 0) state.bannerTimer = Math.max(0, state.bannerTimer - dtMs);
             if (state.magnetTimer > 0) state.magnetTimer = Math.max(0, state.magnetTimer - dtMs);
+            if (state.feverTimer > 0) state.feverTimer = Math.max(0, state.feverTimer - dtMs);
+            if (state.ultimateTimer > 0) {
+                state.ultimateTimer = Math.max(0, state.ultimateTimer - dtMs);
+                if (state.ultimateTimer === 0) state.ultimateActive = null;
+            }
             if (state.comboTimer > 0) {
-                state.comboTimer = Math.max(0, state.comboTimer - dtMs);
+                const comboDecay = state.feverTimer > 0 ? dtMs * 0.5 : dtMs;
+                state.comboTimer = Math.max(0, state.comboTimer - comboDecay);
                 if (state.comboTimer === 0) state.combo = 0;
             }
+
+            // Passive ultimate charge trickle during boss fights
+            if (state.ultimateTimer <= 0 && enemies.some(e => e.type === 'boss')) {
+                state.ultEnergy = Math.min(MAX_ULT_ENERGY, state.ultEnergy + 1.5 * dtSec);
+            }
+
+            const isBarrage = state.ultimateTimer > 0 && state.ultimateActive === 'barrage';
+            const isChrono = state.ultimateTimer > 0 && state.ultimateActive === 'chrono';
+            const isAegis = state.ultimateTimer > 0 && state.ultimateActive === 'aegis';
+            const enemyTimeScale = isChrono ? 0.35 : 1;
+            const enemyDtMs = dtMs * enemyTimeScale;
+            const enemyDtSec = dtSec * enemyTimeScale;
 
             const shipSpec = getShipSpec(state.shipId);
             const overclockStacks = state.perks.overclock || 0;
             const critChance = Math.min(0.6, (state.perks.crit || 0) * 0.2);
+            const blastStacks = state.perks.blast || 0;
             const wingStacks = state.perks.wing_laser || 0;
             const magnetCoreStacks = state.perks.magnet_core || 0;
-            const fireRateMult = shipSpec.fireRateScale * Math.max(0.55, 1 - overclockStacks * 0.13);
-            const dpsMult = shipSpec.dpsScale * (1 + overclockStacks * 0.15) * (1 + critChance);
+            const armorKitStacks = state.perks.armor_kit || 0;
+            const hasCritBlastSynergy = critChance > 0 && blastStacks > 0;
+            const hasWingOverclockSynergy = wingStacks > 0 && overclockStacks > 0;
+            const hasMagnetArmorSynergy = magnetCoreStacks > 0 && armorKitStacks > 0;
+
+            const fireRateMult = shipSpec.fireRateScale
+                * Math.max(0.55, 1 - overclockStacks * 0.13)
+                * (isBarrage ? 0.62 : 1);
+            const dpsMult = shipSpec.dpsScale
+                * (1 + overclockStacks * 0.15)
+                * (1 + critChance)
+                * (isBarrage ? 1.45 : 1);
 
             // Player movement (keyboard + pointer)
             let dx = 0;
@@ -1368,11 +1790,12 @@ const ShooterGame = (() => {
             if (keys.ArrowRight || keys.KeyD) dx += 1;
             if (keys.ArrowUp || keys.KeyW) dy -= 1;
             if (keys.ArrowDown || keys.KeyS) dy += 1;
+            const moveSpeed = player.speed * (isChrono ? 1.15 : 1);
 
             if (dx !== 0 || dy !== 0) {
                 const len = Math.hypot(dx, dy);
-                player.x += (dx / len) * player.speed * dtSec;
-                player.y += (dy / len) * player.speed * dtSec;
+                player.x += (dx / len) * moveSpeed * dtSec;
+                player.y += (dy / len) * moveSpeed * dtSec;
                 player.tilt += ((dx * 0.24) - player.tilt) * Math.min(1, dtSec * 14);
             } else if (pointerActive) {
                 const desiredX = pointerTarget.x - player.width / 2;
@@ -1410,15 +1833,17 @@ const ShooterGame = (() => {
             laserSoundCooldown = Math.max(0, laserSoundCooldown - dtMs);
             homingCooldown = Math.max(0, homingCooldown - dtMs);
             wingmanCooldown = Math.max(0, wingmanCooldown - dtMs);
-            const wantsToFire = Boolean(keys.Space || fireLatched || pointerActive);
+            barrageCooldown = Math.max(0, barrageCooldown - dtMs);
+            const wantsToFire = Boolean(keys.Space || fireLatched || pointerActive || isBarrage);
+            const widthBonus = isBarrage ? 4 : 0;
             const beamChannels = (wantsToFire && state.weaponLevel >= 4)
                 ? (state.weaponLevel >= 8
-                    ? [{ key: 'mega', ox: 0, width: 18, color: '#22d3ee', aura: 'rgba(192, 132, 252, 0.36)', dps: 40 * dpsMult, maxHit: 4, homing: true }]
+                    ? [{ key: 'mega', ox: 0, width: 18 + widthBonus, color: isBarrage ? '#fbbf24' : '#22d3ee', aura: isBarrage ? 'rgba(251, 191, 36, 0.42)' : 'rgba(192, 132, 252, 0.36)', dps: 40 * dpsMult, maxHit: 4, homing: true }]
                     : state.weaponLevel === 4
-                        ? [{ key: 'center', ox: 0, width: 8, color: '#22d3ee', aura: 'rgba(34, 211, 238, 0.28)', dps: 22 * dpsMult, maxHit: 3, homing: false }]
+                        ? [{ key: 'center', ox: 0, width: 8 + widthBonus, color: isBarrage ? '#fbbf24' : '#22d3ee', aura: 'rgba(34, 211, 238, 0.28)', dps: 22 * dpsMult, maxHit: 3, homing: false }]
                         : [
-                            { key: 'left', ox: -11, width: 7, color: '#38bdf8', aura: 'rgba(56, 189, 248, 0.28)', dps: 17 * dpsMult, maxHit: 3, homing: false },
-                            { key: 'right', ox: 11, width: 7, color: '#38bdf8', aura: 'rgba(56, 189, 248, 0.28)', dps: 17 * dpsMult, maxHit: 3, homing: false }
+                            { key: 'left', ox: -11, width: 7 + widthBonus, color: isBarrage ? '#fbbf24' : '#38bdf8', aura: 'rgba(56, 189, 248, 0.28)', dps: 17 * dpsMult, maxHit: 3, homing: false },
+                            { key: 'right', ox: 11, width: 7 + widthBonus, color: isBarrage ? '#fbbf24' : '#38bdf8', aura: 'rgba(56, 189, 248, 0.28)', dps: 17 * dpsMult, maxHit: 3, homing: false }
                         ])
                 : [];
             const activeKeys = new Set(beamChannels.map(ch => ch.key));
@@ -1495,6 +1920,16 @@ const ShooterGame = (() => {
                 return beam.points.length >= 2 && beam.points[0].y > -40;
             });
 
+            // Falcon Ultimate (barrage): continuous twin golden homing missiles
+            if (isBarrage && barrageCooldown <= 0) {
+                const topY = player.y - 6;
+                bullets.push(
+                    { x: playerCx - 26, y: topY + 6, width: 8, height: 16, vx: -175, vy: -540, damage: 2.2, pierce: 0, kind: 'homing', color: '#fbbf24', maxTurnRate: HOMING_MAX_TURN_RATE * 1.35, trail: [] },
+                    { x: playerCx + 18, y: topY + 6, width: 8, height: 16, vx: 175, vy: -540, damage: 2.2, pierce: 0, kind: 'homing', color: '#fbbf24', maxTurnRate: HOMING_MAX_TURN_RATE * 1.35, trail: [] }
+                );
+                barrageCooldown = 220;
+            }
+
             // Discrete bolts (Lv.1-3) and homing bolts (Lv.6-8)
             if (wantsToFire && state.weaponLevel < 4 && state.fireCooldown <= 0) {
                 bullets.push(...buildPlayerBullets(player, state.weaponLevel));
@@ -1513,16 +1948,25 @@ const ShooterGame = (() => {
                 homingCooldown = Math.round(160 * fireRateMult);
             }
 
-            // Wingman drone synchronized support fire
+            // Wingman drone synchronized support fire (+ wing_overclock synergy dual piercing bolts)
             if (wantsToFire && state.wingmen > 0 && wingmanCooldown <= 0) {
-                const wingDmg = 0.9 * (1 + wingStacks * 0.4);
-                const wingColor = wingStacks > 0 ? '#38bdf8' : '#a78bfa';
+                const wingDmg = 0.9 * (1 + wingStacks * 0.4) * (hasWingOverclockSynergy ? 1.3 : 1);
+                const wingColor = hasWingOverclockSynergy ? '#fde047' : (wingStacks > 0 ? '#38bdf8' : '#a78bfa');
                 for (let i = 0; i < state.wingmen; i++) {
                     const wm = wingmanPos[i];
-                    bullets.push({
-                        x: wm.x - 2.5, y: wm.y - 14, width: wingStacks > 0 ? 6 : 5, height: wingStacks > 0 ? 20 : 14,
-                        vx: 0, vy: wingStacks > 0 ? -820 : -680, damage: wingDmg, pierce: wingStacks > 0 ? 1 : 0, kind: 'bolt', color: wingColor, hitIds: new Set()
-                    });
+                    if (hasWingOverclockSynergy) {
+                        for (const ox of [-5, 5]) {
+                            bullets.push({
+                                x: wm.x + ox - 2.5, y: wm.y - 16, width: 6, height: 22,
+                                vx: ox * 5, vy: -880, damage: wingDmg, pierce: 2, kind: 'bolt', color: wingColor, hitIds: new Set()
+                            });
+                        }
+                    } else {
+                        bullets.push({
+                            x: wm.x - 2.5, y: wm.y - 14, width: wingStacks > 0 ? 6 : 5, height: wingStacks > 0 ? 20 : 14,
+                            vx: 0, vy: wingStacks > 0 ? -820 : -680, damage: wingDmg, pierce: wingStacks > 0 ? 1 : 0, kind: 'bolt', color: wingColor, hitIds: new Set()
+                        });
+                    }
                 }
                 wingmanCooldown = Math.round(300 * fireRateMult * Math.max(0.6, 1 - wingStacks * 0.14));
             }
@@ -1539,16 +1983,16 @@ const ShooterGame = (() => {
                 return b.y + b.height > -20 && b.y < GAME_HEIGHT + 20 && b.x > -30 && b.x < GAME_WIDTH + 30;
             });
 
-            // Update enemy bullets
+            // Update enemy bullets (slowed during Chrono ultimate)
             enemyBullets = enemyBullets.filter(b => {
-                b.x += b.vx * dtSec;
-                b.y += b.vy * dtSec;
+                b.x += b.vx * enemyDtSec;
+                b.y += b.vy * enemyDtSec;
                 return b.y < GAME_HEIGHT + 20 && b.y > -20 && b.x > -20 && b.x < GAME_WIDTH + 20;
             });
 
             // Spawn enemies & periodic Bonus UFO
             const waveCfg = getCurrentWaveCfg();
-            state.spawnTimer -= dtMs;
+            state.spawnTimer -= enemyDtMs;
             if (state.spawnTimer <= 0) {
                 spawnEnemy(waveCfg);
                 state.spawnTimer = waveCfg.spawnIntervalMs * (0.75 + Math.random() * 0.45);
@@ -1561,21 +2005,28 @@ const ShooterGame = (() => {
                 }
             }
 
-            // Update enemies
+            // Update enemies (slowed during Chrono ultimate)
             const keptEnemies = [];
             for (const e of enemies) {
                 if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dtMs);
-                e.phase += dtSec * 3.2;
+                e.phase += enemyDtSec * 3.2;
 
                 if (e.type === 'boss') {
+                    if (!e.enragedAnnounced && e.hp < e.maxHp * 0.5 && e.hp > 0) {
+                        e.enragedAnnounced = true;
+                        spawnRing(e.x + e.width / 2, e.y + e.height / 2, 130, '#fb7185', 420);
+                        addShake(6, 220);
+                        setBanner(`⚠️ ${e.bossName || 'BOSS'} 進入暴走階段！`, '彈幕密度與雷射數量強化！', 1900);
+                        shooterFx.laserCharge();
+                    }
                     if (e.y < e.targetY) {
-                        e.y += 95 * dtSec;
+                        e.y += 95 * enemyDtSec;
                     } else {
-                        e.x += e.dir * e.speed * dtSec;
+                        e.x += e.dir * e.speed * enemyDtSec;
                         if (e.x <= 24) { e.x = 24; e.dir = 1; }
                         if (e.x + e.width >= GAME_WIDTH - 24) { e.x = GAME_WIDTH - 24 - e.width; e.dir = -1; }
                         if (Number.isFinite(e.laserTimer)) {
-                            e.laserTimer -= dtMs;
+                            e.laserTimer -= enemyDtMs;
                             if (e.laserTimer <= 0) {
                                 fireBossLaser(e);
                                 e.laserTimer = Math.max(2900, e.laserInterval - state.wave * 40);
@@ -1583,25 +2034,25 @@ const ShooterGame = (() => {
                         }
                     }
                 } else if (e.type === 'ufo') {
-                    e.x += e.vx * dtSec;
-                    e.y += Math.sin(e.phase * 1.3) * 18 * dtSec;
+                    e.x += e.vx * enemyDtSec;
+                    e.y += Math.sin(e.phase * 1.3) * 18 * enemyDtSec;
                     if (e.x > -e.width - 30 && e.x < GAME_WIDTH + 30) keptEnemies.push(e);
                     continue;
                 } else if (e.type === 'mini') {
-                    e.x += (e.vx || 0) * dtSec;
-                    e.vx = (e.vx || 0) * Math.max(0, 1 - dtSec * 2.4);
-                    e.y += e.speed * dtSec;
+                    e.x += (e.vx || 0) * enemyDtSec;
+                    e.vx = (e.vx || 0) * Math.max(0, 1 - enemyDtSec * 2.4);
+                    e.y += e.speed * enemyDtSec;
                     e.x = Math.max(8, Math.min(GAME_WIDTH - e.width - 8, e.x));
                 } else if (e.type === 'zigzag') {
-                    e.y += e.speed * dtSec;
+                    e.y += e.speed * enemyDtSec;
                     e.x = e.originX + Math.sin(e.phase) * 70;
                     e.x = Math.max(12, Math.min(GAME_WIDTH - e.width - 12, e.x));
                 } else {
-                    e.y += e.speed * dtSec;
+                    e.y += e.speed * enemyDtSec;
                 }
 
                 if (Number.isFinite(e.shootTimer) && e.y > 16 && e.y < GAME_HEIGHT * 0.72) {
-                    e.shootTimer -= dtMs;
+                    e.shootTimer -= enemyDtMs;
                     if (e.shootTimer <= 0) {
                         fireEnemyWeapon(e);
                         e.shootTimer = e.shootInterval;
@@ -1612,12 +2063,12 @@ const ShooterGame = (() => {
             }
             enemies = keptEnemies;
 
-            // Update Boss red-line warning / firing lasers
+            // Update Boss red-line warning / firing lasers (slowed during Chrono)
             bossLasers = bossLasers.filter(laser => {
                 const owner = enemies.find(e => e.id === laser.bossId);
                 if (!owner) return false;
                 laser.y = owner.y + owner.height - 6;
-                laser.timer -= dtMs;
+                laser.timer -= enemyDtMs;
                 if (laser.phase === 'charge') {
                     // Track boss position during first half of charge, then lock X so player can dodge fairly
                     if (laser.timer > laser.maxCharge * 0.45) {
@@ -1662,12 +2113,31 @@ const ShooterGame = (() => {
                         const dmg = isCrit ? bullet.damage * 2 : bullet.damage;
                         const hitRes = applyDamageToEnemy(enemy, dmg);
                         enemy.hitFlash = 90;
+                        if (hitRes.shieldBroken) {
+                            shooterFx.shieldBreak();
+                            spawnRing(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2, 46, '#38bdf8', 240);
+                        }
                         if (particles.length < 180) {
                             const sparkColor = hitRes.shieldAbsorbed > 0 ? '#38bdf8' : isCrit ? '#fde047' : (bullet.color || '#7dd3fc');
                             spawnParticles(bullet.x + bullet.width / 2, bullet.y, sparkColor, bullet.kind === 'laser' ? 1 : 4, 0.45);
                         }
-                        if (isCrit && enemy.hp > 0) {
-                            addFloatingText(enemy.x + enemy.width / 2, enemy.y, 'CRIT!', '#fde047');
+                        if (isCrit) {
+                            if (enemy.hp > 0) addFloatingText(enemy.x + enemy.width / 2, enemy.y, 'CRIT!', '#fde047');
+                            // Synergy: crit_blast triggers plasma shockwave on critical hits
+                            if (hasCritBlastSynergy) {
+                                const ex = enemy.x + enemy.width / 2;
+                                const ey = enemy.y + enemy.height / 2;
+                                spawnRing(ex, ey, 68, '#fde047', 220);
+                                for (const other of enemies) {
+                                    if (other === enemy || other.hp <= 0) continue;
+                                    const ox = other.x + other.width / 2;
+                                    const oy = other.y + other.height / 2;
+                                    if (Math.hypot(ox - ex, oy - ey) <= 68) {
+                                        applyDamageToEnemy(other, 1.8);
+                                        other.hitFlash = 70;
+                                    }
+                                }
+                            }
                         }
                         if (enemy.hp <= 0) {
                             deadEnemies.add(ei);
@@ -1711,6 +2181,10 @@ const ShooterGame = (() => {
                             hitThisBeam.add(ei);
                             const hitRes = applyDamageToEnemy(enemy, beam.dps * dtSec);
                             enemy.hitFlash = 65;
+                            if (hitRes.shieldBroken) {
+                                shooterFx.shieldBreak();
+                                spawnRing(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2, 46, '#38bdf8', 240);
+                            }
                             if (particles.length < 150 && Math.random() < 0.45) {
                                 const hitX = Math.max(enemy.x, Math.min(enemy.x + enemy.width, (p1.x + p2.x) * 0.5));
                                 const hitY = enemy.y + enemy.height * 0.7;
@@ -1726,7 +2200,7 @@ const ShooterGame = (() => {
                 }
             }
 
-            // Sweep any enemies killed by blast splash damage
+            // Sweep any enemies killed by blast/crit_blast splash damage
             for (let ei = 0; ei < enemies.length; ei++) {
                 if (!deadEnemies.has(ei) && enemies[ei].hp <= 0) {
                     deadEnemies.add(ei);
@@ -1741,47 +2215,94 @@ const ShooterGame = (() => {
                 pendingEnemies = [];
             }
 
-            // Player hitbox (slightly forgiving inner core)
+            // Player hitbox (tight inner core) & graze detection zone
             const playerHitbox = {
-                x: player.x + 8,
-                y: player.y + 8,
-                width: player.width - 16,
-                height: player.height - 14
+                x: player.x + 11,
+                y: player.y + 11,
+                width: player.width - 22,
+                height: player.height - 20
+            };
+            const grazeBox = {
+                x: playerHitbox.x - GRAZE_PADDING,
+                y: playerHitbox.y - GRAZE_PADDING,
+                width: playerHitbox.width + GRAZE_PADDING * 2,
+                height: playerHitbox.height + GRAZE_PADDING * 2
             };
 
-            // Collisions: Boss active lasers vs player
+            // Collisions: Boss active lasers vs player (blocked by Titan Aegis)
             for (const laser of bossLasers) {
                 if (laser.phase !== 'fire') continue;
                 const beamBox = { x: laser.x - laser.width / 2, y: laser.y, width: laser.width, height: GAME_HEIGHT - laser.y };
                 if (checkAABBCollision(playerHitbox, beamBox)) {
-                    handlePlayerDamage();
+                    if (isAegis) {
+                        if (particles.length < 180) spawnParticles(playerCx, playerCy - 18, '#fbbf24', 2, 0.9);
+                    } else {
+                        handlePlayerDamage();
+                    }
                 }
             }
 
-            // Collisions: power-ups vs player
+            // Collisions: power-ups vs player (+ magnet_armor synergy)
             powerUps = powerUps.filter(p => {
                 if (checkAABBCollision(player, p)) {
                     const result = applyPowerUp(state, p.type);
+                    state.pickupCount += 1;
                     state.maxWeaponLevel = Math.max(state.maxWeaponLevel, state.weaponLevel);
                     state.score += result.bonusScore;
+                    if (hasMagnetArmorSynergy) {
+                        if (state.ultimateTimer <= 0) {
+                            state.ultEnergy = Math.min(MAX_ULT_ENERGY, state.ultEnergy + 10);
+                        }
+                        if (state.pickupCount % 3 === 0 && state.shield === 0) {
+                            state.shield = 1;
+                            addFloatingText(playerCx, player.y - 26, '🔋 磁能修復護盾！', '#38bdf8');
+                        }
+                    }
                     if (state.score > highScore) {
                         highScore = state.score;
                         window.toolStorage?.set(HIGH_SCORE_KEY, String(highScore));
                     }
                     window.toolAudio?.flip();
                     spawnRing(p.x + p.width / 2, p.y + p.height / 2, 46, POWERUP_SPECS[p.type].color, 300);
-                    addFloatingText(player.x + player.width / 2, player.y - 10, result.text, POWERUP_SPECS[p.type].color);
+                    addFloatingText(playerCx, player.y - 10, result.text, POWERUP_SPECS[p.type].color);
                     checkRunAchievements();
                     return false;
                 }
                 return true;
             });
 
-            // Collisions: enemy bullets vs player
+            // Collisions: enemy bullets vs Titan Aegis / player / Graze zone
             enemyBullets = enemyBullets.filter(b => {
+                const bx = b.x + b.width / 2;
+                const by = b.y + b.height / 2;
+                if (isAegis && Math.hypot(bx - playerCx, by - playerCy) <= 56) {
+                    bullets.push(reflectEnemyBullet(b, playerCx, playerCy));
+                    spawnParticles(bx, by, '#fbbf24', 5, 0.7);
+                    shooterFx.graze();
+                    return false;
+                }
                 if (checkAABBCollision(playerHitbox, b)) {
                     handlePlayerDamage();
                     return false;
+                }
+                if (!b.grazed && state.invulnTimer <= 0 && checkAABBCollision(grazeBox, b)) {
+                    b.grazed = true;
+                    const gRes = applyGraze(state);
+                    if (state.score > highScore) {
+                        highScore = state.score;
+                        window.toolStorage?.set(HIGH_SCORE_KEY, String(highScore));
+                    }
+                    spawnParticles(bx, by, '#fde047', 4, 0.6);
+                    shooterFx.graze();
+                    triggerHaptic(8, true);
+                    if (gRes.feverTriggered) {
+                        shooterFx.fever();
+                        spawnRing(playerCx, playerCy, 120, '#f472b6', 380);
+                        addFloatingText(playerCx, player.y - 30, '🔥 FEVER 狂熱 x2！', '#f472b6');
+                    } else if (state.grazeCount % 3 === 1) {
+                        addFloatingText(playerCx, player.y - 16, `✨ 擦彈 +${gRes.bonusScore}`, '#fde047');
+                    }
+                    checkRunAchievements();
                 }
                 return true;
             });
@@ -1789,7 +2310,7 @@ const ShooterGame = (() => {
             // Collisions: enemies vs player
             enemies = enemies.filter(e => {
                 if (checkAABBCollision(playerHitbox, e)) {
-                    handlePlayerDamage();
+                    if (!isAegis) handlePlayerDamage();
                     if (e.type !== 'boss') {
                         spawnParticles(e.x + e.width / 2, e.y + e.height / 2, e.color, 12, 0.9);
                         return false;
@@ -1833,12 +2354,14 @@ const ShooterGame = (() => {
             const cx = player.x + player.width / 2;
             const cy = player.y + player.height / 2;
             if (outcome.shieldBroken) {
-                window.toolAudio?.flip();
+                shooterFx.shieldBreak();
+                triggerHaptic([18, 25, 18]);
                 spawnRing(cx, cy, 64, '#22d3ee', 320);
                 addShake(5, 180);
                 addFloatingText(cx, cy - 16, '護盾抵擋！', '#22d3ee');
             } else {
                 window.toolAudio?.damage();
+                triggerHaptic(45);
                 spawnParticles(cx, cy, '#fb7185', 22, 1.2);
                 spawnRing(cx, cy, 72, '#fb7185', 360);
                 addShake(9, 280);
@@ -2016,6 +2539,40 @@ const ShooterGame = (() => {
 
             ctx.restore();
 
+            // Falcon Overdrive aura when barrage ultimate is active
+            if (state.ultimateTimer > 0 && state.ultimateActive === 'barrage') {
+                ctx.save();
+                ctx.strokeStyle = 'rgba(251, 191, 36, 0.7)';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(cx, cy, 35 + Math.sin(now * 0.03) * 4, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Titan Aegis hexagonal reflection barrier
+            if (state.ultimateTimer > 0 && state.ultimateActive === 'aegis') {
+                const hexR = 54 + Math.sin(now * 0.018) * 2.5;
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(now * 0.0012);
+                ctx.fillStyle = 'rgba(251, 191, 36, 0.14)';
+                ctx.strokeStyle = '#fde047';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                for (let i = 0; i < 6; i++) {
+                    const a = (i * Math.PI) / 3;
+                    const hx = Math.cos(a) * hexR;
+                    const hy = Math.sin(a) * hexR;
+                    if (i === 0) ctx.moveTo(hx, hy);
+                    else ctx.lineTo(hx, hy);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+
             // Shield ring
             if (state.shield > 0) {
                 const pulse = 30 + Math.sin(now * 0.008) * 2.5;
@@ -2025,6 +2582,20 @@ const ShooterGame = (() => {
                 ctx.beginPath();
                 ctx.arc(cx, cy, pulse, 0, Math.PI * 2);
                 ctx.stroke();
+                ctx.restore();
+            }
+
+            // Subtle inner core hitbox dot when enemy bullets are on screen (helps precise grazing)
+            if (state.isRunning && enemyBullets.length > 0) {
+                ctx.save();
+                ctx.fillStyle = state.feverTimer > 0 ? '#f472b6' : '#fb7185';
+                ctx.beginPath();
+                ctx.arc(cx, cy + 1, 4.2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(cx, cy + 1, 2, 0, Math.PI * 2);
+                ctx.fill();
                 ctx.restore();
             }
         }
@@ -2470,34 +3041,156 @@ const ShooterGame = (() => {
                 ctx.restore();
             }
 
-            // Boss Rush timer badge (top-left)
-            if (state.isRunning && state.mode === 'boss_rush') {
+            // Chrono time-warp screen tint
+            if (state.isRunning && state.ultimateTimer > 0 && state.ultimateActive === 'chrono') {
                 ctx.save();
-                ctx.font = 'bold 15px "Segoe UI", sans-serif';
-                ctx.textAlign = 'left';
-                ctx.fillStyle = '#f472b6';
-                ctx.fillText(`⏱️ ${formatDuration(state.runElapsedMs)}`, 16, 30);
+                ctx.fillStyle = 'rgba(16, 185, 129, 0.08)';
+                ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+                ctx.strokeStyle = 'rgba(52, 211, 153, 0.55)';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(2, 2, GAME_WIDTH - 4, GAME_HEIGHT - 4);
                 ctx.restore();
             }
 
-            // Active combo indicator inside canvas
-            if (state.isRunning && state.combo >= 3) {
-                const { multiplier } = calculateKillScore(10, state.combo - 1);
+            // Fever x2 pulsing screen border
+            if (state.isRunning && state.feverTimer > 0) {
+                const pulseAlpha = 0.45 + Math.sin(now * 0.02) * 0.25;
+                ctx.save();
+                ctx.strokeStyle = `rgba(244, 114, 182, ${pulseAlpha})`;
+                ctx.lineWidth = 5;
+                ctx.strokeRect(2.5, 2.5, GAME_WIDTH - 5, GAME_HEIGHT - 5);
+                ctx.restore();
+            }
+
+            // Boss Rush timer & in-canvas active Perk / Synergy strip (top-left)
+            if (state.isRunning) {
+                let leftY = 26;
+                if (state.mode === 'boss_rush') {
+                    ctx.save();
+                    ctx.font = 'bold 15px "Segoe UI", sans-serif';
+                    ctx.textAlign = 'left';
+                    ctx.fillStyle = '#f472b6';
+                    ctx.fillText(`⏱️ ${formatDuration(state.runElapsedMs)}`, 14, leftY);
+                    ctx.restore();
+                    leftY += 20;
+                }
+
+                const ownedPerks = PERK_CATALOG.filter(p => (state.perks[p.id] || 0) > 0);
+                if (ownedPerks.length > 0) {
+                    ctx.save();
+                    ctx.font = 'bold 12px "Segoe UI", sans-serif';
+                    ctx.textAlign = 'left';
+                    const perkText = ownedPerks.map(p => `${p.icon}${state.perks[p.id]}`).join(' ');
+                    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+                    const w = Math.min(240, ctx.measureText(perkText).width + 16);
+                    ctx.beginPath();
+                    ctx.roundRect(12, leftY - 12, w, 20, 10);
+                    ctx.fill();
+                    ctx.fillStyle = '#e2e8f0';
+                    ctx.fillText(perkText, 20, leftY + 2);
+                    ctx.restore();
+                    leftY += 23;
+                }
+
+                const activeSyns = getActiveSynergies(state.perks);
+                if (activeSyns.length > 0) {
+                    ctx.save();
+                    ctx.font = 'bold 11px "Segoe UI", sans-serif';
+                    ctx.textAlign = 'left';
+                    const synText = activeSyns.map(s => `${s.icon}${s.name}`).join(' ');
+                    const w = Math.min(260, ctx.measureText(synText).width + 16);
+                    ctx.fillStyle = 'rgba(251, 191, 36, 0.2)';
+                    ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.roundRect(12, leftY - 11, w, 19, 9);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = '#fde047';
+                    ctx.fillText(synText, 20, leftY + 2);
+                    ctx.restore();
+                }
+
+                // Bottom-left Ultimate Energy & Fever Gauge compact bars
+                const barX = 14;
+                const ultBarY = GAME_HEIGHT - 36;
+                const barW = 148;
+                const ultSpec = getShipSpec(state.shipId).ultimate;
+                const ultRatio = state.ultimateTimer > 0
+                    ? state.ultimateTimer / ultSpec.durationMs
+                    : Math.min(1, state.ultEnergy / MAX_ULT_ENERGY);
+                ctx.save();
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+                ctx.beginPath();
+                ctx.roundRect(barX, ultBarY, barW, 12, 6);
+                ctx.fill();
+                ctx.fillStyle = state.ultimateTimer > 0
+                    ? '#34d399'
+                    : (state.ultEnergy >= MAX_ULT_ENERGY ? '#fbbf24' : '#38bdf8');
+                if (ultRatio > 0) {
+                    ctx.beginPath();
+                    ctx.roundRect(barX, ultBarY, Math.max(6, barW * ultRatio), 12, 6);
+                    ctx.fill();
+                }
+                ctx.font = 'bold 10px "Segoe UI", sans-serif';
+                ctx.textAlign = 'left';
+                ctx.fillStyle = '#f8fafc';
+                const ultText = state.ultimateTimer > 0
+                    ? `${ultSpec.icon} ${ultSpec.name} ${(state.ultimateTimer / 1000).toFixed(1)}s`
+                    : (state.ultEnergy >= MAX_ULT_ENERGY ? `${ultSpec.icon} 大招就緒 [E]` : `${ultSpec.icon} 能量 ${Math.floor(state.ultEnergy)}%`);
+                ctx.fillText(ultText, barX + 6, ultBarY + 9.5);
+
+                // Fever gauge bar below Ult bar
+                const feverBarY = GAME_HEIGHT - 19;
+                const feverRatio = state.feverTimer > 0
+                    ? state.feverTimer / FEVER_DURATION_MS
+                    : Math.min(1, state.feverGauge / FEVER_MAX_GAUGE);
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+                ctx.beginPath();
+                ctx.roundRect(barX, feverBarY, barW, 10, 5);
+                ctx.fill();
+                ctx.fillStyle = state.feverTimer > 0 ? '#f472b6' : '#c084fc';
+                if (feverRatio > 0) {
+                    ctx.beginPath();
+                    ctx.roundRect(barX, feverBarY, Math.max(5, barW * feverRatio), 10, 5);
+                    ctx.fill();
+                }
+                ctx.font = 'bold 9.5px "Segoe UI", sans-serif';
+                ctx.fillStyle = '#fdf4ff';
+                const feverLabel = state.feverTimer > 0
+                    ? `🔥 FEVER x2 ${(state.feverTimer / 1000).toFixed(1)}s`
+                    : `✨ 擦彈 ${state.grazeCount}・狂熱 ${Math.floor(state.feverGauge)}%`;
+                ctx.fillText(feverLabel, barX + 6, feverBarY + 8.5);
+                ctx.restore();
+            }
+
+            // Active combo & Fever indicator (top-right)
+            if (state.isRunning && (state.combo >= 3 || state.feverTimer > 0)) {
+                const { multiplier } = calculateKillScore(10, Math.max(0, state.combo - 1), state.feverTimer > 0);
                 ctx.save();
                 ctx.font = 'bold 16px "Segoe UI", sans-serif';
                 ctx.textAlign = 'right';
-                ctx.fillStyle = '#fde047';
-                ctx.fillText(`🔥 ${state.combo} 連擊 (x${multiplier})`, GAME_WIDTH - 16, 30);
+                let rightY = 28;
+                if (state.combo >= 3) {
+                    ctx.fillStyle = state.feverTimer > 0 ? '#f472b6' : '#fde047';
+                    ctx.fillText(`🔥 ${state.combo} 連擊 (x${multiplier})`, GAME_WIDTH - 16, rightY);
+                    rightY += 20;
+                }
+                if (state.feverTimer > 0) {
+                    ctx.font = 'bold 13px "Segoe UI", sans-serif';
+                    ctx.fillStyle = '#f472b6';
+                    ctx.fillText(`⚡ FEVER 雙倍得分 ${(state.feverTimer / 1000).toFixed(1)}s`, GAME_WIDTH - 16, rightY);
+                }
                 ctx.restore();
             }
 
             drawBossBar();
 
-            // Achievement unlock toast
+            // Achievement / Synergy unlock toast
             if (state.toastTimer > 0 && state.toastText) {
                 ctx.save();
                 ctx.globalAlpha = Math.min(1, state.toastTimer / 450);
-                const toastW = 310;
+                const toastW = 330;
                 const toastX = (GAME_WIDTH - toastW) / 2;
                 const toastY = 54;
                 ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
@@ -2558,6 +3251,7 @@ const ShooterGame = (() => {
 
         function initializeGame() {
             window.toolAudio?.unlock();
+            shooterFx.unlock();
             window.toolAudio?.start();
             keys = {};
             fireLatched = false;
@@ -2579,6 +3273,16 @@ const ShooterGame = (() => {
             state.waveKills = 0;
             state.totalKills = 0;
             state.vampireCounter = 0;
+            state.pickupCount = 0;
+            state.ultEnergy = isRush ? 35 : 0;
+            state.ultimateTimer = 0;
+            state.ultimateActive = null;
+            state.ultimatesUsed = 0;
+            state.grazeCount = 0;
+            state.feverGauge = 0;
+            state.feverTimer = 0;
+            state.feverCount = 0;
+            state.synergyCount = 0;
             state.bossSpawned = false;
             state.bossesDefeated = 0;
             state.bossDamagedThisFight = false;
@@ -2611,6 +3315,7 @@ const ShooterGame = (() => {
             wingmanPos[1].x = player.x + player.width + 20;
             wingmanPos[1].y = player.y + 18;
             wingmanCooldown = 0;
+            barrageCooldown = 0;
 
             bullets = [];
             activeBeams.clear();
@@ -2638,9 +3343,9 @@ const ShooterGame = (() => {
 
             if (isRush) {
                 const firstBoss = getBossPattern(1).name;
-                setBanner(`💀 BOSS RUSH #1・${firstBoss}`, `${shipSpec.name} Lv.5 雙連雷射滿裝出擊！`, 2200);
+                setBanner(`💀 BOSS RUSH #1・${firstBoss}`, `${shipSpec.name} Lv.5 雙連雷射＋專屬大招【${shipSpec.ultimate.name}】出擊！`, 2200);
             } else {
-                setBanner('WAVE 1', `${shipSpec.name}（${shipSpec.role}）出擊！`, 1800);
+                setBanner('WAVE 1', `${shipSpec.name}（${shipSpec.role}）大招：${shipSpec.ultimate.icon} ${shipSpec.ultimate.name}`, 1800);
             }
             updateHud();
         }
@@ -2651,6 +3356,7 @@ const ShooterGame = (() => {
             pauseBtn.textContent = state.isPaused ? '繼續' : '暫停';
             if (state.isPaused) {
                 window.toolAudio?.stop();
+                shooterFx.stop();
                 pointerActive = false;
             }
             updateHud();
@@ -2671,6 +3377,7 @@ const ShooterGame = (() => {
             checkRunAchievements();
             const isNewRecord = state.score > 0 && state.score >= highScore;
             const aceTitle = getAceTitle(state);
+            shooterFx.stop();
             window.toolAudio?.end();
 
             fireButton.textContent = '自動射擊';
@@ -2682,8 +3389,8 @@ const ShooterGame = (() => {
 
             overlayTitle.textContent = isNewRecord ? `🏆 刷新紀錄・${aceTitle}` : `💥 任務結束・${aceTitle}`;
             overlaySummary.textContent = state.mode === 'boss_rush'
-                ? `Boss Rush 共擊破 ${state.bossesDefeated} 隻頭目（耗時 ${formatDuration(state.runElapsedMs)}），裝備 ${state.perkCount} 張強化卡！`
-                : `抵禦至第 ${state.wave} 波，最高 ${state.maxCombo} 連擊，擊破 ${state.bossesDefeated} 隻頭目！`;
+                ? `Boss Rush 共擊破 ${state.bossesDefeated} 隻頭目（耗時 ${formatDuration(state.runElapsedMs)}），擦彈 ${state.grazeCount} 次，裝備 ${state.perkCount} 張強化卡！`
+                : `抵禦至第 ${state.wave} 波，最高 ${state.maxCombo} 連擊，擦彈 ${state.grazeCount} 次，擊破 ${state.bossesDefeated} 隻頭目！`;
             overlayStats.hidden = false;
             overlayStats.innerHTML = '';
             const items = state.mode === 'boss_rush'
@@ -2714,12 +3421,12 @@ const ShooterGame = (() => {
             updateHud();
         }
 
-        // Pointer drag directly on canvas (mobile + desktop)
+        // Pointer drag directly on canvas (mobile + desktop, respects fingerOffset toggle)
         function updatePointerFromEvent(event) {
             const rect = canvas.getBoundingClientRect();
             const scaleX = GAME_WIDTH / rect.width;
             const scaleY = GAME_HEIGHT / rect.height;
-            const touchOffset = event.pointerType === 'touch' ? 42 : 0;
+            const touchOffset = computeTouchOffset(event.pointerType, fingerOffsetEnabled);
             pointerTarget.x = (event.clientX - rect.left) * scaleX;
             pointerTarget.y = (event.clientY - rect.top) * scaleY - touchOffset;
         }
@@ -2727,6 +3434,7 @@ const ShooterGame = (() => {
         canvas.addEventListener('pointerdown', event => {
             if (!state.isRunning || state.isPaused || state.isChoosingPerk || state.isGameOver) return;
             event.preventDefault();
+            shooterFx.unlock();
             canvas.setPointerCapture(event.pointerId);
             pointerActive = true;
             updatePointerFromEvent(event);
@@ -2743,6 +3451,8 @@ const ShooterGame = (() => {
         startBtn.addEventListener('click', initializeGame);
         pauseBtn.addEventListener('click', togglePause);
         bombBtn.addEventListener('click', triggerEmpBomb);
+        if (ultBtn) ultBtn.addEventListener('click', triggerUltimate);
+        if (ultTouchBtn) ultTouchBtn.addEventListener('click', triggerUltimate);
 
         fireButton.setAttribute('aria-pressed', 'false');
         fireButton.addEventListener('click', event => {
@@ -2778,6 +3488,13 @@ const ShooterGame = (() => {
                 }
                 return;
             }
+            if (event.code === 'KeyE' || event.code === 'KeyQ' || event.code === 'KeyX') {
+                if (state.isRunning && !state.isPaused && !state.isChoosingPerk && !state.isGameOver) {
+                    event.preventDefault();
+                    triggerUltimate();
+                }
+                return;
+            }
             if (event.code === 'KeyB' || event.code === 'ShiftLeft' || event.code === 'ShiftRight') {
                 if (state.isRunning && !state.isPaused && !state.isChoosingPerk && !state.isGameOver) {
                     event.preventDefault();
@@ -2798,6 +3515,7 @@ const ShooterGame = (() => {
             if (state.isRunning && !state.isPaused && !state.isChoosingPerk) togglePause();
         });
 
+        updateToggleButtons();
         selectMode(selectedMode);
         selectShip(selectedShipId);
         updateTrophyBadge();
@@ -2814,13 +3532,27 @@ const ShooterGame = (() => {
         MAGNET_DURATION_MS,
         HOMING_MAX_TURN_RATE,
         BOSS_RUSH_CLEAR_TARGET,
+        TOUCH_FINGER_OFFSET_PX,
+        MAX_ULT_ENERGY,
+        GRAZE_PADDING,
+        GRAZE_ULT_GAIN,
+        GRAZE_FEVER_GAIN,
+        FEVER_MAX_GAUGE,
+        FEVER_DURATION_MS,
         SHIP_SPECS,
         ENEMY_SPECS,
         BOSS_PATTERNS,
         PERK_CATALOG,
+        PERK_SYNERGIES,
         ACHIEVEMENTS,
         getShipSpec,
         getBossPattern,
+        computeTouchOffset,
+        getActiveSynergies,
+        findPotentialSynergy,
+        activateUltimate,
+        applyGraze,
+        reflectEnemyBullet,
         checkAABBCollision,
         clampPlayerPosition,
         getWaveConfig,

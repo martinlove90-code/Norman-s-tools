@@ -1,5 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const {
     GAME_WIDTH,
     GAME_HEIGHT,
@@ -10,13 +12,26 @@ const {
     MAGNET_DURATION_MS,
     HOMING_MAX_TURN_RATE,
     BOSS_RUSH_CLEAR_TARGET,
+    TOUCH_FINGER_OFFSET_PX,
+    MAX_ULT_ENERGY,
+    GRAZE_ULT_GAIN,
+    GRAZE_FEVER_GAIN,
+    FEVER_MAX_GAUGE,
+    FEVER_DURATION_MS,
     SHIP_SPECS,
     ENEMY_SPECS,
     BOSS_PATTERNS,
     PERK_CATALOG,
+    PERK_SYNERGIES,
     ACHIEVEMENTS,
     getShipSpec,
     getBossPattern,
+    computeTouchOffset,
+    getActiveSynergies,
+    findPotentialSynergy,
+    activateUltimate,
+    applyGraze,
+    reflectEnemyBullet,
     checkAABBCollision,
     clampPlayerPosition,
     getWaveConfig,
@@ -151,7 +166,7 @@ test('Roguelite perk draft returns 3 distinct eligible cards and applyPerk updat
 });
 
 test('achievements unlock cleanly without duplicates and Ace Title reflects run feats', () => {
-    assert.equal(ACHIEVEMENTS.length, 8);
+    assert.equal(ACHIEVEMENTS.length, 10);
     const unlocked = new Set();
     const run = {
         mode: 'boss_rush',
@@ -161,10 +176,12 @@ test('achievements unlock cleanly without duplicates and Ace Title reflects run 
         maxWeaponLevel: MAX_WEAPON_LEVEL,
         wave: 5,
         perkCount: 4,
-        noHitBoss: true
+        noHitBoss: true,
+        grazeCount: 30,
+        synergyCount: 1
     };
     const firstBatch = evaluateAchievements(run, unlocked);
-    assert.equal(firstBatch.length, 7); // all except wave_10 (standard mode only)
+    assert.equal(firstBatch.length, 9); // all except wave_10 (standard mode only)
     assert.equal(evaluateAchievements(run, unlocked).length, 0, 'already unlocked achievements do not trigger again');
 
     const standardWave10 = evaluateAchievements({ mode: 'standard', wave: 10 }, unlocked);
@@ -173,6 +190,7 @@ test('achievements unlock cleanly without duplicates and Ace Title reflects run 
     assert.equal(getAceTitle(run), '💀 頭目連戰霸主');
     assert.equal(getAceTitle({ mode: 'standard', noHitBoss: true }), '🛡️ 無傷王牌');
     assert.equal(getAceTitle({ mode: 'standard', maxWeaponLevel: 8 }), '⚡ 光束主宰');
+    assert.equal(getAceTitle({ mode: 'standard', grazeCount: 25 }), '✨ 彈幕舞者');
     assert.equal(getAceTitle({ mode: 'standard', wave: 1 }), '🚀 星際飛官');
 });
 
@@ -370,3 +388,92 @@ test('wingman drones stack up to 2, drop by 1 on hull hit, and magnet pulls near
     assert.equal(applyMagnetPull(drop, 400, 350, 0.05, true), true);
     assert.ok(drop.x > 200 && drop.y > 200, 'magnet pulls power-up closer to player');
 });
+
+test('finger offset applies only to touch pointers when enabled', () => {
+    assert.equal(computeTouchOffset('touch', true), TOUCH_FINGER_OFFSET_PX);
+    assert.equal(computeTouchOffset('touch', false), 0);
+    assert.equal(computeTouchOffset('mouse', true), 0);
+    assert.equal(computeTouchOffset('pen', true), 0);
+});
+
+test('each ship defines an exclusive ultimate that activates at full energy and Titan reflects enemy bullets', () => {
+    assert.equal(SHIP_SPECS.falcon.ultimate.id, 'barrage');
+    assert.equal(SHIP_SPECS.lightning.ultimate.id, 'chrono');
+    assert.equal(SHIP_SPECS.titan.ultimate.id, 'aegis');
+
+    const state = { shipId: 'lightning', ultEnergy: 80, ultimateTimer: 0, ultimateActive: null, ultimatesUsed: 0 };
+    assert.equal(activateUltimate(state).activated, false);
+
+    state.ultEnergy = MAX_ULT_ENERGY;
+    const activated = activateUltimate(state);
+    assert.equal(activated.activated, true);
+    assert.equal(activated.ultimate.id, 'chrono');
+    assert.equal(state.ultEnergy, 0);
+    assert.equal(state.ultimateActive, 'chrono');
+    assert.equal(state.ultimateTimer, SHIP_SPECS.lightning.ultimate.durationMs);
+    assert.equal(state.ultimatesUsed, 1);
+
+    // Cannot reactivate while already active
+    state.ultEnergy = MAX_ULT_ENERGY;
+    assert.equal(activateUltimate(state).activated, false);
+
+    // Titan reflection converts incoming enemy bullet into upward golden homing counter-bolt
+    const reflected = reflectEnemyBullet({ x: 420, y: 390, width: 10, height: 10 }, 400, 420);
+    assert.equal(reflected.kind, 'homing');
+    assert.ok(reflected.vy < 0 && reflected.damage >= 2);
+});
+
+test('graze charges ultimate energy, triggers Fever mode at full gauge, and Fever doubles kill score', () => {
+    const state = { score: 0, ultEnergy: 0, feverGauge: 0, feverTimer: 0, feverCount: 0, grazeCount: 0 };
+    const first = applyGraze(state);
+    assert.equal(first.ultEnergy, GRAZE_ULT_GAIN);
+    assert.equal(first.bonusScore, 15);
+    assert.equal(first.feverTriggered, false);
+    assert.equal(state.feverGauge, GRAZE_FEVER_GAIN);
+
+    // Push gauge just below threshold so next graze triggers Fever
+    state.feverGauge = FEVER_MAX_GAUGE - 4;
+    const triggered = applyGraze(state);
+    assert.equal(triggered.feverTriggered, true);
+    assert.equal(state.feverTimer, FEVER_DURATION_MS);
+    assert.equal(state.feverCount, 1);
+    assert.equal(triggered.bonusScore, 30);
+
+    // Fever doubles kill score multiplier
+    const normal = calculateKillScore(20, 6, false);
+    const fever = calculateKillScore(20, 6, true);
+    assert.equal(fever.multiplier, normal.multiplier * 2);
+    assert.equal(fever.points, normal.points * 2);
+});
+
+test('perk synergies detect potential combos and unlock cleanly when paired perks are drafted', () => {
+    assert.equal(PERK_SYNERGIES.length, 4);
+    const state = { lives: 3, bombs: 1, wingmen: 0, perks: {}, synergyCount: 0 };
+
+    const first = applyPerk(state, 'crit');
+    assert.equal(first.unlockedSynergies.length, 0);
+    assert.equal(getActiveSynergies(state.perks).length, 0);
+
+    const preview = findPotentialSynergy(state.perks, 'blast');
+    assert.equal(preview.id, 'crit_blast');
+    assert.equal(findPotentialSynergy(state.perks, 'bounty'), null);
+
+    const second = applyPerk(state, 'blast');
+    assert.deepEqual(second.unlockedSynergies.map(s => s.id), ['crit_blast']);
+    assert.equal(state.synergyCount, 1);
+    assert.deepEqual(getActiveSynergies(state.perks).map(s => s.id), ['crit_blast']);
+
+    // Drafting a second stack of crit does not re-unlock crit_blast
+    const third = applyPerk(state, 'crit');
+    assert.equal(third.unlockedSynergies.length, 0);
+});
+
+test('every static DOM element referenced by getElementById in shooter_game.js exists in shooter_game.html', () => {
+    const js = fs.readFileSync(path.join(__dirname, '..', 'shooter_game.js'), 'utf8');
+    const html = fs.readFileSync(path.join(__dirname, '..', 'shooter_game.html'), 'utf8');
+    const dynamicIds = new Set(['soundEnabled']); // injected at runtime by tool-audio.js
+    const referenced = [...new Set([...js.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map(m => m[1]))];
+    const missing = referenced.filter(id => !dynamicIds.has(id) && !html.includes(`id="${id}"`));
+    assert.deepEqual(missing, []);
+});
+
