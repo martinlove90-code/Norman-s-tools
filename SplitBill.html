@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>聚餐／旅遊分帳計算機・安姆工具箱</title>
+    <style>
+        .split-container { width: 100%; max-width: 960px; display: flex; flex-direction: column; gap: 22px; }
+        .split-intro { text-align: center; margin: -12px 0 4px; }
+        .split-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+        .split-panel {
+            background: rgba(15, 23, 42, 0.56);
+            border: 1px solid var(--theme-border);
+            border-radius: 16px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            min-width: 0;
+        }
+        .split-panel h2 { margin: 0; font-size: 1.08rem; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .field-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+        .field-group label { font-size: 0.85rem; color: #cbd5e1; }
+        .field-group select {
+            box-sizing: border-box;
+            min-height: 44px;
+            padding: 9px 12px;
+            color: var(--text-main);
+            background: var(--theme-input);
+            border: 1px solid #475569;
+            border-radius: 10px;
+            font: inherit;
+        }
+        .fx-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: rgba(56, 189, 248, 0.08);
+            border: 1px solid rgba(56, 189, 248, 0.24);
+            font-size: 0.84rem;
+            color: #cbd5e1;
+        }
+        .member-add-row { display: flex; gap: 8px; }
+        .member-add-row input { flex: 1; }
+        body.tool-page button.compact-btn {
+            min-height: 40px;
+            padding: 8px 14px;
+            font-size: 0.88rem;
+            width: auto;
+            white-space: nowrap;
+        }
+        .members-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .member-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 10px 5px 12px;
+            border-radius: 999px;
+            background: rgba(30, 41, 59, 0.9);
+            border: 1px solid var(--theme-border);
+            font-size: 0.88rem;
+            color: var(--text-main);
+        }
+        body.tool-page button.chip-remove-btn {
+            min-height: 22px;
+            width: 22px;
+            padding: 0;
+            border-radius: 50%;
+            font-size: 0.9rem;
+            line-height: 1;
+            background: rgba(148, 163, 184, 0.2);
+            color: var(--text-main);
+            border: none;
+            box-shadow: none;
+        }
+        body.tool-page button.chip-remove-btn:hover { background: rgba(244, 63, 94, 0.35); transform: none; }
+        .fee-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .fee-row input { width: 84px; }
+        body.tool-page button.fee-quick-btn {
+            min-height: 32px;
+            padding: 4px 10px;
+            font-size: 0.82rem;
+            border-radius: 999px;
+            color: #cbd5e1;
+            background: rgba(30, 41, 59, 0.85);
+            border: 1px solid var(--theme-border);
+            box-shadow: none;
+            width: auto;
+        }
+        .participants-box { display: flex; flex-wrap: wrap; gap: 8px; }
+        .participant-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 10px;
+            border-radius: 10px;
+            background: rgba(30, 41, 59, 0.72);
+            border: 1px solid var(--theme-border);
+            cursor: pointer;
+            font-size: 0.88rem;
+            user-select: none;
+        }
+        .total-spent-box {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            padding: 14px 16px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(129, 140, 248, 0.14));
+            border: 1px solid rgba(56, 189, 248, 0.35);
+        }
+        .total-spent-box span { font-size: 0.9rem; color: #cbd5e1; }
+        .total-spent-box strong { font-size: 1.5rem; color: #fff; font-variant-numeric: tabular-nums; }
+        .transfer-list, .member-summary, .expense-list { display: flex; flex-direction: column; gap: 8px; }
+        .transfer-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: rgba(16, 185, 129, 0.12);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+        }
+        .transfer-route { font-weight: 700; color: #f8fafc; }
+        .transfer-amount { color: #34d399; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+        .member-balance-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: rgba(30, 41, 59, 0.7);
+            border: 1px solid var(--theme-border);
+            font-size: 0.88rem;
+        }
+        .balance-name { font-weight: 700; color: var(--text-main); }
+        .balance-detail { color: var(--text-sub); font-size: 0.82rem; }
+        .balance-net { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8rem; }
+        .balance-net.is-pos { background: rgba(16, 185, 129, 0.18); color: #34d399; }
+        .balance-net.is-neg { background: rgba(244, 63, 94, 0.18); color: #fda4af; }
+        .balance-net.is-zero { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; }
+        .expense-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: rgba(30, 41, 59, 0.72);
+            border: 1px solid var(--theme-border);
+        }
+        .expense-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+        .expense-meta { font-size: 0.82rem; color: var(--text-sub); overflow-wrap: anywhere; }
+        .empty-hint { margin: 0; font-size: 0.88rem; color: var(--text-sub); }
+        .settlement-warning {
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: rgba(245, 158, 11, 0.14);
+            border: 1px solid rgba(245, 158, 11, 0.4);
+            color: #fde68a;
+            font-size: 0.86rem;
+        }
+        .summary-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+        .summary-actions button { flex: 1 1 160px; }
+        @media (max-width: 760px) {
+            .split-grid, .field-row { grid-template-columns: minmax(0, 1fr); }
+        }
+    </style>
+    <link rel="stylesheet" href="theme.css">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body class="tool-page">
+    <nav class="site-header" aria-label="網站導覽">
+        <a href="index.html" class="site-brand"><span class="brand-mark" aria-hidden="true">✦</span>安姆工具箱</a>
+        <a href="index.html" class="back-link">← 返回控制台</a>
+    </nav>
+
+    <main class="container split-container">
+        <h1>🍽️ 聚餐／旅遊分帳計算機</h1>
+        <p class="split-intro">多人墊付、10% 服務費、多幣別出國消費一次結算，自動算出「最少轉帳次數」並支援一鍵複製 LINE 帳單。</p>
+
+        <div class="field-row">
+            <div class="field-group">
+                <label for="tripTitleInput">活動／旅程名稱</label>
+                <input id="tripTitleInput" type="text" placeholder="例如：東京五日遊、週五居酒屋" maxlength="40">
+            </div>
+            <div class="field-group">
+                <label for="settleCurrencySelect">結算幣別</label>
+                <select id="settleCurrencySelect">
+                    <option value="TWD">新台幣 TWD</option>
+                    <option value="JPY">日幣 JPY</option>
+                    <option value="KRW">韓圜 KRW</option>
+                    <option value="CNY">人民幣 CNY</option>
+                    <option value="THB">泰銖 THB</option>
+                    <option value="MYR">馬來西亞令吉 MYR</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="fx-bar">
+            <span id="fxStatusText">檢查匯率快取中…</span>
+            <button type="button" id="fetchFxBtn" class="list-io-btn compact-btn">💱 同步最新匯率</button>
+        </div>
+
+        <div class="split-grid">
+            <section class="split-panel" aria-label="成員與新增消費">
+                <h2>👥 參與成員</h2>
+                <div class="member-add-row">
+                    <input id="memberNameInput" type="text" placeholder="輸入成員名字（按 Enter 新增）" maxlength="16">
+                    <button type="button" id="addMemberBtn" class="btn-add compact-btn">➕ 新增</button>
+                </div>
+                <div id="membersChips" class="members-chips"></div>
+
+                <h2>🧾 新增一筆消費</h2>
+                <div class="field-row">
+                    <div class="field-group">
+                        <label for="expTitleInput">項目名稱</label>
+                        <input id="expTitleInput" type="text" placeholder="例如：晚餐、租車、門票" maxlength="30">
+                    </div>
+                    <div class="field-group">
+                        <label for="expPayerSelect">誰先墊付</label>
+                        <select id="expPayerSelect"></select>
+                    </div>
+                </div>
+                <div class="field-row">
+                    <div class="field-group">
+                        <label for="expAmountInput">消費金額（未含服務費）</label>
+                        <input id="expAmountInput" type="number" inputmode="decimal" min="0" step="any" placeholder="例如：1200">
+                    </div>
+                    <div class="field-group">
+                        <label for="expCurrencySelect">消費幣別</label>
+                        <select id="expCurrencySelect">
+                            <option value="TWD">新台幣 TWD</option>
+                            <option value="JPY">日幣 JPY</option>
+                            <option value="KRW">韓圜 KRW</option>
+                            <option value="CNY">人民幣 CNY</option>
+                            <option value="THB">泰銖 THB</option>
+                            <option value="MYR">馬來西亞令吉 MYR</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="field-group">
+                    <label for="expFeeInput">服務費／稅金（%）</label>
+                    <div class="fee-row">
+                        <input id="expFeeInput" type="number" min="0" max="100" step="1" value="0">
+                        <button type="button" class="fee-quick-btn" data-fee="0">免服務費 0%</button>
+                        <button type="button" class="fee-quick-btn" data-fee="10">餐廳 10%</button>
+                        <button type="button" class="fee-quick-btn" data-fee="8">日本 8%</button>
+                    </div>
+                </div>
+                <div class="field-group">
+                    <label>參與分攤成員</label>
+                    <div id="expParticipantsBox" class="participants-box"></div>
+                </div>
+                <button type="button" id="addExpenseBtn">➕ 加入消費明細</button>
+            </section>
+
+            <section class="split-panel" aria-label="結算結果與明細">
+                <h2>💸 結算方案（最少轉帳）</h2>
+                <div class="total-spent-box">
+                    <span>本次總花費</span>
+                    <strong id="totalSpentDisplay">0 TWD</strong>
+                </div>
+                <div id="transferList" class="transfer-list"></div>
+
+                <h2>📊 各人收支明細</h2>
+                <div id="memberSummary" class="member-summary"></div>
+
+                <div class="summary-actions">
+                    <button type="button" id="copyReportBtn">📋 複製 LINE 分帳結算</button>
+                    <button type="button" id="clearAllBtn" class="btn-reset">🗑️ 清空消費明細</button>
+                </div>
+
+                <h2>📝 消費紀錄</h2>
+                <div id="expenseList" class="expense-list"></div>
+            </section>
+        </div>
+    </main>
+
+    <script src="storage.js"></script>
+    <script src="tool-audio.js"></script>
+    <script src="list-io.js?v=1"></script>
+    <script src="split-bill.js?v=1"></script>
+    <script src="pwa-register.js?v=1" defer></script>
+</body>
+</html>

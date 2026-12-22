@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>隨機分組器・安姆工具箱</title>
+    <style>
+        .team-container { width: 100%; max-width: 960px; display: flex; flex-direction: column; gap: 20px; }
+        .team-intro { text-align: center; margin: -12px 0 4px; }
+        .team-layout { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 22px; align-items: start; }
+        .team-panel {
+            background: rgba(15, 23, 42, 0.56);
+            border: 1px solid var(--theme-border);
+            border-radius: 16px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            min-width: 0;
+        }
+        .panel-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+        .panel-header h2 { margin: 0; font-size: 1.08rem; }
+        .count-badge {
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            background: rgba(56, 189, 248, 0.14);
+            color: #7dd3fc;
+            border: 1px solid rgba(56, 189, 248, 0.35);
+        }
+        .field-group { display: flex; flex-direction: column; gap: 6px; }
+        .field-group label { font-size: 0.86rem; color: #cbd5e1; }
+        .field-group select {
+            box-sizing: border-box;
+            min-height: 44px;
+            padding: 9px 12px;
+            color: var(--text-main);
+            background: var(--theme-input);
+            border: 1px solid #475569;
+            border-radius: 10px;
+            font: inherit;
+        }
+        #namesInput { width: 100%; height: 175px; resize: vertical; }
+        .mode-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 110px); gap: 10px; }
+        .preset-row { display: flex; flex-wrap: wrap; gap: 6px; }
+        body.tool-page button.team-preset-btn {
+            min-height: 32px;
+            padding: 4px 12px;
+            font-size: 0.82rem;
+            border-radius: 999px;
+            color: #cbd5e1;
+            background: rgba(30, 41, 59, 0.85);
+            border: 1px solid var(--theme-border);
+            box-shadow: none;
+            width: auto;
+        }
+        .captain-toggle {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: rgba(30, 41, 59, 0.7);
+            border: 1px solid var(--theme-border);
+            cursor: pointer;
+            font-size: 0.9rem;
+            user-select: none;
+        }
+        .teams-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 14px;
+        }
+        .team-card {
+            background: rgba(30, 41, 59, 0.84);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            border-radius: 14px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .team-card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--theme-border);
+            padding-bottom: 8px;
+        }
+        .team-card-header h3 { margin: 0; font-size: 1rem; color: #7dd3fc; }
+        .team-size-pill {
+            font-size: 0.78rem;
+            color: var(--text-sub);
+            background: rgba(15, 23, 42, 0.65);
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+        .team-member-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .team-member-list li {
+            padding: 7px 10px;
+            border-radius: 8px;
+            background: rgba(15, 23, 42, 0.52);
+            color: var(--text-main);
+            font-size: 0.94rem;
+        }
+        .team-member-list li.is-captain {
+            border: 1px solid rgba(251, 191, 36, 0.45);
+            background: rgba(251, 191, 36, 0.12);
+            color: #fde68a;
+            font-weight: 700;
+        }
+        .empty-hint { margin: 0; color: var(--text-sub); font-size: 0.92rem; }
+        @media (max-width: 740px) {
+            .team-layout { grid-template-columns: minmax(0, 1fr); }
+        }
+    </style>
+    <link rel="stylesheet" href="theme.css">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body class="tool-page">
+    <nav class="site-header" aria-label="網站導覽">
+        <a href="index.html" class="site-brand"><span class="brand-mark" aria-hidden="true">✦</span>安姆工具箱</a>
+        <a href="index.html" class="back-link">← 返回控制台</a>
+    </nav>
+
+    <main class="container team-container">
+        <h1>👥 隨機分組器</h1>
+        <p class="team-intro">支援 CSV／文字名單匯入、平均分組與隨機隊長指派，羽球、桌遊、露營活動一秒公平拆隊。</p>
+
+        <div class="team-layout">
+            <section class="team-panel" aria-label="分組名單與設定">
+                <div class="panel-header">
+                    <h2>✏️ 成員名單</h2>
+                    <span id="memberCountBadge" class="count-badge">目前共 0 人</span>
+                </div>
+                <div class="field-group">
+                    <label for="teamTitleInput">活動標題（複製結果用）</label>
+                    <input id="teamTitleInput" type="text" placeholder="例如：週六羽球分組" maxlength="40">
+                </div>
+                <div class="field-group">
+                    <label for="namesInput">每行一位成員（或用逗號分隔）</label>
+                    <textarea id="namesInput"></textarea>
+                </div>
+                <div class="list-io-bar">
+                    <button type="button" id="importNamesBtn" class="list-io-btn">📥 匯入名單</button>
+                    <button type="button" id="exportNamesBtn" class="list-io-btn">📤 匯出 CSV</button>
+                    <input type="file" id="importNamesFile" accept=".csv,.txt,text/csv,text/plain" hidden>
+                </div>
+
+                <div class="mode-grid">
+                    <div class="field-group">
+                        <label for="groupModeSelect">分組方式</label>
+                        <select id="groupModeSelect">
+                            <option value="byCount">指定要分成幾組</option>
+                            <option value="bySize">指定每組最多幾人</option>
+                        </select>
+                    </div>
+                    <div class="field-group">
+                        <label id="groupValueLabel" for="groupValueInput">要分成幾組</label>
+                        <input id="groupValueInput" type="number" min="1" max="50" value="2">
+                    </div>
+                </div>
+
+                <div class="preset-row" aria-label="快速設定數值">
+                    <button type="button" class="team-preset-btn" data-value="2">2</button>
+                    <button type="button" class="team-preset-btn" data-value="3">3</button>
+                    <button type="button" class="team-preset-btn" data-value="4">4</button>
+                    <button type="button" class="team-preset-btn" data-value="5">5</button>
+                    <button type="button" class="team-preset-btn" data-value="6">6</button>
+                </div>
+
+                <label class="captain-toggle">
+                    <input type="checkbox" id="pickCaptainToggle">
+                    <span>👑 每組隨機指派 1 位隊長</span>
+                </label>
+
+                <button type="button" id="shuffleTeamsBtn">🎲 開始隨機分組！</button>
+            </section>
+
+            <section class="team-panel" aria-label="分組結果">
+                <div class="panel-header">
+                    <h2>🏆 分組結果</h2>
+                    <button type="button" id="copyTeamsBtn" class="copy-result-btn" hidden>📋 複製分組名單</button>
+                </div>
+                <div id="teamsGrid" class="teams-grid"></div>
+            </section>
+        </div>
+    </main>
+
+    <script src="storage.js"></script>
+    <script src="tool-audio.js"></script>
+    <script src="list-io.js?v=1"></script>
+    <script src="team-maker.js?v=1"></script>
+    <script src="pwa-register.js?v=1" defer></script>
+</body>
+</html>

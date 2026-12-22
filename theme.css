@@ -315,6 +315,57 @@ body.tool-page button.copy-result-btn {
 body.tool-page button.copy-result-btn[hidden] {
     display: none;
 }
+body.tool-page .non-repeat-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.58);
+    border: 1px solid var(--theme-border);
+    font-size: 0.88rem;
+    color: var(--text-main);
+    cursor: pointer;
+    user-select: none;
+}
+body.tool-page .wheel-history-box {
+    width: 100%;
+    margin-top: 10px;
+    padding: 12px;
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.56);
+    border: 1px solid var(--theme-border);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+body.tool-page .wheel-history-box[hidden] { display: none; }
+body.tool-page .wheel-history-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #cbd5e1;
+}
+body.tool-page .wheel-history-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+body.tool-page .history-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    color: #fde68a;
+    background: rgba(251, 191, 36, 0.12);
+    border: 1px solid rgba(251, 191, 36, 0.32);
+}
 
 /* PWA update toast banner */
 .pwa-update-banner {

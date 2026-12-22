@@ -208,11 +208,26 @@
             <div class="result-share-row">
                 <button type="button" id="copyResultBtn" class="copy-result-btn" hidden>📋 複製抽獎結果</button>
             </div>
+            <div id="historyBox" class="wheel-history-box" hidden>
+                <div class="wheel-history-header">
+                    <span id="historyTitle">📜 本輪抽獎紀錄（0 筆）</span>
+                    <span id="poolStatusText"></span>
+                </div>
+                <div id="historyChips" class="wheel-history-chips"></div>
+                <div class="list-io-bar">
+                    <button type="button" id="restorePoolBtn" class="list-io-btn">🔄 還原完整名單</button>
+                    <button type="button" id="copyHistoryBtn" class="list-io-btn">📋 複製全部紀錄</button>
+                </div>
+            </div>
         </div>
 
         <div class="controls">
             <h3>✏️ 動態設定機率</h3>
             <p>拖曳拉桿即時調整每個選項的權重比率（支援匯入「名稱,權重」CSV）。</p>
+            <label class="non-repeat-toggle">
+                <input type="checkbox" id="nonRepeatToggle">
+                <span>🚫 不重複連抽（抽中自動移出本輪）</span>
+            </label>
             <div class="list-io-bar">
                 <button type="button" id="importCsvBtn" class="list-io-btn">📥 匯入 CSV</button>
                 <button type="button" id="exportCsvBtn" class="list-io-btn">📤 匯出 CSV</button>
@@ -238,9 +253,19 @@
         const importCsvBtn = document.getElementById('importCsvBtn');
         const exportCsvBtn = document.getElementById('exportCsvBtn');
         const importCsvFile = document.getElementById('importCsvFile');
+        const nonRepeatToggle = document.getElementById('nonRepeatToggle');
+        const historyBox = document.getElementById('historyBox');
+        const historyTitle = document.getElementById('historyTitle');
+        const poolStatusText = document.getElementById('poolStatusText');
+        const historyChips = document.getElementById('historyChips');
+        const restorePoolBtn = document.getElementById('restorePoolBtn');
+        const copyHistoryBtn = document.getElementById('copyHistoryBtn');
         const optionsList = document.getElementById('optionsList');
         const addOptionBtn = document.getElementById('addOptionBtn');
         let lastWinnerText = '';
+        let drawHistory = [];
+        let removedOptions = [];
+        let pendingRemovalId = null;
 
         // 預設資料陣列
         let options = [
@@ -256,6 +281,27 @@
         
         let currentAngle = 0;
         let isSpinning = false;
+        nonRepeatToggle.checked = toolStorage.get('weighted_wheel_non_repeat') === 'true';
+
+        function renderHistoryUI() {
+            const totalOriginal = options.length + removedOptions.length;
+            const remaining = Math.max(0, options.length - (pendingRemovalId !== null ? 1 : 0));
+            historyBox.hidden = drawHistory.length === 0;
+            historyTitle.textContent = `📜 本輪抽獎紀錄（${drawHistory.length} 筆）`;
+            poolStatusText.textContent = nonRepeatToggle.checked
+                ? `剩餘 ${remaining} / ${totalOriginal}`
+                : '';
+            historyChips.innerHTML = '';
+            drawHistory.forEach((entry, idx) => {
+                const chip = document.createElement('span');
+                chip.className = 'history-chip';
+                chip.textContent = `#${idx + 1} ${entry}`;
+                historyChips.appendChild(chip);
+            });
+            const exhausted = nonRepeatToggle.checked && remaining === 0 && drawHistory.length > 0;
+            spinBtn.disabled = exhausted;
+            spinBtn.textContent = exhausted ? '全部已抽完（請點還原名單）' : '開始轉動！';
+        }
 
         // 渲染右側的拉桿控制列表
         function renderOptionsUI() {
@@ -408,6 +454,21 @@
         // 開始旋轉
         function spin() {
             if (isSpinning) return;
+            if (nonRepeatToggle.checked && pendingRemovalId !== null) {
+                const idx = options.findIndex((o) => o.id === pendingRemovalId);
+                if (idx >= 0) {
+                    removedOptions.push(options[idx]);
+                    options.splice(idx, 1);
+                }
+                pendingRemovalId = null;
+                if (options.length > 0) {
+                    renderOptionsUI();
+                }
+            }
+            if (options.length === 0) {
+                renderHistoryUI();
+                return;
+            }
             toolAudio.unlock();
             isSpinning = true;
             lastWinnerText = '';
@@ -418,6 +479,7 @@
 
             // 轉動時將輸入框鎖定，避免干擾運算
             document.querySelectorAll('.opt-name, .opt-weight, .opt-del, .btn-add, .list-io-btn').forEach(el => el.disabled = true);
+            nonRepeatToggle.disabled = true;
 
             const spinTimeTotal = Math.random() * 3000 + 6000; 
             let spinTime = 0;
@@ -449,6 +511,7 @@
 
             // 解除輸入框鎖定
             document.querySelectorAll('.opt-name, .opt-weight, .opt-del, .btn-add, .list-io-btn').forEach(el => el.disabled = false);
+            nonRepeatToggle.disabled = false;
 
             const degrees = (currentAngle * 180 / Math.PI) % 360;
             const pointAngle = (360 - degrees + 270) % 360;
@@ -456,6 +519,7 @@
             let cumulativeDeg = 0;
             let resultText = "";
             let resultPercent = "";
+            let winnerId = null;
 
             for (let i = 0; i < options.length; i++) {
                 const segmentDeg = (options[i].weight / totalWeight) * 360;
@@ -463,20 +527,59 @@
                 
                 if (pointAngle <= cumulativeDeg) {
                     resultText = options[i].name;
+                    winnerId = options[i].id;
                     const pct = ((options[i].weight / totalWeight) * 100).toFixed(1).replace(/\.0$/, '');
                     resultPercent = `${pct}%`;
                     break;
                 }
             }
             
+            drawHistory.push(`${resultText} (${resultPercent})`);
+            if (nonRepeatToggle.checked && winnerId !== null) {
+                pendingRemovalId = winnerId;
+            }
             lastWinnerText = `🎚️ 視覺化機率轉盤抽獎結果：${resultText}（機率 ${resultPercent}）`;
             resultDiv.innerText = `🎉 恭喜抽中：${resultText}！ 🎉`;
             copyResultBtn.textContent = '📋 複製抽獎結果';
             copyResultBtn.hidden = false;
+            renderHistoryUI();
             toolAudio.win();
         }
 
         spinBtn.addEventListener('click', spin);
+
+        nonRepeatToggle.addEventListener('change', () => {
+            toolStorage.set('weighted_wheel_non_repeat', String(nonRepeatToggle.checked));
+            if (!nonRepeatToggle.checked) {
+                pendingRemovalId = null;
+            }
+            renderHistoryUI();
+        });
+
+        restorePoolBtn.addEventListener('click', () => {
+            if (isSpinning) return;
+            if (removedOptions.length > 0) {
+                options = [...options, ...removedOptions];
+                removedOptions = [];
+            }
+            drawHistory = [];
+            pendingRemovalId = null;
+            lastWinnerText = '';
+            copyResultBtn.hidden = true;
+            renderOptionsUI();
+            renderHistoryUI();
+        });
+
+        copyHistoryBtn.addEventListener('click', async () => {
+            if (drawHistory.length === 0) return;
+            const lines = [`🎚️ 視覺化機率轉盤抽獎紀錄（共 ${drawHistory.length} 筆）`];
+            drawHistory.forEach((entry, idx) => lines.push(`${idx + 1}. ${entry}`));
+            const copied = await ListIO.copyText(lines.join('\n'));
+            copyHistoryBtn.textContent = copied ? '✅ 已複製全部紀錄！' : '❌ 複製失敗';
+            setTimeout(() => {
+                copyHistoryBtn.textContent = '📋 複製全部紀錄';
+            }, 1800);
+        });
 
         importCsvBtn.addEventListener('click', () => importCsvFile.click());
         importCsvFile.addEventListener('change', async (event) => {
@@ -491,17 +594,22 @@
                     return;
                 }
                 options = imported.map((item) => ({ id: idCounter++, name: item.name, weight: item.weight }));
+                removedOptions = [];
+                drawHistory = [];
+                pendingRemovalId = null;
                 lastWinnerText = '';
                 copyResultBtn.hidden = true;
                 renderOptionsUI();
+                renderHistoryUI();
             } catch {
                 alert('無法讀取檔案，請確認格式為 UTF-8 的 .csv 或 .txt 檔。');
             }
         });
 
         exportCsvBtn.addEventListener('click', () => {
-            if (options.length === 0) return;
-            const csv = ListIO.formatExportCsv(options, { weighted: true });
+            const allExport = [...options, ...removedOptions];
+            if (allExport.length === 0) return;
+            const csv = ListIO.formatExportCsv(allExport, { weighted: true });
             ListIO.downloadCsv('weighted-wheel-options.csv', csv);
         });
 
@@ -516,6 +624,7 @@
         
         // 初始載入
         renderOptionsUI();
+        renderHistoryUI();
     </script>
     <script src="pwa-register.js?v=1" defer></script>
 </body>

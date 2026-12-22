@@ -51,3 +51,10 @@
   - `Randomtool01.html`、`WeightedWheel.html`、`LadderGame.html` + `list-io.js`：支援 `.csv`／`.txt` 名單匯入匯出（含權重轉盤 `名稱,權重` CSV 格式）與抽獎／爬梯結果一鍵複製分享
 - **平台自動化測試**：新增 `tests/platform-v3.test.cjs`，驗證搜尋與釘選排序、匯率快選與釘選排序、CSV 匯入匯出往返解析、PWA Manifest/PNG 圖示與 Service Worker 預快取資源完整性
 
+### ✅ v3.1 — 日常與聚會高頻工具擴充
+- **🍽️ 聚餐／旅遊分帳計算機（`SplitBill.html` + `split-bill.js`）**：支援多人墊付、局部成員分攤、服務費快速按鈕（0%／8%／10%）、串接六幣匯率快取（`currencyConverterRates`）自動換算外幣消費、最少轉帳次數結算演算法與一鍵複製 LINE 分帳清單
+- **👥 隨機分組器（`TeamMaker.html` + `team-maker.js`）**：整合 `list-io.js` 名單 CSV 匯入匯出、支援指定組數或每組人數平衡分組、可選每組隨機指派隊長（👑）與一鍵複製分組名單
+- **🎰 台灣彩券隨機選號箱（`LottoTool.html` + `lotto-tool.js`）**：由大樂透單模式升級支援 **大樂透**、**威力彩（含第二區）**、**今彩 539** 與 **4 星彩**，支援 1～5 組包牌快選與一鍵複製號碼
+- **🎯 轉盤不重複連抽與本輪紀錄（`Randomtool01.html`、`WeightedWheel.html`）**：新增「不重複連抽（抽中自動移出本輪）」開關、本輪中獎紀錄列、一鍵還原完整名單與複製全部紀錄
+
+

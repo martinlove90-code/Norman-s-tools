@@ -53,26 +53,106 @@
         .balls-container {
             display: flex;
             justify-content: center;
-            gap: 15px;
-            margin-bottom: 40px;
+            align-items: center;
+            gap: 12px;
             flex-wrap: wrap;
-            min-height: 70px;
+            min-height: 62px;
+        }
+        .lotto-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+        body.tool-page button.lotto-tab {
+            min-height: 36px;
+            padding: 6px 14px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            border-radius: 999px;
+            color: #cbd5e1;
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px solid var(--theme-border);
+            box-shadow: none;
+            width: auto;
+        }
+        body.tool-page button.lotto-tab.active {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(234, 88, 12, 0.28));
+            border-color: #fbbf24;
+            color: #fff;
+        }
+        .lotto-options-row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            font-size: 0.92rem;
+            color: #cbd5e1;
+        }
+        .lotto-options-row select {
+            min-height: 38px;
+            padding: 6px 12px;
+            border-radius: 10px;
+            background: var(--theme-input);
+            color: var(--text-main);
+            border: 1px solid #475569;
+            font: inherit;
+        }
+        .lotto-sets-container {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            margin-bottom: 26px;
+        }
+        .lotto-set-row {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            padding: 12px;
+            border-radius: 14px;
+            background: rgba(15, 23, 42, 0.42);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+        }
+        .set-label {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-sub);
+            letter-spacing: 0.05em;
+        }
+        .zone-sep {
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: #fb7185;
+            padding: 0 2px;
         }
 
         .ball {
-            width: 60px;
-            height: 60px;
+            width: 56px;
+            height: 56px;
             border-radius: 50%;
             background: radial-gradient(circle at 30% 30%, #ffd700, #f59e0b);
             color: #000;
-            font-size: 26px;
+            font-size: 24px;
             font-weight: bold;
             display: flex;
             align-items: center;
             justify-content: center;
             box-shadow: 0 5px 15px rgba(245, 158, 11, 0.4), inset -3px -3px 10px rgba(0,0,0,0.2);
-            /* 加入過場動畫，讓縮放效果看起來平滑 */
-            transition: transform 0.2s ease-in-out, opacity 0.2s ease-in-out;
+            transition: transform 0.18s ease-in-out, opacity 0.18s ease-in-out;
+        }
+        .ball.ball-special {
+            background: radial-gradient(circle at 30% 30%, #fb7185, #e11d48);
+            color: #fff;
+            box-shadow: 0 5px 15px rgba(225, 29, 72, 0.45), inset -3px -3px 10px rgba(0,0,0,0.25);
+        }
+        .ball.ball-digit {
+            border-radius: 14px;
+            background: radial-gradient(circle at 30% 30%, #7dd3fc, #3b82f6);
+            color: #0f172a;
+            box-shadow: 0 5px 15px rgba(56, 189, 248, 0.35), inset -3px -3px 10px rgba(0,0,0,0.18);
         }
 
         button {
@@ -116,17 +196,13 @@
             text-decoration: underline;
         }
 
-        .container { box-sizing: border-box; min-width: 0; }
+        .container { box-sizing: border-box; min-width: 0; max-width: 680px; }
         .config-row input { min-width: 0; box-sizing: border-box; }
         @media (max-width: 480px) {
             .container { padding: 24px 16px; }
             h1 { font-size: 1.6rem; }
-            .config-panel { padding: 15px 12px; }
-            .config-row { flex-wrap: wrap; }
-            .config-row label { width: auto; }
-            .controls { flex-wrap: wrap; }
-            .status-label { font-size: 0.95rem; }
-            .card-back { overflow-wrap: anywhere; }
+            .ball { width: 46px; height: 46px; font-size: 20px; }
+            .balls-container { gap: 8px; }
         }
     </style>
     <link rel="stylesheet" href="theme.css">
@@ -143,93 +219,38 @@
 
 
     <div class="container">
-        <h1>🎰 大樂透隨機選號</h1>
-        <p>為您隨機抽出 6 個 1~49 的不重複號碼</p>
+        <h1>🎰 台灣彩券隨機選號箱</h1>
+        <p id="lottoSubtitle">從 01～49 隨機抽出 6 個不重複號碼</p>
 
-        <div class="balls-container" id="ballsContainer">
-            </div>
+        <div class="lotto-tabs" role="group" aria-label="選擇彩券種類">
+            <button type="button" class="lotto-tab active" data-game="big" aria-pressed="true">大樂透</button>
+            <button type="button" class="lotto-tab" data-game="power" aria-pressed="false">威力彩</button>
+            <button type="button" class="lotto-tab" data-game="daily539" aria-pressed="false">今彩 539</button>
+            <button type="button" class="lotto-tab" data-game="star4" aria-pressed="false">4 星彩</button>
+        </div>
 
-        <button id="generateBtn">給我發財密碼！</button>
-        
-        <br>
+        <div class="lotto-options-row">
+            <label for="setCountSelect">一次產生組數</label>
+            <select id="setCountSelect">
+                <option value="1">1 組（經典翻牌）</option>
+                <option value="2">2 組</option>
+                <option value="3">3 組</option>
+                <option value="5">5 組（包牌快選）</option>
+            </select>
+        </div>
+
+        <div class="lotto-sets-container" id="lottoSetsContainer"></div>
+
+        <button id="generateBtn" type="button">給我發財密碼！</button>
+        <div class="result-share-row">
+            <button type="button" id="copyLottoBtn" class="copy-result-btn" hidden>📋 複製選號結果</button>
+        </div>
     </div>
 
     <script src="storage.js"></script>
     <script src="tool-audio.js"></script>
-    <script>
-        const generateBtn = document.getElementById('generateBtn');
-        const ballsContainer = document.getElementById('ballsContainer');
-
-        // 初始化：網頁載入時先建立 6 顆「？」球
-        function initEmptyBalls() {
-            ballsContainer.innerHTML = '';
-            for(let i = 0; i < 6; i++) {
-                const ball = document.createElement('div');
-                ball.className = 'ball';
-                ball.textContent = '?';
-                ballsContainer.appendChild(ball);
-            }
-        }
-
-        function generateNumbers() {
-            // 停用按鈕，避免開獎途中重複點擊
-            toolAudio.unlock();
-            toolAudio.start();
-            generateBtn.disabled = true;
-            generateBtn.style.opacity = '0.7';
-
-            // 產生 6 個 1~49 的不重複隨機數
-            let numbers = new Set();
-            while(numbers.size < 6) {
-                let randomNum = Math.floor(Math.random() * 49) + 1;
-                numbers.add(randomNum);
-            }
-
-            // 轉成陣列並由小到大排序
-            let sortedNumbers = Array.from(numbers).sort((a, b) => a - b);
-            
-            // 取得畫面上已經存在的 6 顆球
-            const balls = document.querySelectorAll('.ball');
-
-            // 如果原本已經有號碼了，先把它們全部洗回「？」
-            balls.forEach(ball => {
-                ball.textContent = '?';
-            });
-
-            // 依序揭曉號碼，加入視覺特效
-            sortedNumbers.forEach((num, index) => {
-                setTimeout(() => {
-                    // 第一步：讓球縮小並稍微變透明（準備翻牌）
-                    balls[index].style.transform = 'scale(0)';
-                    balls[index].style.opacity = '0.5';
-
-                    // 第二步：等待縮小後，改變文字，再放大恢復原狀（完成翻牌）
-                    setTimeout(() => {
-                        toolAudio.flip();
-                        balls[index].textContent = num < 10 ? '0' + num : num;
-                        balls[index].style.transform = 'scale(1)';
-                        balls[index].style.opacity = '1';
-                    }, 200); // 這個 200 毫秒要和 CSS 的 transition 時間配合
-
-                    // 當最後一顆球開完後，恢復按鈕狀態
-                    if(index === 5) {
-                        setTimeout(() => {
-                            toolAudio.win();
-                            generateBtn.disabled = false;
-                            generateBtn.style.opacity = '1';
-                        }, 200);
-                    }
-                }, index * 400); // 每一顆球延遲 0.4 秒開獎，營造懸念感
-            });
-        }
-
-        // 綁定點擊事件
-        generateBtn.addEventListener('click', generateNumbers);
-
-        // 網頁載入時執行初始化
-        window.onload = initEmptyBalls;
-    </script>
-
+    <script src="list-io.js?v=1"></script>
+    <script src="lotto-tool.js?v=1"></script>
     <script src="pwa-register.js?v=1" defer></script>
 </body>
 </html>
