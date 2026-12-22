@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>飛空戰鬥機・安姆工具箱</title>
-    <meta name="description" content="免費線上街機射擊遊戲，操控星際戰機迎戰多波敵機與關卡頭目，收集武器升級、護盾與 EMP 炸彈。">
-    <link rel="stylesheet" href="shooter_game.css?v=4">
+    <meta name="description" content="免費線上街機射擊遊戲，支援標準無盡與 Boss Rush 頭目連戰、三選一強化卡流派、黃金運輸機、分裂機、護盾艦與成就圖鑑。">
+    <link rel="stylesheet" href="shooter_game.css?v=5">
     <link rel="stylesheet" href="theme.css">
 </head>
 <body class="tool-page shooter-page">
@@ -26,16 +26,30 @@
         <div id="game-controls">
             <button id="pause-button" type="button" disabled>暫停</button>
             <button id="bomb-button" type="button" disabled>💣 EMP 炸彈 (<span id="bomb-count">1</span>)</button>
+            <button id="trophy-button" type="button">🏆 圖鑑 (0/8)</button>
         </div>
     </header>
 
     <main class="stage-wrap">
         <div class="canvas-shell">
             <canvas id="gameCanvas" aria-label="射擊遊戲畫布" role="img" tabindex="0"></canvas>
+
             <section id="start-screen" class="game-overlay" aria-live="polite">
                 <h2 id="overlay-title">星際攔截任務</h2>
-                <p id="overlay-summary">選擇戰機出擊，迎戰多波敵機與關卡頭目！</p>
+                <p id="overlay-summary">選擇模式與戰機出擊，挑戰多型態頭目並構築強化卡流派！</p>
                 <div id="overlay-stats" class="overlay-stats" hidden></div>
+
+                <div id="mode-selector" class="mode-selector" role="group" aria-label="選擇遊戲模式">
+                    <button type="button" class="mode-option is-selected" data-mode="standard" aria-pressed="true">
+                        <strong>🌌 標準無盡</strong>
+                        <span>經典波次・黃金運輸機・過關抽卡</span>
+                    </button>
+                    <button type="button" class="mode-option" data-mode="boss_rush" aria-pressed="false">
+                        <strong>💀 Boss Rush</strong>
+                        <span>開局 Lv.5 雷射・頭目連戰拼秒數</span>
+                    </button>
+                </div>
+
                 <div id="ship-selector" class="ship-selector" role="group" aria-label="選擇出擊戰機">
                     <button type="button" class="ship-option is-selected" data-ship="falcon" aria-pressed="true">
                         <strong>蒼鷹號</strong>
@@ -50,16 +64,31 @@
                         <span>重裝型・4命+護盾+2彈</span>
                     </button>
                 </div>
+
                 <button id="start-button" type="button">開始出擊</button>
+
                 <div class="legend-grid">
                     <span>⚡ 火力升級（最高 8 段）</span>
                     <span>🛸 伴飛僚機（最多 2 架）</span>
                     <span>🧲 磁力吸取（自動吸寶）</span>
                     <span>🛡️ 能量護盾（抵擋傷害）</span>
                     <span>💣 EMP 炸彈（清屏消彈）</span>
-                    <span>❤️ 修復核心（恢復生命）</span>
+                    <span>🃏 過關三選一強化卡</span>
                 </div>
-                <p class="controls-hint">鍵盤：方向鍵 / WASD 四向移動・空白鍵射擊・B / Shift 炸彈・P 暫停<br>觸控／滑鼠：直接拖曳畫布移動並自動射擊，或使用下方按鈕</p>
+                <p class="controls-hint">鍵盤：方向鍵 / WASD 移動・空白鍵射擊・B / Shift 炸彈・P 暫停<br>觸控／滑鼠：直接拖曳畫布移動並自動射擊，或使用下方按鈕</p>
+            </section>
+
+            <section id="perk-screen" class="game-overlay perk-overlay" hidden aria-live="polite">
+                <h2>🃏 戰術強化三選一</h2>
+                <p id="perk-subtitle">選擇 1 張本局永久強化卡，構築你的戰機流派！</p>
+                <div id="perk-cards" class="perk-cards"></div>
+            </section>
+
+            <section id="trophy-screen" class="game-overlay trophy-overlay" hidden aria-live="polite">
+                <h2>🏆 成就稱號圖鑑</h2>
+                <p id="trophy-meta" class="trophy-meta"></p>
+                <div id="trophy-list" class="trophy-list"></div>
+                <button id="close-trophy-button" type="button">返回</button>
             </section>
         </div>
 
@@ -79,6 +108,6 @@
     </noscript>
     <script src="storage.js"></script>
     <script src="tool-audio.js"></script>
-    <script src="shooter_game.js?v=10" defer></script>
+    <script src="shooter_game.js?v=11" defer></script>
 </body>
 </html>

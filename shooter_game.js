@@ -16,6 +16,11 @@ const ShooterGame = (() => {
     const HIGH_SCORE_KEY = 'shooter_high_score';
     const BEST_WAVE_KEY = 'shooter_best_wave';
     const SELECTED_SHIP_KEY = 'shooter_selected_ship';
+    const SELECTED_MODE_KEY = 'shooter_selected_mode';
+    const ACHIEVEMENTS_KEY = 'shooter_achievements';
+    const BOSS_RUSH_BEST_STAGE_KEY = 'shooter_boss_rush_best_stage';
+    const BOSS_RUSH_BEST_TIME_KEY = 'shooter_boss_rush_best_time_ms';
+    const BOSS_RUSH_CLEAR_TARGET = 5;
 
     const SHIP_SPECS = {
         falcon: {
@@ -51,15 +56,59 @@ const ShooterGame = (() => {
             width: 38, height: 38, hp: 2, speed: 105, points: 40,
             color: '#14b8a6', accent: '#99f6e4', dropChance: 0.28, shootInterval: 1750
         },
+        splitter: {
+            width: 42, height: 38, hp: 3, speed: 112, points: 45,
+            color: '#84cc16', accent: '#d9f99d', dropChance: 0.26
+        },
+        mini: {
+            width: 22, height: 22, hp: 1, speed: 205, points: 15,
+            color: '#a3e635', accent: '#ecfccb', dropChance: 0.08
+        },
         tank: {
             width: 54, height: 46, hp: 5, speed: 70, points: 60,
             color: '#a855f7', accent: '#e9d5ff', dropChance: 0.42, shootInterval: 1950
+        },
+        shielded: {
+            width: 48, height: 44, hp: 3, shieldHp: 3, speed: 84, points: 55,
+            color: '#3b82f6', accent: '#bfdbfe', dropChance: 0.36, shootInterval: 1850
+        },
+        ufo: {
+            width: 58, height: 28, hp: 6, speed: 145, points: 250,
+            color: '#f59e0b', accent: '#fef08a', dropChance: 1.0
         },
         boss: {
             width: 148, height: 86, hp: 42, speed: 95, points: 350,
             color: '#ef4444', accent: '#fbbf24', dropChance: 1.0, shootInterval: 1050
         }
     };
+
+    const BOSS_PATTERNS = [
+        { id: 'fan', name: '烈焰驅逐艦', color: '#ef4444', accent: '#fbbf24', laserIntervalMs: 4400, laserCount: 1 },
+        { id: 'spiral', name: '旋渦星艦', color: '#8b5cf6', accent: '#38bdf8', laserIntervalMs: 4100, laserCount: 1 },
+        { id: 'summoner', name: '母艦司令', color: '#ec4899', accent: '#fde047', laserIntervalMs: 4700, laserCount: 2 }
+    ];
+
+    const PERK_CATALOG = [
+        { id: 'crit', icon: '💥', name: '暴擊核心', desc: '全攻擊 +20% 暴擊率（雙倍傷害）', maxStacks: 3 },
+        { id: 'vampire', icon: '🛡️', name: '擊殺充能', desc: '每擊毀 18 敵機自動回 1 護盾', maxStacks: 3 },
+        { id: 'blast', icon: '🔥', name: '爆裂彈頭', desc: '敵機擊破產生範圍濺射爆炸', maxStacks: 3 },
+        { id: 'wing_laser', icon: '🛸', name: '僚機超頻', desc: '立即獲得 1 僚機，僚機火力 +40%', maxStacks: 3 },
+        { id: 'magnet_core', icon: '🧲', name: '永續磁場', desc: '永久小範圍吸寶，磁力時間 +50%', maxStacks: 2 },
+        { id: 'overclock', icon: '⚙️', name: '射控超頻', desc: '全武器射速與雷射傷害 +15%', maxStacks: 3 },
+        { id: 'bounty', icon: '💎', name: '賞金獵人', desc: '得分 +25%，道具掉落率提升', maxStacks: 3 },
+        { id: 'armor_kit', icon: '❤️', name: '緊急整備', desc: '立即回復 1 生命與 1 EMP 炸彈', maxStacks: 3 }
+    ];
+
+    const ACHIEVEMENTS = [
+        { id: 'first_boss', icon: '👑', name: '頭目獵手', desc: '擊敗第 1 隻關卡頭目' },
+        { id: 'ufo_hunter', icon: '🛸', name: '黃金狙擊手', desc: '擊落 1 架黃金運輸機' },
+        { id: 'combo_30', icon: '🔥', name: '連擊大師', desc: '單局達成 30 連擊' },
+        { id: 'max_weapon', icon: '⚡', name: '光束主宰', desc: '將火力升至滿級 Lv.8' },
+        { id: 'wave_10', icon: '🌌', name: '深空老兵', desc: '標準模式抵達第 10 波' },
+        { id: 'perk_collector', icon: '🃏', name: '流派構築師', desc: '單局裝備 3 張強化卡' },
+        { id: 'no_hit_boss', icon: '🛡️', name: '無傷王牌', desc: '無損血擊敗 1 隻頭目' },
+        { id: 'boss_rush_clear', icon: '💀', name: '頭目連戰霸主', desc: 'Boss Rush 連續擊破 5 隻頭目' }
+    ];
 
     const POWERUP_SPECS = {
         weapon: { label: '⚡', title: '火力升級！', color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.5)' },
@@ -87,23 +136,31 @@ const ShooterGame = (() => {
         };
     }
 
+    function getBossPattern(bossOrder) {
+        const idx = Math.max(0, Math.floor(bossOrder) - 1) % BOSS_PATTERNS.length;
+        return BOSS_PATTERNS[idx];
+    }
+
     function getWaveConfig(wave) {
         const safeWave = Math.max(1, Math.floor(wave));
         const isBossWave = safeWave % 5 === 0;
         const lateWaves = Math.max(0, safeWave - 7);
         const allowedTypes = ['scout'];
         if (safeWave >= 2) allowedTypes.push('zigzag');
-        if (safeWave >= 3) allowedTypes.push('striker');
-        if (safeWave >= 4) allowedTypes.push('tank');
+        if (safeWave >= 3) allowedTypes.push('striker', 'splitter');
+        if (safeWave >= 4) allowedTypes.push('tank', 'shielded');
         const enemySpeedScale = safeWave <= 7
             ? Number((1 + (safeWave - 1) * 0.08).toFixed(4))
             : Number((1.48 + lateWaves * 0.06).toFixed(4));
         const enemyHpScale = Number((1 + lateWaves * 0.15).toFixed(4));
         const bossSpeedScale = Number((1 + lateWaves * 0.04).toFixed(4));
-        const baseBossHp = 38 + Math.floor(safeWave / 5) * 24;
+        const bossOrder = Math.max(1, Math.floor(safeWave / 5));
+        const baseBossHp = 38 + bossOrder * 24;
         return {
             wave: safeWave,
             isBossWave,
+            bossOrder,
+            bossPattern: getBossPattern(bossOrder),
             spawnIntervalMs: Math.max(460, 1280 - (safeWave - 1) * 75),
             maxEnemies: isBossWave ? 4 : Math.min(12, 5 + Math.floor(safeWave * 0.9)),
             enemiesToClear: isBossWave ? 1 : 8 + safeWave * 3,
@@ -113,6 +170,99 @@ const ShooterGame = (() => {
             bossHp: Math.round(baseBossHp * (1 + lateWaves * 0.12)),
             allowedTypes
         };
+    }
+
+    function getBossRushConfig(stage) {
+        const safeStage = Math.max(1, Math.floor(stage));
+        const bossPattern = getBossPattern(safeStage);
+        return {
+            wave: safeStage,
+            isBossWave: true,
+            bossOrder: safeStage,
+            bossPattern,
+            spawnIntervalMs: Math.max(1400, 2600 - safeStage * 160),
+            maxEnemies: Math.min(5, 2 + Math.floor(safeStage / 2)),
+            enemiesToClear: 1,
+            enemySpeedScale: Number((1.15 + (safeStage - 1) * 0.1).toFixed(4)),
+            enemyHpScale: Number((1 + (safeStage - 1) * 0.18).toFixed(4)),
+            bossSpeedScale: Number((1.05 + (safeStage - 1) * 0.09).toFixed(4)),
+            bossHp: Math.round(68 + (safeStage - 1) * 34),
+            allowedTypes: ['scout', 'zigzag', 'splitter']
+        };
+    }
+
+    function rollPerkChoices(activePerks = {}, count = 3, rng = Math.random) {
+        const eligible = PERK_CATALOG.filter(perk => (activePerks[perk.id] || 0) < perk.maxStacks);
+        const pool = [...eligible];
+        const picked = [];
+        while (picked.length < count && pool.length > 0) {
+            const idx = Math.floor(rng() * pool.length);
+            picked.push(pool.splice(idx, 1)[0]);
+        }
+        return picked;
+    }
+
+    function applyPerk(state, perkId) {
+        const perk = PERK_CATALOG.find(item => item.id === perkId);
+        if (!perk) return { applied: false, text: '' };
+        if (!state.perks) state.perks = {};
+        const current = state.perks[perkId] || 0;
+        if (current >= perk.maxStacks) return { applied: false, text: '' };
+        state.perks[perkId] = current + 1;
+
+        if (perkId === 'armor_kit') {
+            state.lives = Math.min(MAX_LIVES, (state.lives || 0) + 1);
+            state.bombs = Math.min(MAX_BOMBS, (state.bombs || 0) + 1);
+        } else if (perkId === 'wing_laser') {
+            state.wingmen = Math.min(MAX_WINGMEN, (state.wingmen || 0) + 1);
+        }
+        return { applied: true, perk, stacks: state.perks[perkId], text: `${perk.icon} ${perk.name} Lv.${state.perks[perkId]}` };
+    }
+
+    function applyDamageToEnemy(enemy, damage) {
+        let remaining = damage;
+        let shieldAbsorbed = 0;
+        if (enemy.shieldHp && enemy.shieldHp > 0) {
+            shieldAbsorbed = Math.min(enemy.shieldHp, remaining);
+            enemy.shieldHp = Math.max(0, Number((enemy.shieldHp - shieldAbsorbed).toFixed(3)));
+            remaining = Math.max(0, remaining - shieldAbsorbed);
+        }
+        if (remaining > 0) {
+            enemy.hp -= remaining;
+        }
+        return { shieldAbsorbed, hullDamage: remaining, shieldBroken: shieldAbsorbed > 0 && enemy.shieldHp <= 0 };
+    }
+
+    function evaluateAchievements(runStats, unlockedSet = new Set()) {
+        const newlyUnlocked = [];
+        const checks = {
+            first_boss: (runStats.bossesDefeated || 0) >= 1,
+            ufo_hunter: (runStats.ufoKills || 0) >= 1,
+            combo_30: (runStats.maxCombo || 0) >= 30,
+            max_weapon: (runStats.maxWeaponLevel || 1) >= MAX_WEAPON_LEVEL,
+            wave_10: runStats.mode === 'standard' && (runStats.wave || 1) >= 10,
+            perk_collector: (runStats.perkCount || 0) >= 3,
+            no_hit_boss: Boolean(runStats.noHitBoss),
+            boss_rush_clear: runStats.mode === 'boss_rush' && (runStats.bossesDefeated || 0) >= BOSS_RUSH_CLEAR_TARGET
+        };
+        for (const ach of ACHIEVEMENTS) {
+            if (!unlockedSet.has(ach.id) && checks[ach.id]) {
+                unlockedSet.add(ach.id);
+                newlyUnlocked.push(ach);
+            }
+        }
+        return newlyUnlocked;
+    }
+
+    function getAceTitle(runStats) {
+        if (runStats.mode === 'boss_rush' && (runStats.bossesDefeated || 0) >= BOSS_RUSH_CLEAR_TARGET) return '💀 頭目連戰霸主';
+        if (runStats.noHitBoss) return '🛡️ 無傷王牌';
+        if ((runStats.maxWeaponLevel || 1) >= MAX_WEAPON_LEVEL) return '⚡ 光束主宰';
+        if ((runStats.maxCombo || 0) >= 30) return '🔥 彈幕連擊王';
+        if ((runStats.ufoKills || 0) >= 1) return '🛸 黃金獵人';
+        if ((runStats.bossesDefeated || 0) >= 2) return '👑 星海破陣者';
+        if ((runStats.wave || 1) >= 8) return '🌌 深空先鋒';
+        return '🚀 星際飛官';
     }
 
     function calculateKillScore(basePoints, combo) {
@@ -183,7 +333,9 @@ const ShooterGame = (() => {
             return { text: '僚機滿編 +80', bonusScore: 80 };
         }
         if (type === 'magnet') {
-            state.magnetTimer = Math.min(MAGNET_DURATION_MS * 1.5, (state.magnetTimer || 0) + MAGNET_DURATION_MS);
+            const coreStacks = state.perks?.magnet_core || 0;
+            const bonusMs = MAGNET_DURATION_MS * (1 + coreStacks * 0.5);
+            state.magnetTimer = Math.min(bonusMs * 1.5, (state.magnetTimer || 0) + bonusMs);
             return { text: '🧲 磁力吸取啟動！', bonusScore: 25 };
         }
         return { text: '+20', bonusScore: 20 };
@@ -390,6 +542,14 @@ const ShooterGame = (() => {
         const overlayTitle = document.getElementById('overlay-title');
         const overlaySummary = document.getElementById('overlay-summary');
         const overlayStats = document.getElementById('overlay-stats');
+        const perkScreen = document.getElementById('perk-screen');
+        const perkCardsEl = document.getElementById('perk-cards');
+        const perkSubtitleEl = document.getElementById('perk-subtitle');
+        const trophyScreen = document.getElementById('trophy-screen');
+        const trophyListEl = document.getElementById('trophy-list');
+        const trophyMetaEl = document.getElementById('trophy-meta');
+        const trophyBtn = document.getElementById('trophy-button');
+        const closeTrophyBtn = document.getElementById('close-trophy-button');
         const startBtn = document.getElementById('start-button');
         const pauseBtn = document.getElementById('pause-button');
         const bombBtn = document.getElementById('bomb-button');
@@ -414,13 +574,24 @@ const ShooterGame = (() => {
 
         let highScore = Number(window.toolStorage?.get(HIGH_SCORE_KEY)) || 0;
         let bestWave = Number(window.toolStorage?.get(BEST_WAVE_KEY)) || 1;
+        let bossRushBestStage = Number(window.toolStorage?.get(BOSS_RUSH_BEST_STAGE_KEY)) || 0;
+        let bossRushBestTimeMs = Number(window.toolStorage?.get(BOSS_RUSH_BEST_TIME_KEY)) || 0;
         if (!Number.isFinite(highScore) || highScore < 0) highScore = 0;
         if (!Number.isFinite(bestWave) || bestWave < 1) bestWave = 1;
+        if (!Number.isFinite(bossRushBestStage) || bossRushBestStage < 0) bossRushBestStage = 0;
+        if (!Number.isFinite(bossRushBestTimeMs) || bossRushBestTimeMs < 0) bossRushBestTimeMs = 0;
+
         const savedShip = window.toolStorage?.get(SELECTED_SHIP_KEY);
         let selectedShipId = SHIP_SPECS[savedShip] ? savedShip : 'falcon';
+        const savedMode = window.toolStorage?.get(SELECTED_MODE_KEY);
+        let selectedMode = savedMode === 'boss_rush' ? 'boss_rush' : 'standard';
+
+        const savedAchRaw = window.toolStorage?.getJSON(ACHIEVEMENTS_KEY);
+        const unlockedAchievements = new Set(Array.isArray(savedAchRaw) ? savedAchRaw : []);
 
         const state = {
             shipId: selectedShipId,
+            mode: selectedMode,
             score: 0,
             lives: getShipSpec(selectedShipId).lives,
             shield: getShipSpec(selectedShipId).shield,
@@ -428,23 +599,38 @@ const ShooterGame = (() => {
             wingmen: 0,
             magnetTimer: 0,
             weaponLevel: 1,
+            maxWeaponLevel: 1,
             wave: 1,
             waveKills: 0,
+            totalKills: 0,
+            vampireCounter: 0,
             bossSpawned: false,
+            bossesDefeated: 0,
+            bossDamagedThisFight: false,
+            noHitBoss: false,
+            ufoKills: 0,
+            perks: {},
+            perkCount: 0,
+            runElapsedMs: 0,
+            bossRushCleared: false,
             combo: 0,
             maxCombo: 0,
             comboTimer: 0,
             invulnTimer: 0,
             isRunning: false,
             isPaused: false,
+            isChoosingPerk: false,
             isGameOver: false,
             shakeTimer: 0,
             shakeIntensity: 0,
             bannerText: '',
             bannerSub: '',
             bannerTimer: 0,
+            toastText: '',
+            toastTimer: 0,
             fireCooldown: 0,
-            spawnTimer: 0
+            spawnTimer: 0,
+            ufoTimer: 22000
         };
 
         const player = {
@@ -464,6 +650,7 @@ const ShooterGame = (() => {
         let bullets = [];
         let activeBeams = new Map();
         let fadingBeams = [];
+        let bossLasers = [];
         let laserSoundCooldown = 0;
         let homingCooldown = 0;
         let megaAim = null;
@@ -479,6 +666,130 @@ const ShooterGame = (() => {
         let pointerTarget = { x: player.x + player.width / 2, y: player.y + player.height / 2 };
         let lastFrameTime = performance.now();
 
+        function formatDuration(ms) {
+            if (!ms || ms <= 0) return '--';
+            const totalSec = Math.floor(ms / 1000);
+            const mins = Math.floor(totalSec / 60);
+            const secs = totalSec % 60;
+            const tenths = Math.floor((ms % 1000) / 100);
+            return mins > 0 ? `${mins}:${String(secs).padStart(2, '0')}.${tenths}` : `${secs}.${tenths}s`;
+        }
+
+        function getCurrentWaveCfg() {
+            return state.mode === 'boss_rush' ? getBossRushConfig(state.wave) : getWaveConfig(state.wave);
+        }
+
+        function checkRunAchievements() {
+            const newly = evaluateAchievements(state, unlockedAchievements);
+            if (newly.length > 0) {
+                window.toolStorage?.set(ACHIEVEMENTS_KEY, JSON.stringify([...unlockedAchievements]));
+                const first = newly[0];
+                state.toastText = `🏆 成就解鎖：${first.icon} ${first.name}`;
+                state.toastTimer = 3200;
+                window.toolAudio?.win();
+                updateTrophyBadge();
+            }
+        }
+
+        function updateTrophyBadge() {
+            if (trophyBtn) {
+                trophyBtn.textContent = `🏆 圖鑑 (${unlockedAchievements.size}/${ACHIEVEMENTS.length})`;
+            }
+        }
+
+        function renderTrophyScreen() {
+            if (!trophyListEl || !trophyMetaEl) return;
+            const rushRecord = bossRushBestTimeMs > 0
+                ? `Boss Rush 5 連戰最快：${formatDuration(bossRushBestTimeMs)}`
+                : bossRushBestStage > 0
+                    ? `Boss Rush 最高擊破：${bossRushBestStage} 隻頭目`
+                    : 'Boss Rush：尚未挑戰';
+            trophyMetaEl.textContent = `標準最高第 ${bestWave} 波・${rushRecord}`;
+            trophyListEl.innerHTML = '';
+            for (const ach of ACHIEVEMENTS) {
+                const unlocked = unlockedAchievements.has(ach.id);
+                const item = document.createElement('div');
+                item.className = `trophy-item${unlocked ? ' is-unlocked' : ''}`;
+                const icon = document.createElement('span');
+                icon.className = 'trophy-icon';
+                icon.textContent = unlocked ? ach.icon : '🔒';
+                const textWrap = document.createElement('div');
+                const title = document.createElement('strong');
+                title.textContent = ach.name;
+                const desc = document.createElement('small');
+                desc.textContent = ach.desc;
+                textWrap.append(title, desc);
+                item.append(icon, textWrap);
+                trophyListEl.append(item);
+            }
+        }
+
+        function openPerkDraft(reasonText) {
+            const choices = rollPerkChoices(state.perks, 3);
+            if (choices.length === 0 || !perkScreen || !perkCardsEl) {
+                startNextWave();
+                return;
+            }
+            state.isChoosingPerk = true;
+            pointerActive = false;
+            keys = {};
+            enemyBullets = [];
+            bossLasers = [];
+            if (perkSubtitleEl) perkSubtitleEl.textContent = reasonText || '選擇 1 張本局永久強化卡，構築你的戰機流派！';
+            perkCardsEl.innerHTML = '';
+            for (const perk of choices) {
+                const nextLv = (state.perks[perk.id] || 0) + 1;
+                const card = document.createElement('button');
+                card.type = 'button';
+                card.className = 'perk-card';
+                const badge = document.createElement('span');
+                badge.className = 'perk-icon';
+                badge.textContent = perk.icon;
+                const title = document.createElement('strong');
+                title.textContent = `${perk.name} Lv.${nextLv}`;
+                const desc = document.createElement('small');
+                desc.textContent = perk.desc;
+                card.append(badge, title, desc);
+                card.addEventListener('click', () => {
+                    const res = applyPerk(state, perk.id);
+                    if (res.applied) {
+                        state.perkCount += 1;
+                        addFloatingText(player.x + player.width / 2, player.y - 14, res.text, '#fde047');
+                        window.toolAudio?.win();
+                        checkRunAchievements();
+                    }
+                    state.isChoosingPerk = false;
+                    perkScreen.hidden = true;
+                    startNextWave();
+                });
+                perkCardsEl.append(card);
+            }
+            perkScreen.hidden = false;
+            updateHud();
+        }
+
+        const modeButtons = [...document.querySelectorAll('.mode-option')];
+        function selectMode(modeId) {
+            selectedMode = modeId === 'boss_rush' ? 'boss_rush' : 'standard';
+            state.mode = selectedMode;
+            window.toolStorage?.set(SELECTED_MODE_KEY, selectedMode);
+            for (const btn of modeButtons) {
+                const active = btn.dataset.mode === selectedMode;
+                btn.classList.toggle('is-selected', active);
+                btn.setAttribute('aria-pressed', String(active));
+            }
+            if (!state.isRunning) {
+                const spec = getShipSpec(selectedShipId);
+                state.weaponLevel = selectedMode === 'boss_rush' ? 5 : 1;
+                state.shield = selectedMode === 'boss_rush' ? Math.max(1, spec.shield) : spec.shield;
+                state.bombs = selectedMode === 'boss_rush' ? Math.max(2, spec.bombs) : spec.bombs;
+            }
+            updateHud();
+        }
+        for (const btn of modeButtons) {
+            btn.addEventListener('click', () => selectMode(btn.dataset.mode));
+        }
+
         const shipButtons = [...document.querySelectorAll('.ship-option')];
         function selectShip(shipId) {
             if (!SHIP_SPECS[shipId]) return;
@@ -489,8 +800,8 @@ const ShooterGame = (() => {
                 const spec = getShipSpec(shipId);
                 player.speed = spec.speed;
                 state.lives = spec.lives;
-                state.shield = spec.shield;
-                state.bombs = spec.bombs;
+                state.shield = selectedMode === 'boss_rush' ? Math.max(1, spec.shield) : spec.shield;
+                state.bombs = selectedMode === 'boss_rush' ? Math.max(2, spec.bombs) : spec.bombs;
             }
             for (const btn of shipButtons) {
                 const active = btn.dataset.ship === shipId;
@@ -503,20 +814,34 @@ const ShooterGame = (() => {
             btn.addEventListener('click', () => selectShip(btn.dataset.ship));
         }
 
+        if (trophyBtn && trophyScreen && closeTrophyBtn) {
+            trophyBtn.addEventListener('click', () => {
+                renderTrophyScreen();
+                trophyScreen.hidden = false;
+                if (state.isRunning && !state.isPaused && !state.isChoosingPerk) togglePause();
+            });
+            closeTrophyBtn.addEventListener('click', () => {
+                trophyScreen.hidden = true;
+            });
+        }
+
         function updateHud() {
             scoreEl.innerHTML = `分數 <strong>${state.score.toLocaleString('zh-TW')}</strong>`;
             highScoreEl.innerHTML = `最高 <strong>${highScore.toLocaleString('zh-TW')}</strong>`;
-            waveEl.innerHTML = `波次 <strong>${state.wave}</strong>`;
+            waveEl.innerHTML = state.mode === 'boss_rush'
+                ? `頭目 <strong>#${state.wave}</strong>`
+                : `波次 <strong>${state.wave}</strong>`;
             const badges = [];
             if (state.shield > 0) badges.push(`🛡️${state.shield > 1 ? '×' + state.shield : ''}`);
             if (state.wingmen > 0) badges.push(`🛸×${state.wingmen}`);
             if (state.magnetTimer > 0) badges.push(`🧲${Math.ceil(state.magnetTimer / 1000)}s`);
+            if (state.perkCount > 0) badges.push(`🃏×${state.perkCount}`);
             const extra = badges.length > 0 ? ` ${badges.join(' ')}` : '';
             weaponEl.innerHTML = `火力 <strong>Lv.${state.weaponLevel}${extra}</strong>`;
             const hearts = state.lives > 0 ? '❤️'.repeat(state.lives) : '💀';
             livesEl.innerHTML = `生命 <strong>${hearts}</strong>`;
             bombCountEl.textContent = String(state.bombs);
-            bombBtn.disabled = !state.isRunning || state.isPaused || state.isGameOver || state.bombs <= 0;
+            bombBtn.disabled = !state.isRunning || state.isPaused || state.isChoosingPerk || state.isGameOver || state.bombs <= 0;
         }
 
         function setBanner(text, sub = '', duration = 2000) {
@@ -554,8 +879,22 @@ const ShooterGame = (() => {
             floatingTexts.push({ x, y, text, color, life: 950, maxLife: 950 });
         }
 
+        let pendingEnemies = [];
+
+        function queuePowerUpDrop(x, y, type) {
+            powerUps.push({
+                x: Math.max(16, Math.min(GAME_WIDTH - 46, x - 15)),
+                y: Math.max(16, y - 15),
+                width: 30,
+                height: 30,
+                vy: 105,
+                type,
+                phase: Math.random() * Math.PI * 2
+            });
+        }
+
         function triggerEmpBomb() {
-            if (!state.isRunning || state.isPaused || state.isGameOver || state.bombs <= 0) return;
+            if (!state.isRunning || state.isPaused || state.isChoosingPerk || state.isGameOver || state.bombs <= 0) return;
             state.bombs -= 1;
             const cx = player.x + player.width / 2;
             const cy = player.y + player.height / 2;
@@ -563,12 +902,13 @@ const ShooterGame = (() => {
             spawnParticles(cx, cy, '#fbbf24', 28, 1.5);
             addShake(11, 340);
             enemyBullets = [];
+            bossLasers = [];
             window.toolAudio?.win();
 
             const survivors = [];
             for (const enemy of enemies) {
-                const dmg = enemy.type === 'boss' ? 14 : 99;
-                enemy.hp -= dmg;
+                const dmg = enemy.type === 'boss' ? 18 : 99;
+                applyDamageToEnemy(enemy, dmg);
                 enemy.hitFlash = 140;
                 if (enemy.hp <= 0) {
                     handleEnemyDestroyed(enemy);
@@ -576,7 +916,8 @@ const ShooterGame = (() => {
                     survivors.push(enemy);
                 }
             }
-            enemies = survivors;
+            enemies = survivors.concat(pendingEnemies);
+            pendingEnemies = [];
             addFloatingText(cx, cy - 30, '⚡ EMP 清屏！', '#fde047');
             updateHud();
         }
@@ -585,60 +926,151 @@ const ShooterGame = (() => {
             const cx = enemy.x + enemy.width / 2;
             const cy = enemy.y + enemy.height / 2;
             state.combo += 1;
+            state.totalKills += 1;
             state.maxCombo = Math.max(state.maxCombo, state.combo);
             state.comboTimer = getShipSpec(state.shipId).comboWindowMs;
 
-            const { points, multiplier } = calculateKillScore(enemy.points, state.combo - 1);
+            const bountyStacks = state.perks.bounty || 0;
+            const { points: rawPoints, multiplier } = calculateKillScore(enemy.points, state.combo - 1);
+            const points = Math.round(rawPoints * (1 + bountyStacks * 0.25));
             state.score += points;
             if (state.score > highScore) {
                 highScore = state.score;
                 window.toolStorage?.set(HIGH_SCORE_KEY, String(highScore));
             }
 
+            // Vampire shield perk: recharge 1 shield every N kills
+            const vampStacks = state.perks.vampire || 0;
+            if (vampStacks > 0) {
+                state.vampireCounter += 1;
+                const threshold = Math.max(8, 18 - (vampStacks - 1) * 4);
+                if (state.vampireCounter >= threshold) {
+                    state.vampireCounter = 0;
+                    if (state.shield < 2) {
+                        state.shield += 1;
+                        addFloatingText(player.x + player.width / 2, player.y - 16, '🛡️ 擊殺充能！', '#22d3ee');
+                    }
+                }
+            }
+
+            // Blast perk: splash explosion damages nearby enemies
+            const blastStacks = state.perks.blast || 0;
+            if (blastStacks > 0 && enemy.type !== 'mini') {
+                const blastRadius = 72 + blastStacks * 22;
+                const blastDmg = 1.4 * blastStacks;
+                spawnRing(cx, cy, blastRadius, '#fb923c', 260);
+                for (const other of enemies) {
+                    if (other === enemy || other.hp <= 0) continue;
+                    const ox = other.x + other.width / 2;
+                    const oy = other.y + other.height / 2;
+                    if (Math.hypot(ox - cx, oy - cy) <= blastRadius) {
+                        applyDamageToEnemy(other, blastDmg);
+                        other.hitFlash = 80;
+                    }
+                }
+            }
+
             const isBoss = enemy.type === 'boss';
-            spawnParticles(cx, cy, enemy.color, isBoss ? 48 : 16, isBoss ? 1.6 : 1);
+            const isUfo = enemy.type === 'ufo';
+            spawnParticles(cx, cy, enemy.color, isBoss ? 48 : isUfo ? 30 : 16, isBoss ? 1.6 : 1);
             spawnParticles(cx, cy, enemy.accent, isBoss ? 24 : 8, isBoss ? 1.3 : 0.8);
-            spawnRing(cx, cy, isBoss ? 150 : 42, enemy.accent, isBoss ? 520 : 280);
+            spawnRing(cx, cy, isBoss ? 150 : isUfo ? 80 : 42, enemy.accent, isBoss ? 520 : 280);
+
             if (isBoss) {
+                bossLasers = [];
+                state.bossesDefeated += 1;
+                if (!state.bossDamagedThisFight) state.noHitBoss = true;
+                if (state.mode === 'boss_rush') {
+                    if (state.bossesDefeated > bossRushBestStage) {
+                        bossRushBestStage = state.bossesDefeated;
+                        window.toolStorage?.set(BOSS_RUSH_BEST_STAGE_KEY, String(bossRushBestStage));
+                    }
+                    if (state.bossesDefeated === BOSS_RUSH_CLEAR_TARGET && !state.bossRushCleared) {
+                        state.bossRushCleared = true;
+                        if (bossRushBestTimeMs === 0 || state.runElapsedMs < bossRushBestTimeMs) {
+                            bossRushBestTimeMs = Math.round(state.runElapsedMs);
+                            window.toolStorage?.set(BOSS_RUSH_BEST_TIME_KEY, String(bossRushBestTimeMs));
+                        }
+                        setBanner('🏆 BOSS RUSH 5 連戰制霸！', `耗時 ${formatDuration(state.runElapsedMs)}，繼續挑戰無盡頭目！`, 3000);
+                    }
+                }
                 addShake(12, 420);
                 window.toolAudio?.win();
                 addFloatingText(cx, cy - 10, `BOSS 擊破！+${points}`, '#fbbf24');
+            } else if (isUfo) {
+                state.ufoKills += 1;
+                addShake(7, 240);
+                window.toolAudio?.win();
+                addFloatingText(cx, cy - 8, `🛸 黃金運輸機擊破！+${points}`, '#fde047');
+                queuePowerUpDrop(cx - 20, cy, state.weaponLevel < MAX_WEAPON_LEVEL ? 'weapon' : 'wingman');
+                queuePowerUpDrop(cx + 20, cy, state.shield < 2 ? 'shield' : 'magnet');
             } else {
                 const comboSuffix = multiplier > 1 ? ` (x${multiplier})` : '';
                 addFloatingText(cx, cy, `+${points}${comboSuffix}`, multiplier > 1 ? '#fde047' : '#f8fafc');
             }
 
-            if (Math.random() < enemy.dropChance) {
-                const pType = choosePowerUpType(state);
-                powerUps.push({
-                    x: cx - 15,
-                    y: cy - 15,
-                    width: 30,
-                    height: 30,
-                    vy: 105,
-                    type: pType,
-                    phase: Math.random() * Math.PI * 2
-                });
+            // Splitter spawns 2 fast mini-drones upon destruction
+            if (enemy.type === 'splitter') {
+                const miniSpec = ENEMY_SPECS.mini;
+                const cfg = getCurrentWaveCfg();
+                for (const vx of [-115, 115]) {
+                    pendingEnemies.push({
+                        id: nextEnemyId++,
+                        type: 'mini',
+                        x: cx - miniSpec.width / 2,
+                        originX: cx - miniSpec.width / 2,
+                        y: cy - miniSpec.height / 2,
+                        width: miniSpec.width,
+                        height: miniSpec.height,
+                        hp: Number((miniSpec.hp * cfg.enemyHpScale).toFixed(2)),
+                        maxHp: Number((miniSpec.hp * cfg.enemyHpScale).toFixed(2)),
+                        vx,
+                        speed: miniSpec.speed * cfg.enemySpeedScale,
+                        points: miniSpec.points,
+                        color: miniSpec.color,
+                        accent: miniSpec.accent,
+                        dropChance: miniSpec.dropChance,
+                        shootTimer: Infinity,
+                        shootInterval: Infinity,
+                        phase: Math.random() * Math.PI * 2,
+                        hitFlash: 0
+                    });
+                }
             }
 
-            state.waveKills += 1;
-            const cfg = getWaveConfig(state.wave);
-            if ((cfg.isBossWave && isBoss) || (!cfg.isBossWave && state.waveKills >= cfg.enemiesToClear)) {
-                advanceWave();
+            const effectiveDropChance = Math.min(1, enemy.dropChance + bountyStacks * 0.08);
+            if (!isUfo && Math.random() < effectiveDropChance) {
+                queuePowerUpDrop(cx, cy, choosePowerUpType(state));
+            }
+
+            checkRunAchievements();
+
+            if (!isUfo) {
+                state.waveKills += 1;
+                const cfg = getCurrentWaveCfg();
+                if ((cfg.isBossWave && isBoss) || (!cfg.isBossWave && state.waveKills >= cfg.enemiesToClear)) {
+                    advanceWave();
+                }
             }
         }
 
-        function advanceWave() {
+        function startNextWave() {
             state.wave += 1;
             state.waveKills = 0;
             state.bossSpawned = false;
-            if (state.wave > bestWave) {
+            state.bossDamagedThisFight = false;
+            if (state.mode === 'standard' && state.wave > bestWave) {
                 bestWave = state.wave;
                 window.toolStorage?.set(BEST_WAVE_KEY, String(bestWave));
             }
-            const nextCfg = getWaveConfig(state.wave);
+            checkRunAchievements();
+            const nextCfg = getCurrentWaveCfg();
             if (nextCfg.isBossWave) {
-                setBanner(`⚠️ WAVE ${state.wave} BOSS 來襲！`, '小心頭目彈幕，善用 EMP 炸彈！', 2600);
+                const bName = nextCfg.bossPattern.name;
+                const label = state.mode === 'boss_rush'
+                    ? `💀 BOSS #${state.wave}・${bName}`
+                    : `⚠️ WAVE ${state.wave}・${bName}來襲！`;
+                setBanner(label, '留心紅線預警雷射與多型態彈幕！', 2600);
                 window.toolAudio?.start();
             } else {
                 setBanner(`WAVE ${state.wave}`, '敵軍編隊加速逼近！', 1800);
@@ -646,15 +1078,63 @@ const ShooterGame = (() => {
             updateHud();
         }
 
+        function advanceWave() {
+            const completedWave = state.wave;
+            const shouldDraftPerk = state.mode === 'boss_rush'
+                || completedWave === 3
+                || completedWave % 5 === 0;
+            if (shouldDraftPerk) {
+                const reason = state.mode === 'boss_rush'
+                    ? `擊破頭目 #${completedWave}！挑 1 張強化卡迎戰下一位頭目`
+                    : `突破第 ${completedWave} 波！挑 1 張本局永久強化卡`;
+                openPerkDraft(reason);
+                return;
+            }
+            startNextWave();
+        }
+
         let nextEnemyId = 1;
+
+        function spawnBonusUfo() {
+            const spec = ENEMY_SPECS.ufo;
+            const cfg = getCurrentWaveCfg();
+            const fromLeft = Math.random() < 0.5;
+            const scaledHp = Number((spec.hp * Math.max(1, cfg.enemyHpScale * 0.85)).toFixed(1));
+            enemies.push({
+                id: nextEnemyId++,
+                type: 'ufo',
+                x: fromLeft ? -spec.width - 10 : GAME_WIDTH + 10,
+                originX: 0,
+                y: 66 + Math.random() * 52,
+                width: spec.width,
+                height: spec.height,
+                hp: scaledHp,
+                maxHp: scaledHp,
+                vx: fromLeft ? spec.speed : -spec.speed,
+                speed: 0,
+                points: spec.points + state.wave * 25,
+                color: spec.color,
+                accent: spec.accent,
+                dropChance: spec.dropChance,
+                shootTimer: Infinity,
+                shootInterval: Infinity,
+                phase: 0,
+                hitFlash: 0
+            });
+            addFloatingText(GAME_WIDTH / 2, 92, '🛸 黃金運輸機出現！快擊落！', '#fde047');
+        }
 
         function spawnEnemy(cfg) {
             if (cfg.isBossWave) {
                 if (!state.bossSpawned) {
                     const spec = ENEMY_SPECS.boss;
+                    const pattern = cfg.bossPattern || getBossPattern(cfg.bossOrder || 1);
+                    state.bossDamagedThisFight = false;
                     enemies.push({
                         id: nextEnemyId++,
                         type: 'boss',
+                        pattern: pattern.id,
+                        bossName: pattern.name,
                         x: (GAME_WIDTH - spec.width) / 2,
                         y: -spec.height - 10,
                         targetY: 54,
@@ -664,12 +1144,16 @@ const ShooterGame = (() => {
                         maxHp: cfg.bossHp,
                         speed: spec.speed * cfg.bossSpeedScale,
                         dir: 1,
-                        points: spec.points + state.wave * 20,
-                        color: spec.color,
-                        accent: spec.accent,
+                        points: spec.points + state.wave * 25,
+                        color: pattern.color,
+                        accent: pattern.accent,
                         dropChance: spec.dropChance,
-                        shootTimer: 1200,
-                        shootInterval: Math.max(700, spec.shootInterval - state.wave * 20),
+                        shootTimer: 1100,
+                        shootInterval: Math.max(680, spec.shootInterval - state.wave * 20),
+                        laserTimer: pattern.laserIntervalMs,
+                        laserInterval: pattern.laserIntervalMs,
+                        laserCount: pattern.laserCount,
+                        spiralAngle: 0,
                         phase: 0,
                         hitFlash: 0
                     });
@@ -686,6 +1170,7 @@ const ShooterGame = (() => {
             const margin = 24;
             const x = margin + Math.random() * (GAME_WIDTH - spec.width - margin * 2);
             const scaledHp = Number((spec.hp * cfg.enemyHpScale).toFixed(2));
+            const scaledShield = spec.shieldHp ? Number((spec.shieldHp * cfg.enemyHpScale).toFixed(2)) : 0;
             enemies.push({
                 id: nextEnemyId++,
                 type,
@@ -696,6 +1181,8 @@ const ShooterGame = (() => {
                 height: spec.height,
                 hp: scaledHp,
                 maxHp: scaledHp,
+                shieldHp: scaledShield,
+                maxShieldHp: scaledShield,
                 speed: spec.speed * cfg.enemySpeedScale * (0.9 + Math.random() * 0.25),
                 points: spec.points,
                 color: spec.color,
@@ -708,6 +1195,28 @@ const ShooterGame = (() => {
             });
         }
 
+        function fireBossLaser(boss) {
+            const count = boss.hp < boss.maxHp * 0.5 ? Math.min(2, (boss.laserCount || 1) + 1) : (boss.laserCount || 1);
+            const offsets = count === 1 ? [0] : [-44, 44];
+            const bx = boss.x + boss.width / 2;
+            const by = boss.y + boss.height - 6;
+            for (const ox of offsets) {
+                bossLasers.push({
+                    bossId: boss.id,
+                    ox,
+                    x: bx + ox,
+                    y: by,
+                    width: 24,
+                    phase: 'charge',
+                    timer: 1100,
+                    maxCharge: 1100,
+                    fireDuration: 720,
+                    locked: false
+                });
+            }
+            window.toolAudio?.tick();
+        }
+
         function fireEnemyWeapon(enemy) {
             const cx = enemy.x + enemy.width / 2;
             const cy = enemy.y + enemy.height;
@@ -715,7 +1224,62 @@ const ShooterGame = (() => {
             const py = player.y + player.height / 2;
 
             if (enemy.type === 'boss') {
-                const volley = enemy.hp < enemy.maxHp * 0.5 ? 5 : 3;
+                const enraged = enemy.hp < enemy.maxHp * 0.5;
+                if (enemy.pattern === 'spiral') {
+                    const arms = enraged ? 8 : 6;
+                    enemy.spiralAngle = (enemy.spiralAngle || 0) + 0.34;
+                    const speed = enraged ? 235 : 205;
+                    for (let i = 0; i < arms; i++) {
+                        const angle = enemy.spiralAngle + (i * Math.PI * 2) / arms;
+                        enemyBullets.push({
+                            x: cx - 5, y: cy - 12, width: 10, height: 10,
+                            vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+                            color: '#a78bfa'
+                        });
+                    }
+                    return;
+                }
+                if (enemy.pattern === 'summoner') {
+                    const baseAngle = Math.atan2(py - cy, px - cx);
+                    const spread = enraged ? [-0.3, -0.1, 0.1, 0.3] : [-0.16, 0.16];
+                    for (const off of spread) {
+                        enemyBullets.push({
+                            x: cx - 5, y: cy - 8, width: 10, height: 10,
+                            vx: Math.cos(baseAngle + off) * 265, vy: Math.sin(baseAngle + off) * 265,
+                            color: '#f472b6'
+                        });
+                    }
+                    if (enemies.length < 5) {
+                        const miniSpec = ENEMY_SPECS.mini;
+                        const cfg = getCurrentWaveCfg();
+                        for (const side of [-48, 48]) {
+                            pendingEnemies.push({
+                                id: nextEnemyId++,
+                                type: 'mini',
+                                x: cx + side - miniSpec.width / 2,
+                                originX: cx + side - miniSpec.width / 2,
+                                y: cy - 10,
+                                width: miniSpec.width,
+                                height: miniSpec.height,
+                                hp: Number((miniSpec.hp * cfg.enemyHpScale).toFixed(2)),
+                                maxHp: Number((miniSpec.hp * cfg.enemyHpScale).toFixed(2)),
+                                vx: side * 1.1,
+                                speed: miniSpec.speed * 0.9,
+                                points: miniSpec.points,
+                                color: '#f472b6',
+                                accent: '#fbcfe8',
+                                dropChance: 0.08,
+                                shootTimer: Infinity,
+                                shootInterval: Infinity,
+                                phase: 0,
+                                hitFlash: 0
+                            });
+                        }
+                    }
+                    return;
+                }
+                // Default 'fan' pattern
+                const volley = enraged ? 5 : 3;
                 const spread = 0.22;
                 const baseAngle = Math.atan2(py - cy, px - cx);
                 for (let i = 0; i < volley; i++) {
@@ -739,6 +1303,16 @@ const ShooterGame = (() => {
                     vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
                     color: '#2dd4bf'
                 });
+                return;
+            }
+
+            if (enemy.type === 'shielded') {
+                for (const ox of [-12, 12]) {
+                    enemyBullets.push({
+                        x: cx + ox - 4, y: cy - 4, width: 8, height: 8,
+                        vx: 0, vy: 255, color: '#60a5fa'
+                    });
+                }
                 return;
             }
 
@@ -766,8 +1340,10 @@ const ShooterGame = (() => {
             const dtSec = dtMs / 1000;
             updateStars(dtSec);
 
-            if (!state.isRunning || state.isPaused || state.isGameOver) return;
+            if (state.toastTimer > 0) state.toastTimer = Math.max(0, state.toastTimer - dtMs);
+            if (!state.isRunning || state.isPaused || state.isChoosingPerk || state.isGameOver) return;
 
+            state.runElapsedMs += dtMs;
             if (state.invulnTimer > 0) state.invulnTimer = Math.max(0, state.invulnTimer - dtMs);
             if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dtMs);
             if (state.bannerTimer > 0) state.bannerTimer = Math.max(0, state.bannerTimer - dtMs);
@@ -778,6 +1354,12 @@ const ShooterGame = (() => {
             }
 
             const shipSpec = getShipSpec(state.shipId);
+            const overclockStacks = state.perks.overclock || 0;
+            const critChance = Math.min(0.6, (state.perks.crit || 0) * 0.2);
+            const wingStacks = state.perks.wing_laser || 0;
+            const magnetCoreStacks = state.perks.magnet_core || 0;
+            const fireRateMult = shipSpec.fireRateScale * Math.max(0.55, 1 - overclockStacks * 0.13);
+            const dpsMult = shipSpec.dpsScale * (1 + overclockStacks * 0.15) * (1 + critChance);
 
             // Player movement (keyboard + pointer)
             let dx = 0;
@@ -831,12 +1413,12 @@ const ShooterGame = (() => {
             const wantsToFire = Boolean(keys.Space || fireLatched || pointerActive);
             const beamChannels = (wantsToFire && state.weaponLevel >= 4)
                 ? (state.weaponLevel >= 8
-                    ? [{ key: 'mega', ox: 0, width: 18, color: '#22d3ee', aura: 'rgba(192, 132, 252, 0.36)', dps: 40 * shipSpec.dpsScale, maxHit: 4, homing: true }]
+                    ? [{ key: 'mega', ox: 0, width: 18, color: '#22d3ee', aura: 'rgba(192, 132, 252, 0.36)', dps: 40 * dpsMult, maxHit: 4, homing: true }]
                     : state.weaponLevel === 4
-                        ? [{ key: 'center', ox: 0, width: 8, color: '#22d3ee', aura: 'rgba(34, 211, 238, 0.28)', dps: 22 * shipSpec.dpsScale, maxHit: 3, homing: false }]
+                        ? [{ key: 'center', ox: 0, width: 8, color: '#22d3ee', aura: 'rgba(34, 211, 238, 0.28)', dps: 22 * dpsMult, maxHit: 3, homing: false }]
                         : [
-                            { key: 'left', ox: -11, width: 7, color: '#38bdf8', aura: 'rgba(56, 189, 248, 0.28)', dps: 17 * shipSpec.dpsScale, maxHit: 3, homing: false },
-                            { key: 'right', ox: 11, width: 7, color: '#38bdf8', aura: 'rgba(56, 189, 248, 0.28)', dps: 17 * shipSpec.dpsScale, maxHit: 3, homing: false }
+                            { key: 'left', ox: -11, width: 7, color: '#38bdf8', aura: 'rgba(56, 189, 248, 0.28)', dps: 17 * dpsMult, maxHit: 3, homing: false },
+                            { key: 'right', ox: 11, width: 7, color: '#38bdf8', aura: 'rgba(56, 189, 248, 0.28)', dps: 17 * dpsMult, maxHit: 3, homing: false }
                         ])
                 : [];
             const activeKeys = new Set(beamChannels.map(ch => ch.key));
@@ -917,7 +1499,7 @@ const ShooterGame = (() => {
             if (wantsToFire && state.weaponLevel < 4 && state.fireCooldown <= 0) {
                 bullets.push(...buildPlayerBullets(player, state.weaponLevel));
                 window.toolAudio?.shoot();
-                state.fireCooldown = Math.round((state.weaponLevel === 3 ? 135 : 150) * shipSpec.fireRateScale);
+                state.fireCooldown = Math.round((state.weaponLevel === 3 ? 135 : 150) * fireRateMult);
             } else if (wantsToFire && state.weaponLevel >= 6 && homingCooldown <= 0) {
                 const topY = player.y - 8;
                 if (state.weaponLevel === 6) {
@@ -928,19 +1510,21 @@ const ShooterGame = (() => {
                         { x: playerCx + 14, y: topY + 4, width: 8, height: 16, vx: 135, vy: -520, damage: 1.5, pierce: 0, kind: 'homing', color: '#c084fc', maxTurnRate: HOMING_MAX_TURN_RATE, trail: [] }
                     );
                 }
-                homingCooldown = Math.round(160 * shipSpec.fireRateScale);
+                homingCooldown = Math.round(160 * fireRateMult);
             }
 
             // Wingman drone synchronized support fire
             if (wantsToFire && state.wingmen > 0 && wingmanCooldown <= 0) {
+                const wingDmg = 0.9 * (1 + wingStacks * 0.4);
+                const wingColor = wingStacks > 0 ? '#38bdf8' : '#a78bfa';
                 for (let i = 0; i < state.wingmen; i++) {
                     const wm = wingmanPos[i];
                     bullets.push({
-                        x: wm.x - 2.5, y: wm.y - 14, width: 5, height: 14,
-                        vx: 0, vy: -680, damage: 0.9, pierce: 0, kind: 'bolt', color: '#a78bfa'
+                        x: wm.x - 2.5, y: wm.y - 14, width: wingStacks > 0 ? 6 : 5, height: wingStacks > 0 ? 20 : 14,
+                        vx: 0, vy: wingStacks > 0 ? -820 : -680, damage: wingDmg, pierce: wingStacks > 0 ? 1 : 0, kind: 'bolt', color: wingColor, hitIds: new Set()
                     });
                 }
-                wingmanCooldown = Math.round(300 * shipSpec.fireRateScale);
+                wingmanCooldown = Math.round(300 * fireRateMult * Math.max(0.6, 1 - wingStacks * 0.14));
             }
 
             // Update player bullets
@@ -962,12 +1546,19 @@ const ShooterGame = (() => {
                 return b.y < GAME_HEIGHT + 20 && b.y > -20 && b.x > -20 && b.x < GAME_WIDTH + 20;
             });
 
-            // Spawn enemies
-            const waveCfg = getWaveConfig(state.wave);
+            // Spawn enemies & periodic Bonus UFO
+            const waveCfg = getCurrentWaveCfg();
             state.spawnTimer -= dtMs;
             if (state.spawnTimer <= 0) {
                 spawnEnemy(waveCfg);
                 state.spawnTimer = waveCfg.spawnIntervalMs * (0.75 + Math.random() * 0.45);
+            }
+            if (state.mode === 'standard' && state.wave >= 2) {
+                state.ufoTimer -= dtMs;
+                if (state.ufoTimer <= 0 && !enemies.some(e => e.type === 'ufo')) {
+                    spawnBonusUfo();
+                    state.ufoTimer = 24000 + Math.random() * 10000;
+                }
             }
 
             // Update enemies
@@ -983,7 +1574,24 @@ const ShooterGame = (() => {
                         e.x += e.dir * e.speed * dtSec;
                         if (e.x <= 24) { e.x = 24; e.dir = 1; }
                         if (e.x + e.width >= GAME_WIDTH - 24) { e.x = GAME_WIDTH - 24 - e.width; e.dir = -1; }
+                        if (Number.isFinite(e.laserTimer)) {
+                            e.laserTimer -= dtMs;
+                            if (e.laserTimer <= 0) {
+                                fireBossLaser(e);
+                                e.laserTimer = Math.max(2900, e.laserInterval - state.wave * 40);
+                            }
+                        }
                     }
+                } else if (e.type === 'ufo') {
+                    e.x += e.vx * dtSec;
+                    e.y += Math.sin(e.phase * 1.3) * 18 * dtSec;
+                    if (e.x > -e.width - 30 && e.x < GAME_WIDTH + 30) keptEnemies.push(e);
+                    continue;
+                } else if (e.type === 'mini') {
+                    e.x += (e.vx || 0) * dtSec;
+                    e.vx = (e.vx || 0) * Math.max(0, 1 - dtSec * 2.4);
+                    e.y += e.speed * dtSec;
+                    e.x = Math.max(8, Math.min(GAME_WIDTH - e.width - 8, e.x));
                 } else if (e.type === 'zigzag') {
                     e.y += e.speed * dtSec;
                     e.x = e.originX + Math.sin(e.phase) * 70;
@@ -1004,12 +1612,39 @@ const ShooterGame = (() => {
             }
             enemies = keptEnemies;
 
-            // Update power-ups (with magnet pull when active)
-            const magnetActive = state.magnetTimer > 0;
+            // Update Boss red-line warning / firing lasers
+            bossLasers = bossLasers.filter(laser => {
+                const owner = enemies.find(e => e.id === laser.bossId);
+                if (!owner) return false;
+                laser.y = owner.y + owner.height - 6;
+                laser.timer -= dtMs;
+                if (laser.phase === 'charge') {
+                    // Track boss position during first half of charge, then lock X so player can dodge fairly
+                    if (laser.timer > laser.maxCharge * 0.45) {
+                        laser.x = owner.x + owner.width / 2 + laser.ox;
+                    } else {
+                        laser.locked = true;
+                    }
+                    if (laser.timer <= 0) {
+                        laser.phase = 'fire';
+                        laser.timer = laser.fireDuration;
+                        addShake(4, 160);
+                        window.toolAudio?.damage();
+                    }
+                    return true;
+                }
+                return laser.timer > 0;
+            });
+
+            // Update power-ups (with magnet pull when active or permanent magnet_core perk)
+            const magnetActive = state.magnetTimer > 0 || magnetCoreStacks > 0;
+            const pullRadius = state.magnetTimer > 0
+                ? MAGNET_PULL_RADIUS + magnetCoreStacks * 80
+                : 155 + magnetCoreStacks * 55;
             powerUps = powerUps.filter(p => {
                 p.y += p.vy * dtSec;
                 p.phase += dtSec * 5;
-                applyMagnetPull(p, playerCx, playerCy, dtSec, magnetActive);
+                applyMagnetPull(p, playerCx, playerCy, dtSec, magnetActive, pullRadius);
                 return p.y < GAME_HEIGHT + 30;
             });
 
@@ -1023,10 +1658,16 @@ const ShooterGame = (() => {
                     const enemy = enemies[ei];
                     if (bullet.hitIds && bullet.hitIds.has(enemy.id)) continue;
                     if (checkAABBCollision(bullet, enemy)) {
-                        enemy.hp -= bullet.damage;
+                        const isCrit = critChance > 0 && Math.random() < critChance;
+                        const dmg = isCrit ? bullet.damage * 2 : bullet.damage;
+                        const hitRes = applyDamageToEnemy(enemy, dmg);
                         enemy.hitFlash = 90;
                         if (particles.length < 180) {
-                            spawnParticles(bullet.x + bullet.width / 2, bullet.y, bullet.color || '#7dd3fc', bullet.kind === 'laser' ? 1 : 4, 0.45);
+                            const sparkColor = hitRes.shieldAbsorbed > 0 ? '#38bdf8' : isCrit ? '#fde047' : (bullet.color || '#7dd3fc');
+                            spawnParticles(bullet.x + bullet.width / 2, bullet.y, sparkColor, bullet.kind === 'laser' ? 1 : 4, 0.45);
+                        }
+                        if (isCrit && enemy.hp > 0) {
+                            addFloatingText(enemy.x + enemy.width / 2, enemy.y, 'CRIT!', '#fde047');
                         }
                         if (enemy.hp <= 0) {
                             deadEnemies.add(ei);
@@ -1068,12 +1709,12 @@ const ShooterGame = (() => {
                         const enemy = enemies[ei];
                         if (checkAABBCollision(segBox, enemy)) {
                             hitThisBeam.add(ei);
-                            enemy.hp -= beam.dps * dtSec;
+                            const hitRes = applyDamageToEnemy(enemy, beam.dps * dtSec);
                             enemy.hitFlash = 65;
                             if (particles.length < 150 && Math.random() < 0.45) {
                                 const hitX = Math.max(enemy.x, Math.min(enemy.x + enemy.width, (p1.x + p2.x) * 0.5));
                                 const hitY = enemy.y + enemy.height * 0.7;
-                                spawnParticles(hitX, hitY, beam.color, 1, 0.45);
+                                spawnParticles(hitX, hitY, hitRes.shieldAbsorbed > 0 ? '#38bdf8' : beam.color, 1, 0.45);
                             }
                             if (enemy.hp <= 0) {
                                 deadEnemies.add(ei);
@@ -1085,7 +1726,20 @@ const ShooterGame = (() => {
                 }
             }
 
+            // Sweep any enemies killed by blast splash damage
+            for (let ei = 0; ei < enemies.length; ei++) {
+                if (!deadEnemies.has(ei) && enemies[ei].hp <= 0) {
+                    deadEnemies.add(ei);
+                    window.toolAudio?.hit();
+                    handleEnemyDestroyed(enemies[ei]);
+                }
+            }
+
             if (deadEnemies.size > 0) enemies = enemies.filter((_, idx) => !deadEnemies.has(idx));
+            if (pendingEnemies.length > 0) {
+                enemies.push(...pendingEnemies);
+                pendingEnemies = [];
+            }
 
             // Player hitbox (slightly forgiving inner core)
             const playerHitbox = {
@@ -1095,10 +1749,20 @@ const ShooterGame = (() => {
                 height: player.height - 14
             };
 
+            // Collisions: Boss active lasers vs player
+            for (const laser of bossLasers) {
+                if (laser.phase !== 'fire') continue;
+                const beamBox = { x: laser.x - laser.width / 2, y: laser.y, width: laser.width, height: GAME_HEIGHT - laser.y };
+                if (checkAABBCollision(playerHitbox, beamBox)) {
+                    handlePlayerDamage();
+                }
+            }
+
             // Collisions: power-ups vs player
             powerUps = powerUps.filter(p => {
                 if (checkAABBCollision(player, p)) {
                     const result = applyPowerUp(state, p.type);
+                    state.maxWeaponLevel = Math.max(state.maxWeaponLevel, state.weaponLevel);
                     state.score += result.bonusScore;
                     if (state.score > highScore) {
                         highScore = state.score;
@@ -1107,6 +1771,7 @@ const ShooterGame = (() => {
                     window.toolAudio?.flip();
                     spawnRing(p.x + p.width / 2, p.y + p.height / 2, 46, POWERUP_SPECS[p.type].color, 300);
                     addFloatingText(player.x + player.width / 2, player.y - 10, result.text, POWERUP_SPECS[p.type].color);
+                    checkRunAchievements();
                     return false;
                 }
                 return true;
@@ -1162,6 +1827,9 @@ const ShooterGame = (() => {
         function handlePlayerDamage() {
             const outcome = applyPlayerHit(state);
             if (!outcome.damaged) return;
+            if (enemies.some(e => e.type === 'boss')) {
+                state.bossDamagedThisFight = true;
+            }
             const cx = player.x + player.width / 2;
             const cy = player.y + player.height / 2;
             if (outcome.shieldBroken) {
@@ -1361,7 +2029,7 @@ const ShooterGame = (() => {
             }
         }
 
-        function drawEnemyShip(e) {
+        function drawEnemyShip(e, now) {
             const cx = e.x + e.width / 2;
             const cy = e.y + e.height / 2;
             const fill = e.hitFlash > 0 ? '#ffffff' : e.color;
@@ -1394,6 +2062,78 @@ const ShooterGame = (() => {
                 ctx.fill();
                 ctx.fillRect(-52, 20, 12, 18);
                 ctx.fillRect(40, 20, 12, 18);
+            } else if (e.type === 'ufo') {
+                // Golden Bonus UFO saucer
+                ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 34, 17, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = fill;
+                ctx.beginPath();
+                ctx.ellipse(0, 2, 28, 10, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = accent;
+                ctx.beginPath();
+                ctx.ellipse(0, -5, 14, 8, 0, Math.PI, Math.PI * 2);
+                ctx.fill();
+                // Blinking rim lights
+                const blink = Math.floor(now / 140) % 2 === 0;
+                ctx.fillStyle = blink ? '#ffffff' : '#fde047';
+                for (const lx of [-18, -6, 6, 18]) {
+                    ctx.beginPath();
+                    ctx.arc(lx, 3, 2.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            } else if (e.type === 'shielded') {
+                // Heavy armored blue cruiser
+                ctx.fillStyle = fill;
+                ctx.beginPath();
+                ctx.roundRect(-22, -18, 44, 34, 8);
+                ctx.fill();
+                ctx.fillStyle = accent;
+                ctx.fillRect(-12, -8, 24, 14);
+                ctx.fillRect(-16, 14, 7, 8);
+                ctx.fillRect(9, 14, 7, 8);
+                // Glowing cyan front energy barrier if shieldHp > 0
+                if (e.shieldHp > 0) {
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.lineWidth = 3.5;
+                    ctx.beginPath();
+                    ctx.arc(0, 2, 28, 0.12 * Math.PI, 0.88 * Math.PI);
+                    ctx.stroke();
+                    ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+                    ctx.lineWidth = 8;
+                    ctx.stroke();
+                }
+            } else if (e.type === 'splitter') {
+                // Emerald diamond twin-core ship
+                ctx.fillStyle = fill;
+                ctx.beginPath();
+                ctx.moveTo(0, 19);
+                ctx.lineTo(20, 0);
+                ctx.lineTo(10, -18);
+                ctx.lineTo(-10, -18);
+                ctx.lineTo(-20, 0);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = accent;
+                ctx.beginPath();
+                ctx.arc(-6, -2, 4, 0, Math.PI * 2);
+                ctx.arc(6, -2, 4, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (e.type === 'mini') {
+                // Fast split mini-drone
+                ctx.fillStyle = fill;
+                ctx.beginPath();
+                ctx.moveTo(0, 11);
+                ctx.lineTo(10, -9);
+                ctx.lineTo(-10, -9);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = accent;
+                ctx.beginPath();
+                ctx.arc(0, -1, 3, 0, Math.PI * 2);
+                ctx.fill();
             } else if (e.type === 'tank') {
                 ctx.fillStyle = fill;
                 ctx.beginPath();
@@ -1446,14 +2186,73 @@ const ShooterGame = (() => {
 
             ctx.restore();
 
+            // Shield bar for shielded cruisers
+            if (e.type !== 'boss' && e.maxShieldHp > 0 && e.shieldHp > 0) {
+                const barW = e.width;
+                const ratio = Math.max(0, e.shieldHp / e.maxShieldHp);
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+                ctx.fillRect(e.x, e.y - 13, barW, 3.5);
+                ctx.fillStyle = '#38bdf8';
+                ctx.fillRect(e.x, e.y - 13, barW * ratio, 3.5);
+            }
+
             // Mini HP bar for damaged multi-HP enemies
             if (e.type !== 'boss' && e.maxHp > 1 && e.hp < e.maxHp) {
                 const barW = e.width;
                 const ratio = Math.max(0, e.hp / e.maxHp);
                 ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
                 ctx.fillRect(e.x, e.y - 8, barW, 4);
-                ctx.fillStyle = '#38bdf8';
+                ctx.fillStyle = e.type === 'ufo' ? '#fbbf24' : '#fb7185';
                 ctx.fillRect(e.x, e.y - 8, barW * ratio, 4);
+            }
+        }
+
+        function drawBossLasers(now) {
+            for (const laser of bossLasers) {
+                ctx.save();
+                if (laser.phase === 'charge') {
+                    const progress = 1 - Math.max(0, laser.timer / laser.maxCharge);
+                    const flash = Math.sin(now * 0.045) > 0;
+                    // Pulsing red warning line
+                    ctx.strokeStyle = laser.locked
+                        ? (flash ? 'rgba(248, 113, 113, 0.95)' : 'rgba(239, 68, 68, 0.45)')
+                        : 'rgba(248, 113, 113, 0.65)';
+                    ctx.lineWidth = laser.locked ? 3 : 2;
+                    ctx.setLineDash([10, 8]);
+                    ctx.lineDashOffset = -(now * 0.08);
+                    ctx.beginPath();
+                    ctx.moveTo(laser.x, laser.y);
+                    ctx.lineTo(laser.x, GAME_HEIGHT);
+                    ctx.stroke();
+
+                    // Faint danger zone preview when locked
+                    if (laser.locked) {
+                        ctx.fillStyle = 'rgba(239, 68, 68, 0.14)';
+                        ctx.fillRect(laser.x - laser.width / 2, laser.y, laser.width, GAME_HEIGHT - laser.y);
+                    }
+
+                    // Charging orb at Boss cannon
+                    const orbR = 6 + progress * 12;
+                    ctx.fillStyle = 'rgba(239, 68, 68, 0.45)';
+                    ctx.beginPath();
+                    ctx.arc(laser.x, laser.y, orbR + 5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#fef2f2';
+                    ctx.beginPath();
+                    ctx.arc(laser.x, laser.y, Math.max(3, orbR * 0.55), 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    // Active scorching crimson beam
+                    const pulse = 1 + Math.sin(now * 0.06) * 0.12;
+                    const w = laser.width * pulse;
+                    ctx.fillStyle = 'rgba(239, 68, 68, 0.35)';
+                    ctx.fillRect(laser.x - (w + 14) / 2, laser.y, w + 14, GAME_HEIGHT - laser.y);
+                    ctx.fillStyle = '#ef4444';
+                    ctx.fillRect(laser.x - w / 2, laser.y, w, GAME_HEIGHT - laser.y);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(laser.x - w * 0.28, laser.y, w * 0.56, GAME_HEIGHT - laser.y);
+                }
+                ctx.restore();
             }
         }
 
@@ -1471,7 +2270,7 @@ const ShooterGame = (() => {
             ctx.roundRect(x - 4, y - 4, barW + 8, barH + 8, 8);
             ctx.fill();
 
-            ctx.fillStyle = '#ef4444';
+            ctx.fillStyle = boss.color || '#ef4444';
             ctx.beginPath();
             ctx.roundRect(x, y, barW * ratio, barH, 5);
             ctx.fill();
@@ -1479,7 +2278,8 @@ const ShooterGame = (() => {
             ctx.fillStyle = '#f8fafc';
             ctx.font = 'bold 12px "Segoe UI", sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText(`BOSS 裝甲 ${Math.ceil(boss.hp)} / ${boss.maxHp}`, GAME_WIDTH / 2, y + 26);
+            const title = boss.bossName || 'BOSS';
+            ctx.fillText(`${title} 裝甲 ${Math.ceil(boss.hp)} / ${boss.maxHp}`, GAME_WIDTH / 2, y + 26);
         }
 
         function draw(now) {
@@ -1490,6 +2290,7 @@ const ShooterGame = (() => {
             }
 
             drawBackground();
+            drawBossLasers(now);
 
             // Shockwave rings
             for (const r of rings) {
@@ -1644,7 +2445,7 @@ const ShooterGame = (() => {
             }
 
             // Enemies
-            for (const e of enemies) drawEnemyShip(e);
+            for (const e of enemies) drawEnemyShip(e, now);
 
             // Player
             if (state.isRunning || !state.isGameOver) drawPlayerShip(now);
@@ -1669,6 +2470,16 @@ const ShooterGame = (() => {
                 ctx.restore();
             }
 
+            // Boss Rush timer badge (top-left)
+            if (state.isRunning && state.mode === 'boss_rush') {
+                ctx.save();
+                ctx.font = 'bold 15px "Segoe UI", sans-serif';
+                ctx.textAlign = 'left';
+                ctx.fillStyle = '#f472b6';
+                ctx.fillText(`⏱️ ${formatDuration(state.runElapsedMs)}`, 16, 30);
+                ctx.restore();
+            }
+
             // Active combo indicator inside canvas
             if (state.isRunning && state.combo >= 3) {
                 const { multiplier } = calculateKillScore(10, state.combo - 1);
@@ -1681,6 +2492,27 @@ const ShooterGame = (() => {
             }
 
             drawBossBar();
+
+            // Achievement unlock toast
+            if (state.toastTimer > 0 && state.toastText) {
+                ctx.save();
+                ctx.globalAlpha = Math.min(1, state.toastTimer / 450);
+                const toastW = 310;
+                const toastX = (GAME_WIDTH - toastW) / 2;
+                const toastY = 54;
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+                ctx.strokeStyle = '#fbbf24';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.roundRect(toastX, toastY, toastW, 34, 17);
+                ctx.fill();
+                ctx.stroke();
+                ctx.font = 'bold 14px "Segoe UI", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#fde047';
+                ctx.fillText(state.toastText, GAME_WIDTH / 2, toastY + 22);
+                ctx.restore();
+            }
 
             // Wave / Boss announcement banner
             if (state.bannerTimer > 0 && state.isRunning) {
@@ -1732,27 +2564,42 @@ const ShooterGame = (() => {
             pointerActive = false;
 
             const shipSpec = getShipSpec(selectedShipId);
+            const isRush = selectedMode === 'boss_rush';
             state.shipId = shipSpec.id;
+            state.mode = selectedMode;
             state.score = 0;
             state.lives = shipSpec.lives;
-            state.shield = shipSpec.shield;
-            state.bombs = shipSpec.bombs;
+            state.shield = isRush ? Math.max(1, shipSpec.shield) : shipSpec.shield;
+            state.bombs = isRush ? Math.max(2, shipSpec.bombs) : shipSpec.bombs;
             state.wingmen = 0;
             state.magnetTimer = 0;
-            state.weaponLevel = 1;
+            state.weaponLevel = isRush ? 5 : 1;
+            state.maxWeaponLevel = state.weaponLevel;
             state.wave = 1;
             state.waveKills = 0;
+            state.totalKills = 0;
+            state.vampireCounter = 0;
             state.bossSpawned = false;
+            state.bossesDefeated = 0;
+            state.bossDamagedThisFight = false;
+            state.noHitBoss = false;
+            state.ufoKills = 0;
+            state.perks = {};
+            state.perkCount = 0;
+            state.runElapsedMs = 0;
+            state.bossRushCleared = false;
             state.combo = 0;
             state.maxCombo = 0;
             state.comboTimer = 0;
             state.invulnTimer = 800;
             state.isRunning = true;
             state.isPaused = false;
+            state.isChoosingPerk = false;
             state.isGameOver = false;
             state.shakeTimer = 0;
             state.fireCooldown = 0;
-            state.spawnTimer = 450;
+            state.spawnTimer = 350;
+            state.ufoTimer = 20000 + Math.random() * 6000;
 
             player.x = (GAME_WIDTH - player.width) / 2;
             player.y = GAME_HEIGHT - 74;
@@ -1768,6 +2615,8 @@ const ShooterGame = (() => {
             bullets = [];
             activeBeams.clear();
             fadingBeams = [];
+            bossLasers = [];
+            pendingEnemies = [];
             laserSoundCooldown = 0;
             homingCooldown = 0;
             megaAim = null;
@@ -1779,18 +2628,25 @@ const ShooterGame = (() => {
             floatingTexts = [];
 
             startScreen.style.display = 'none';
+            if (perkScreen) perkScreen.hidden = true;
+            if (trophyScreen) trophyScreen.hidden = true;
             startBtn.disabled = true;
             pauseBtn.disabled = false;
             pauseBtn.textContent = '暫停';
             fireButton.textContent = '自動射擊';
             fireButton.setAttribute('aria-pressed', 'false');
 
-            setBanner('WAVE 1', `${shipSpec.name}（${shipSpec.role}）出擊！`, 1800);
+            if (isRush) {
+                const firstBoss = getBossPattern(1).name;
+                setBanner(`💀 BOSS RUSH #1・${firstBoss}`, `${shipSpec.name} Lv.5 雙連雷射滿裝出擊！`, 2200);
+            } else {
+                setBanner('WAVE 1', `${shipSpec.name}（${shipSpec.role}）出擊！`, 1800);
+            }
             updateHud();
         }
 
         function togglePause() {
-            if (!state.isRunning || state.isGameOver) return;
+            if (!state.isRunning || state.isGameOver || state.isChoosingPerk) return;
             state.isPaused = !state.isPaused;
             pauseBtn.textContent = state.isPaused ? '繼續' : '暫停';
             if (state.isPaused) {
@@ -1805,11 +2661,16 @@ const ShooterGame = (() => {
             state.isGameOver = true;
             state.isRunning = false;
             state.isPaused = false;
+            state.isChoosingPerk = false;
             keys = {};
             fireLatched = false;
             pointerActive = false;
+            bossLasers = [];
+            if (perkScreen) perkScreen.hidden = true;
 
+            checkRunAchievements();
             const isNewRecord = state.score > 0 && state.score >= highScore;
+            const aceTitle = getAceTitle(state);
             window.toolAudio?.end();
 
             fireButton.textContent = '自動射擊';
@@ -1819,16 +2680,25 @@ const ShooterGame = (() => {
             startBtn.disabled = false;
             startBtn.textContent = '再玩一次';
 
-            overlayTitle.textContent = isNewRecord ? '🏆 刷新最高紀錄！' : '💥 任務結束';
-            overlaySummary.textContent = `你成功抵禦至第 ${state.wave} 波，最高達成 ${state.maxCombo} 連擊！`;
+            overlayTitle.textContent = isNewRecord ? `🏆 刷新紀錄・${aceTitle}` : `💥 任務結束・${aceTitle}`;
+            overlaySummary.textContent = state.mode === 'boss_rush'
+                ? `Boss Rush 共擊破 ${state.bossesDefeated} 隻頭目（耗時 ${formatDuration(state.runElapsedMs)}），裝備 ${state.perkCount} 張強化卡！`
+                : `抵禦至第 ${state.wave} 波，最高 ${state.maxCombo} 連擊，擊破 ${state.bossesDefeated} 隻頭目！`;
             overlayStats.hidden = false;
             overlayStats.innerHTML = '';
-            const items = [
-                { label: '本次分數', value: state.score.toLocaleString('zh-TW'), record: isNewRecord },
-                { label: '歷史最高', value: highScore.toLocaleString('zh-TW'), record: false },
-                { label: '抵達波次', value: `Wave ${state.wave}`, record: false },
-                { label: '最高連擊', value: `${state.maxCombo}`, record: false }
-            ];
+            const items = state.mode === 'boss_rush'
+                ? [
+                    { label: '本次分數', value: state.score.toLocaleString('zh-TW'), record: isNewRecord },
+                    { label: '擊破頭目', value: `${state.bossesDefeated} 隻`, record: state.bossesDefeated >= BOSS_RUSH_CLEAR_TARGET },
+                    { label: '作戰時間', value: formatDuration(state.runElapsedMs), record: false },
+                    { label: '獲得稱號', value: aceTitle, record: false }
+                ]
+                : [
+                    { label: '本次分數', value: state.score.toLocaleString('zh-TW'), record: isNewRecord },
+                    { label: '歷史最高', value: highScore.toLocaleString('zh-TW'), record: false },
+                    { label: '抵達波次', value: `Wave ${state.wave}`, record: false },
+                    { label: '獲得稱號', value: aceTitle, record: false }
+                ];
             for (const item of items) {
                 const box = document.createElement('div');
                 box.className = `overlay-stat${item.record ? ' record' : ''}`;
@@ -1855,7 +2725,7 @@ const ShooterGame = (() => {
         }
 
         canvas.addEventListener('pointerdown', event => {
-            if (!state.isRunning || state.isPaused || state.isGameOver) return;
+            if (!state.isRunning || state.isPaused || state.isChoosingPerk || state.isGameOver) return;
             event.preventDefault();
             canvas.setPointerCapture(event.pointerId);
             pointerActive = true;
@@ -1877,7 +2747,7 @@ const ShooterGame = (() => {
         fireButton.setAttribute('aria-pressed', 'false');
         fireButton.addEventListener('click', event => {
             event.preventDefault();
-            if (!state.isRunning || state.isPaused) return;
+            if (!state.isRunning || state.isPaused || state.isChoosingPerk) return;
             fireLatched = !fireLatched;
             fireButton.textContent = fireLatched ? '停止射擊' : '自動射擊';
             fireButton.setAttribute('aria-pressed', String(fireLatched));
@@ -1888,7 +2758,7 @@ const ShooterGame = (() => {
             button.addEventListener('pointerdown', event => {
                 event.preventDefault();
                 button.setPointerCapture(event.pointerId);
-                if (state.isRunning) keys[code] = true;
+                if (state.isRunning && !state.isChoosingPerk) keys[code] = true;
             });
             for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
                 button.addEventListener(type, () => { keys[code] = false; });
@@ -1898,20 +2768,24 @@ const ShooterGame = (() => {
         const gameKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space']);
         window.addEventListener('keydown', event => {
             if (event.code === 'KeyP' || event.code === 'Escape') {
-                if (state.isRunning && !state.isGameOver) {
+                if (trophyScreen && !trophyScreen.hidden) {
+                    trophyScreen.hidden = true;
+                    return;
+                }
+                if (state.isRunning && !state.isGameOver && !state.isChoosingPerk) {
                     event.preventDefault();
                     togglePause();
                 }
                 return;
             }
             if (event.code === 'KeyB' || event.code === 'ShiftLeft' || event.code === 'ShiftRight') {
-                if (state.isRunning && !state.isPaused && !state.isGameOver) {
+                if (state.isRunning && !state.isPaused && !state.isChoosingPerk && !state.isGameOver) {
                     event.preventDefault();
                     triggerEmpBomb();
                 }
                 return;
             }
-            if (!gameKeys.has(event.code) || !state.isRunning) return;
+            if (!gameKeys.has(event.code) || !state.isRunning || state.isChoosingPerk) return;
             event.preventDefault();
             keys[event.code] = true;
         });
@@ -1921,10 +2795,12 @@ const ShooterGame = (() => {
         window.addEventListener('blur', () => {
             keys = {};
             pointerActive = false;
-            if (state.isRunning && !state.isPaused) togglePause();
+            if (state.isRunning && !state.isPaused && !state.isChoosingPerk) togglePause();
         });
 
+        selectMode(selectedMode);
         selectShip(selectedShipId);
+        updateTrophyBadge();
         requestAnimationFrame(loop);
     }
 
@@ -1937,11 +2813,23 @@ const ShooterGame = (() => {
         MAX_WINGMEN,
         MAGNET_DURATION_MS,
         HOMING_MAX_TURN_RATE,
+        BOSS_RUSH_CLEAR_TARGET,
         SHIP_SPECS,
+        ENEMY_SPECS,
+        BOSS_PATTERNS,
+        PERK_CATALOG,
+        ACHIEVEMENTS,
         getShipSpec,
+        getBossPattern,
         checkAABBCollision,
         clampPlayerPosition,
         getWaveConfig,
+        getBossRushConfig,
+        rollPerkChoices,
+        applyPerk,
+        applyDamageToEnemy,
+        evaluateAchievements,
+        getAceTitle,
         calculateKillScore,
         applyPlayerHit,
         applyPowerUp,

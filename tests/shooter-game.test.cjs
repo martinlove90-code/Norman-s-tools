@@ -9,11 +9,23 @@ const {
     MAX_WINGMEN,
     MAGNET_DURATION_MS,
     HOMING_MAX_TURN_RATE,
+    BOSS_RUSH_CLEAR_TARGET,
     SHIP_SPECS,
+    ENEMY_SPECS,
+    BOSS_PATTERNS,
+    PERK_CATALOG,
+    ACHIEVEMENTS,
     getShipSpec,
+    getBossPattern,
     checkAABBCollision,
     clampPlayerPosition,
     getWaveConfig,
+    getBossRushConfig,
+    rollPerkChoices,
+    applyPerk,
+    applyDamageToEnemy,
+    evaluateAchievements,
+    getAceTitle,
     calculateKillScore,
     applyPlayerHit,
     applyPowerUp,
@@ -25,21 +37,28 @@ const {
     choosePowerUpType
 } = require('../shooter_game.js');
 
-test('wave config scales enemy types, speed, and spawns a boss every 5 waves', () => {
+test('wave config scales enemy types (including splitter and shielded), speed, and spawns a boss every 5 waves', () => {
     const w1 = getWaveConfig(1);
     assert.equal(w1.isBossWave, false);
     assert.deepEqual(w1.allowedTypes, ['scout']);
 
+    const w3 = getWaveConfig(3);
+    assert.deepEqual(w3.allowedTypes, ['scout', 'zigzag', 'striker', 'splitter']);
+
     const w4 = getWaveConfig(4);
     assert.equal(w4.isBossWave, false);
-    assert.deepEqual(w4.allowedTypes, ['scout', 'zigzag', 'striker', 'tank']);
+    assert.deepEqual(w4.allowedTypes, ['scout', 'zigzag', 'striker', 'splitter', 'tank', 'shielded']);
     assert.ok(w4.spawnIntervalMs < w1.spawnIntervalMs);
     assert.ok(w4.enemySpeedScale > w1.enemySpeedScale);
 
     const w5 = getWaveConfig(5);
     assert.equal(w5.isBossWave, true);
     assert.equal(w5.enemiesToClear, 1);
+    assert.equal(w5.bossPattern.id, 'fan');
     assert.ok(w5.bossHp > 40);
+
+    assert.equal(getWaveConfig(10).bossPattern.id, 'spiral');
+    assert.equal(getWaveConfig(15).bossPattern.id, 'summoner');
 });
 
 test('starting from Wave 8, enemy speed and HP scale linearly and smoothly without abrupt jumps', () => {
@@ -64,6 +83,97 @@ test('starting from Wave 8, enemy speed and HP scale linearly and smoothly witho
     assert.ok(w20.enemySpeedScale > w15.enemySpeedScale);
     assert.ok(w20.enemyHpScale > w15.enemyHpScale);
     assert.ok(w20.bossSpeedScale > w15.bossSpeedScale);
+});
+
+test('Boss Rush mode cycles 3 distinct Boss archetypes and scales Boss HP/speed each stage', () => {
+    assert.equal(BOSS_PATTERNS.length, 3);
+    const s1 = getBossRushConfig(1);
+    const s2 = getBossRushConfig(2);
+    const s3 = getBossRushConfig(3);
+    const s4 = getBossRushConfig(4);
+
+    assert.equal(s1.isBossWave, true);
+    assert.equal(s1.bossPattern.id, 'fan');
+    assert.equal(s2.bossPattern.id, 'spiral');
+    assert.equal(s3.bossPattern.id, 'summoner');
+    assert.equal(s4.bossPattern.id, 'fan');
+    assert.ok(s2.bossHp > s1.bossHp && s3.bossHp > s2.bossHp);
+    assert.ok(s3.bossSpeedScale > s1.bossSpeedScale);
+    assert.equal(getBossPattern(1).id, 'fan');
+});
+
+test('shielded enemy absorbs damage into shieldHp before hull HP and UFO/splitter specs exist', () => {
+    assert.ok(ENEMY_SPECS.ufo && ENEMY_SPECS.ufo.dropChance === 1.0);
+    assert.ok(ENEMY_SPECS.splitter && ENEMY_SPECS.mini);
+
+    const enemy = { hp: 3, shieldHp: 2.5 };
+    const hit1 = applyDamageToEnemy(enemy, 1.5);
+    assert.equal(hit1.shieldAbsorbed, 1.5);
+    assert.equal(hit1.hullDamage, 0);
+    assert.equal(hit1.shieldBroken, false);
+    assert.equal(enemy.shieldHp, 1);
+    assert.equal(enemy.hp, 3);
+
+    const hit2 = applyDamageToEnemy(enemy, 2);
+    assert.equal(hit2.shieldAbsorbed, 1);
+    assert.equal(hit2.hullDamage, 1);
+    assert.equal(hit2.shieldBroken, true);
+    assert.equal(enemy.shieldHp, 0);
+    assert.equal(enemy.hp, 2);
+});
+
+test('Roguelite perk draft returns 3 distinct eligible cards and applyPerk updates state and caps stacks', () => {
+    assert.ok(PERK_CATALOG.length >= 8);
+    const perks = {};
+    const choices = rollPerkChoices(perks, 3);
+    assert.equal(choices.length, 3);
+    assert.equal(new Set(choices.map(p => p.id)).size, 3);
+
+    // Maxed perks are excluded from future drafts
+    const maxed = { crit: 3 };
+    for (let i = 0; i < 20; i++) {
+        const draft = rollPerkChoices(maxed, 3);
+        assert.ok(draft.every(p => p.id !== 'crit'));
+    }
+
+    const state = { lives: 2, bombs: 1, wingmen: 0, magnetTimer: 0, perks: {} };
+    const armorRes = applyPerk(state, 'armor_kit');
+    assert.equal(armorRes.applied, true);
+    assert.equal(state.lives, 3);
+    assert.equal(state.bombs, 2);
+
+    applyPerk(state, 'wing_laser');
+    assert.equal(state.wingmen, 1);
+
+    applyPerk(state, 'magnet_core');
+    applyPowerUp(state, 'magnet');
+    assert.equal(state.magnetTimer, MAGNET_DURATION_MS * 1.5);
+});
+
+test('achievements unlock cleanly without duplicates and Ace Title reflects run feats', () => {
+    assert.equal(ACHIEVEMENTS.length, 8);
+    const unlocked = new Set();
+    const run = {
+        mode: 'boss_rush',
+        bossesDefeated: BOSS_RUSH_CLEAR_TARGET,
+        ufoKills: 1,
+        maxCombo: 35,
+        maxWeaponLevel: MAX_WEAPON_LEVEL,
+        wave: 5,
+        perkCount: 4,
+        noHitBoss: true
+    };
+    const firstBatch = evaluateAchievements(run, unlocked);
+    assert.equal(firstBatch.length, 7); // all except wave_10 (standard mode only)
+    assert.equal(evaluateAchievements(run, unlocked).length, 0, 'already unlocked achievements do not trigger again');
+
+    const standardWave10 = evaluateAchievements({ mode: 'standard', wave: 10 }, unlocked);
+    assert.deepEqual(standardWave10.map(a => a.id), ['wave_10']);
+
+    assert.equal(getAceTitle(run), '💀 頭目連戰霸主');
+    assert.equal(getAceTitle({ mode: 'standard', noHitBoss: true }), '🛡️ 無傷王牌');
+    assert.equal(getAceTitle({ mode: 'standard', maxWeaponLevel: 8 }), '⚡ 光束主宰');
+    assert.equal(getAceTitle({ mode: 'standard', wave: 1 }), '🚀 星際飛官');
 });
 
 test('combo multiplier scales every 3 kills and caps at x5', () => {
