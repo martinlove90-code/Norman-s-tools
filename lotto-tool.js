@@ -157,13 +157,11 @@ const LottoTool = (() => {
             }
         }
 
+        const STAR4_POS_LABELS = ['千位', '百位', '十位', '個位'];
+
         function createBallEl(text, variant = 'main') {
             const ball = document.createElement('div');
-            ball.className = variant === 'special'
-                ? 'ball ball-special'
-                : variant === 'digit'
-                    ? 'ball ball-digit'
-                    : 'ball';
+            ball.className = variant === 'special' ? 'ball ball-special' : 'ball';
             ball.textContent = text;
             return ball;
         }
@@ -193,9 +191,19 @@ const LottoTool = (() => {
                 }
                 const ballsWrap = document.createElement('div');
                 ballsWrap.className = 'balls-container';
-                const variant = game.id === 'star4' ? 'digit' : 'main';
                 for (let i = 0; i < game.mainCount; i++) {
-                    ballsWrap.appendChild(createBallEl('?', variant));
+                    if (game.id === 'star4') {
+                        const slot = document.createElement('div');
+                        slot.className = 'ball-slot';
+                        slot.appendChild(createBallEl('?', 'main'));
+                        const pos = document.createElement('span');
+                        pos.className = 'ball-pos-label';
+                        pos.textContent = STAR4_POS_LABELS[i] || '';
+                        slot.appendChild(pos);
+                        ballsWrap.appendChild(slot);
+                    } else {
+                        ballsWrap.appendChild(createBallEl('?', 'main'));
+                    }
                 }
                 if (game.special) {
                     const sep = document.createElement('span');
