@@ -21,11 +21,22 @@ const {
     SHIP_SPECS,
     ENEMY_SPECS,
     BOSS_PATTERNS,
+    WAVE_MODIFIERS,
+    SPACE_THEMES,
+    SKIN_CATALOG,
     PERK_CATALOG,
     PERK_SYNERGIES,
     ACHIEVEMENTS,
     getShipSpec,
     getBossPattern,
+    getTaiwanDateString,
+    hashSeedString,
+    createSeededRng,
+    getWaveModifier,
+    getSpaceTheme,
+    isSkinUnlocked,
+    getSkinSpec,
+    formatBattleReport,
     computeTouchOffset,
     getActiveSynergies,
     findPotentialSynergy,
@@ -74,6 +85,7 @@ test('wave config scales enemy types (including splitter and shielded), speed, a
 
     assert.equal(getWaveConfig(10).bossPattern.id, 'spiral');
     assert.equal(getWaveConfig(15).bossPattern.id, 'summoner');
+    assert.equal(getWaveConfig(20).bossPattern.id, 'fortress');
 });
 
 test('starting from Wave 8, enemy speed and HP scale linearly and smoothly without abrupt jumps', () => {
@@ -100,20 +112,23 @@ test('starting from Wave 8, enemy speed and HP scale linearly and smoothly witho
     assert.ok(w20.bossSpeedScale > w15.bossSpeedScale);
 });
 
-test('Boss Rush mode cycles 3 distinct Boss archetypes and scales Boss HP/speed each stage', () => {
-    assert.equal(BOSS_PATTERNS.length, 3);
+test('Boss Rush mode cycles 4 distinct Boss archetypes (including Fortress) and scales Boss HP/speed each stage', () => {
+    assert.equal(BOSS_PATTERNS.length, 4);
     const s1 = getBossRushConfig(1);
     const s2 = getBossRushConfig(2);
     const s3 = getBossRushConfig(3);
     const s4 = getBossRushConfig(4);
+    const s5 = getBossRushConfig(5);
 
     assert.equal(s1.isBossWave, true);
     assert.equal(s1.bossPattern.id, 'fan');
     assert.equal(s2.bossPattern.id, 'spiral');
     assert.equal(s3.bossPattern.id, 'summoner');
-    assert.equal(s4.bossPattern.id, 'fan');
-    assert.ok(s2.bossHp > s1.bossHp && s3.bossHp > s2.bossHp);
-    assert.ok(s3.bossSpeedScale > s1.bossSpeedScale);
+    assert.equal(s4.bossPattern.id, 'fortress');
+    assert.equal(s4.bossPattern.hasGenerators, true);
+    assert.equal(s5.bossPattern.id, 'fan');
+    assert.ok(s2.bossHp > s1.bossHp && s4.bossHp > s3.bossHp);
+    assert.ok(s4.bossSpeedScale > s1.bossSpeedScale);
     assert.equal(getBossPattern(1).id, 'fan');
 });
 
@@ -468,12 +483,170 @@ test('perk synergies detect potential combos and unlock cleanly when paired perk
     assert.equal(third.unlockedSynergies.length, 0);
 });
 
-test('every static DOM element referenced by getElementById in shooter_game.js exists in shooter_game.html', () => {
-    const js = fs.readFileSync(path.join(__dirname, '..', 'shooter_game.js'), 'utf8');
+test('every static DOM element referenced by getElementById in shooter/main.js exists in shooter_game.html', () => {
+    const js = fs.readFileSync(path.join(__dirname, '..', 'shooter', 'main.js'), 'utf8');
     const html = fs.readFileSync(path.join(__dirname, '..', 'shooter_game.html'), 'utf8');
     const dynamicIds = new Set(['soundEnabled']); // injected at runtime by tool-audio.js
     const referenced = [...new Set([...js.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map(m => m[1]))];
+    assert.ok(referenced.length >= 20, 'shooter/main.js references expected DOM elements');
     const missing = referenced.filter(id => !dynamicIds.has(id) && !html.includes(`id="${id}"`));
     assert.deepEqual(missing, []);
 });
+
+test('modular shooter architecture loads cleanly and renderer draws a full scene without errors', () => {
+    const Cfg = require('../shooter/config.js');
+    const Sim = require('../shooter/simulation.js');
+    const Renderer = require('../shooter/renderer.js');
+    assert.equal(Cfg.GAME_WIDTH, GAME_WIDTH);
+    assert.equal(Sim.formatDuration(65400), '1:05.4');
+    assert.equal(Sim.formatDuration(9200), '9.2s');
+    assert.equal(Sim.formatDuration(0), '--');
+
+    const drawCalls = [];
+    const stubGrad = { addColorStop() {} };
+    const mockCtx = new Proxy({}, {
+        get(_, prop) {
+            if (prop === 'createLinearGradient' || prop === 'createRadialGradient') return () => stubGrad;
+            if (prop === 'measureText') return txt => ({ width: String(txt).length * 8 });
+            return () => { drawCalls.push(prop); };
+        },
+        set() { return true; }
+    });
+
+    const renderer = Renderer.createRenderer(mockCtx);
+    renderer.draw({
+        state: {
+            shipId: 'titan', mode: 'daily', dailyDate: '2026-12-22', wave: 5,
+            waveModifier: Cfg.WAVE_MODIFIERS[0], isRunning: true, isPaused: false, isGameOver: false,
+            shield: 2, wingmen: 2, magnetTimer: 5000, invulnTimer: 0, shakeTimer: 100, shakeIntensity: 4,
+            ultimateTimer: 2000, ultimateActive: 'aegis', ultEnergy: 100, feverTimer: 4000, feverGauge: 50,
+            grazeCount: 12, combo: 9, perks: { crit: 1, blast: 1 }, toastTimer: 1000, toastText: 'Test',
+            bannerTimer: 1000, bannerText: 'WAVE 5', bannerSub: 'Boss', runElapsedMs: 12345
+        },
+        player: { x: 380, y: 440, width: 46, height: 46, tilt: 0.1 },
+        stars: [{ x: 100, y: 100, size: 2, alpha: 0.8 }],
+        wingmanPos: [{ x: 340, y: 450 }, { x: 460, y: 450 }],
+        selectedSkinId: 'solar_gold',
+        unlockedCount: 6,
+        bossLasers: [{ x: 400, y: 140, width: 24, phase: 'charge', timer: 400, maxCharge: 1100, locked: true }],
+        rings: [{ x: 400, y: 200, radius: 30, color: '#fbbf24', life: 200, maxLife: 400 }],
+        powerUps: [{ x: 200, y: 200, width: 30, height: 30, type: 'weapon', phase: 1 }],
+        fadingBeams: [],
+        activeBeams: new Map([['mega', { points: [{ x: 400, y: 430 }, { x: 400, y: 120 }], width: 18, color: '#fbbf24', aura: 'rgba(251,191,36,0.3)', alive: true, homing: true, target: { x: 400, y: 120, radius: 30 } }]]),
+        bullets: [{ x: 400, y: 300, width: 8, height: 16, vx: 0, vy: -500, kind: 'homing', color: '#c084fc', trail: [{ x: 400, y: 320 }, { x: 400, y: 310 }] }],
+        enemyBullets: [{ x: 300, y: 300, width: 10, height: 10, color: '#fb7185' }],
+        enemies: [
+            { id: 1, type: 'boss', bossName: '雙核護盾要塞', x: 326, y: 54, width: 148, height: 86, hp: 120, maxHp: 150, color: '#0ea5e9', accent: '#fde047', generatorsAlive: 2, hitFlash: 0 },
+            { id: 2, type: 'generator', x: 300, y: 90, width: 28, height: 28, hp: 10, maxHp: 10, color: '#0284c7', accent: '#7dd3fc', phase: 0, hitFlash: 0 },
+            { id: 3, type: 'meteor', x: 120, y: 150, width: 44, height: 44, hp: 3, maxHp: 4, color: '#94a3b8', accent: '#fbbf24', rot: 0.5, hitFlash: 0 }
+        ],
+        particles: [{ x: 400, y: 200, size: 3, color: '#fde047', life: 200, maxLife: 500 }],
+        floatingTexts: [{ x: 400, y: 200, text: '+50', color: '#fde047', life: 500, maxLife: 950 }]
+    }, 1000);
+    assert.ok(drawCalls.length > 100, 'renderer issues full scene Canvas 2D draw operations');
+});
+
+test('all local script and stylesheet references in repository HTML files exist on disk', () => {
+    const rootDir = path.join(__dirname, '..');
+    const htmlFiles = fs.readdirSync(rootDir).filter(f => f.endsWith('.html'));
+    const missing = [];
+    for (const file of htmlFiles) {
+        const html = fs.readFileSync(path.join(rootDir, file), 'utf8');
+        for (const match of html.matchAll(/(?:src|href)=["']([^"']+)["']/g)) {
+            const raw = match[1];
+            if (/^(https?:|mailto:|#|data:|javascript:)/i.test(raw)) continue;
+            const clean = raw.split('?')[0].split('#')[0];
+            if (!clean) continue;
+            if (!fs.existsSync(path.join(rootDir, clean))) {
+                missing.push(`${file} -> ${clean}`);
+            }
+        }
+    }
+    assert.deepEqual(missing, []);
+});
+
+test('Daily Run seeded PRNG is deterministic per Taiwan date and battle report formats cleanly', () => {
+    // 2026-12-22T16:30:00Z is 2026-12-23 00:30 in Taiwan (UTC+8)
+    assert.equal(getTaiwanDateString(new Date('2026-12-22T16:30:00Z')), '2026-12-23');
+    assert.equal(getTaiwanDateString(new Date('2026-12-22T15:59:00Z')), '2026-12-22');
+
+    assert.equal(hashSeedString('daily:2026-12-22'), hashSeedString('daily:2026-12-22'));
+    assert.notEqual(hashSeedString('daily:2026-12-22'), hashSeedString('daily:2026-12-23'));
+
+    const rngA = createSeededRng('daily:2026-12-22');
+    const rngB = createSeededRng('daily:2026-12-22');
+    const seqA = Array.from({ length: 8 }, () => rngA());
+    const seqB = Array.from({ length: 8 }, () => rngB());
+    assert.deepEqual(seqA, seqB);
+    assert.ok(seqA.every(v => v >= 0 && v < 1));
+
+    const draftA = rollPerkChoices({}, 3, createSeededRng('daily:2026-12-22'));
+    const draftB = rollPerkChoices({}, 3, createSeededRng('daily:2026-12-22'));
+    assert.deepEqual(draftA.map(p => p.id), draftB.map(p => p.id));
+
+    const report = formatBattleReport({
+        mode: 'daily',
+        dailyDate: '2026-12-22',
+        shipId: 'lightning',
+        score: 12345,
+        wave: 7,
+        bossesDefeated: 1,
+        maxCombo: 24,
+        grazeCount: 18,
+        perks: { crit: 1, blast: 1 }
+    });
+    assert.ok(report.includes('2026-12-22'));
+    assert.ok(report.includes('閃電號'));
+    assert.ok(report.includes('12,345'));
+    assert.ok(report.includes('爆裂電漿'));
+});
+
+test('wave modifiers trigger on even non-boss waves and Fortress generators reduce hull damage by 75%', () => {
+    assert.equal(WAVE_MODIFIERS.length, 3);
+    assert.equal(getWaveModifier(1, 'standard'), null);
+    assert.equal(getWaveModifier(3, 'standard'), null);
+    assert.equal(getWaveModifier(5, 'standard'), null);
+    assert.equal(getWaveModifier(10, 'standard'), null);
+    assert.equal(getWaveModifier(2, 'boss_rush'), null);
+
+    const mod2 = getWaveModifier(2, 'daily', createSeededRng('daily:2026-12-22'));
+    assert.ok(mod2 && WAVE_MODIFIERS.some(m => m.id === mod2.id));
+    assert.ok(ENEMY_SPECS.meteor && ENEMY_SPECS.generator);
+
+    const fortress = { hp: 100, generatorsAlive: 2 };
+    const protectedHit = applyDamageToEnemy(fortress, 20);
+    assert.equal(protectedHit.generatorProtected, true);
+    assert.equal(protectedHit.hullDamage, 5);
+    assert.equal(fortress.hp, 95);
+
+    fortress.generatorsAlive = 0;
+    const exposedHit = applyDamageToEnemy(fortress, 20);
+    assert.equal(exposedHit.generatorProtected, false);
+    assert.equal(exposedHit.hullDamage, 20);
+    assert.equal(fortress.hp, 75);
+});
+
+test('dynamic space themes cycle smoothly every 3 waves across 4 cosmic sectors', () => {
+    assert.equal(SPACE_THEMES.length, 4);
+    assert.equal(getSpaceTheme(1).id, 'deep_space');
+    assert.equal(getSpaceTheme(3).id, 'deep_space');
+    assert.equal(getSpaceTheme(4).id, 'crimson_nebula');
+    assert.equal(getSpaceTheme(7).id, 'aurora_gate');
+    assert.equal(getSpaceTheme(10).id, 'void_storm');
+    assert.equal(getSpaceTheme(13).id, 'deep_space');
+});
+
+test('achievement-gated skins unlock at thresholds and safely fall back to classic when locked', () => {
+    assert.equal(SKIN_CATALOG.length, 4);
+    assert.equal(isSkinUnlocked(SKIN_CATALOG[0], 0), true);
+    assert.equal(isSkinUnlocked(SKIN_CATALOG[1], 1), false);
+    assert.equal(isSkinUnlocked(SKIN_CATALOG[1], 2), true);
+    assert.equal(isSkinUnlocked(SKIN_CATALOG[2], 5), true);
+    assert.equal(isSkinUnlocked(SKIN_CATALOG[3], 8), true);
+
+    assert.equal(getSkinSpec('solar_gold', 2).id, 'classic');
+    assert.equal(getSkinSpec('solar_gold', 5).id, 'solar_gold');
+    assert.equal(getSkinSpec('nonexistent', 10).id, 'classic');
+});
+
 

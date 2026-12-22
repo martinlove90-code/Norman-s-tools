@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>飛空戰鬥機・安姆工具箱</title>
-    <meta name="description" content="免費線上街機射擊遊戲，支援標準無盡與 Boss Rush 頭目連戰、三機體專屬大招、擦彈狂熱、三選一強化卡流派協同、黃金運輸機與成就圖鑑。">
-    <link rel="stylesheet" href="shooter_game.css?v=6">
+    <meta name="description" content="免費線上街機射擊遊戲，支援標準無盡、每日種子挑戰與 Boss Rush 頭目連戰、三機體專屬大招、擦彈狂熱、波次隨機事件、雙核護盾要塞與成就塗裝圖鑑。">
+    <link rel="stylesheet" href="shooter_game.css?v=7">
     <link rel="stylesheet" href="theme.css">
 </head>
 <body class="tool-page shooter-page">
@@ -41,17 +41,21 @@
 
             <section id="start-screen" class="game-overlay" aria-live="polite">
                 <h2 id="overlay-title">星際攔截任務</h2>
-                <p id="overlay-summary">選擇模式與戰機出擊，擦彈蓄能施放專屬大招、構築流派協同！</p>
+                <p id="overlay-summary">選擇模式與戰機出擊，擦彈蓄能施放專屬大招、挑戰每日種子與波次事件！</p>
                 <div id="overlay-stats" class="overlay-stats" hidden></div>
 
                 <div id="mode-selector" class="mode-selector" role="group" aria-label="選擇遊戲模式">
                     <button type="button" class="mode-option is-selected" data-mode="standard" aria-pressed="true">
                         <strong>🌌 標準無盡</strong>
-                        <span>經典波次・黃金運輸機・過關抽卡</span>
+                        <span>經典波次・隨機事件</span>
+                    </button>
+                    <button type="button" class="mode-option" data-mode="daily" aria-pressed="false">
+                        <strong>📅 每日挑戰</strong>
+                        <span id="daily-date-label">今日固定種子・同盤競速</span>
                     </button>
                     <button type="button" class="mode-option" data-mode="boss_rush" aria-pressed="false">
                         <strong>💀 Boss Rush</strong>
-                        <span>開局 Lv.5 雷射・頭目連戰拼秒數</span>
+                        <span>Lv.5 雷射・頭目連戰</span>
                     </button>
                 </div>
 
@@ -70,15 +74,18 @@
                     </button>
                 </div>
 
-                <button id="start-button" type="button">開始出擊</button>
+                <div class="start-actions">
+                    <button id="start-button" type="button">開始出擊</button>
+                    <button id="copy-report-button" type="button" hidden>📋 複製戰報</button>
+                </div>
 
                 <div class="legend-grid">
                     <span>⚡ 火力升級（最高 8 段）</span>
                     <span>🛸 伴飛僚機（最多 2 架）</span>
                     <span>✨ 擦彈蓄能（大招＋狂熱 x2）</span>
+                    <span>☄️ 隨機波次事件與 4 大頭目</span>
                     <span>🌟 強化卡組合（觸發流派協同）</span>
-                    <span>🛡️ 能量護盾／🧲 磁力吸取</span>
-                    <span>💣 EMP 清屏／E 專屬大招</span>
+                    <span>🎨 圖鑑解鎖專屬塗裝與光束</span>
                 </div>
                 <p class="controls-hint">鍵盤：方向鍵 / WASD 移動・空白鍵射擊・E 大招・B / Shift 炸彈・P 暫停<br>觸控／滑鼠：直接拖曳畫布移動並自動射擊（支援防遮指與震動回饋）</p>
             </section>
@@ -90,8 +97,9 @@
             </section>
 
             <section id="trophy-screen" class="game-overlay trophy-overlay" hidden aria-live="polite">
-                <h2>🏆 成就稱號圖鑑</h2>
+                <h2>🏆 成就圖鑑與塗裝庫</h2>
                 <p id="trophy-meta" class="trophy-meta"></p>
+                <div id="skin-selector" class="skin-selector" role="group" aria-label="選擇戰機與光束塗裝"></div>
                 <div id="trophy-list" class="trophy-list"></div>
                 <button id="close-trophy-button" type="button">返回</button>
             </section>
@@ -114,6 +122,9 @@
     </noscript>
     <script src="storage.js"></script>
     <script src="tool-audio.js"></script>
-    <script src="shooter_game.js?v=12" defer></script>
+    <script src="shooter/config.js?v=14" defer></script>
+    <script src="shooter/simulation.js?v=14" defer></script>
+    <script src="shooter/renderer.js?v=14" defer></script>
+    <script src="shooter/main.js?v=14" defer></script>
 </body>
 </html>

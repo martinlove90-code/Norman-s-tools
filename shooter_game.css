@@ -237,9 +237,9 @@ body.tool-page.shooter-page #fire-button[aria-pressed="true"] {
 
 .mode-selector {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
-    max-width: 520px;
+    max-width: 560px;
     width: 100%;
     flex-shrink: 0;
 }
@@ -249,7 +249,7 @@ body.tool-page.shooter-page .mode-option {
     flex-direction: column;
     align-items: center;
     gap: 2px;
-    padding: 7px 10px;
+    padding: 7px 8px;
     border-radius: 12px;
     background: rgba(15, 23, 42, 0.85);
     border: 1px solid rgba(148, 163, 184, 0.3);
@@ -259,12 +259,12 @@ body.tool-page.shooter-page .mode-option {
 }
 
 body.tool-page.shooter-page .mode-option strong {
-    font-size: 0.9rem;
+    font-size: 0.88rem;
     color: #f8fafc;
 }
 
 body.tool-page.shooter-page .mode-option span {
-    font-size: 0.7rem;
+    font-size: 0.69rem;
     color: #94a3b8;
     line-height: 1.25;
 }
@@ -273,6 +273,12 @@ body.tool-page.shooter-page .mode-option.is-selected {
     background: rgba(56, 189, 248, 0.18);
     border-color: #38bdf8;
     box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45);
+}
+
+body.tool-page.shooter-page .mode-option[data-mode="daily"].is-selected {
+    background: rgba(16, 185, 129, 0.2);
+    border-color: #34d399;
+    box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.45);
 }
 
 body.tool-page.shooter-page .mode-option[data-mode="boss_rush"].is-selected {
@@ -529,6 +535,73 @@ body.tool-page.shooter-page .perk-card.is-synergy {
     background: linear-gradient(135deg, #fde047, #fbbf24);
 }
 
+.start-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+body.tool-page.shooter-page #copy-report-button {
+    padding: 12px 20px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    background: rgba(16, 185, 129, 0.2);
+    border: 1px solid rgba(52, 211, 153, 0.65);
+    color: #a7f3d0;
+}
+
+body.tool-page.shooter-page #copy-report-button[hidden] {
+    display: none !important;
+}
+
+.skin-selector {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    max-width: 620px;
+    width: 100%;
+    flex-shrink: 0;
+}
+
+body.tool-page.shooter-page .skin-option {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 8px 6px;
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    color: #e2e8f0;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+body.tool-page.shooter-page .skin-option strong {
+    font-size: 0.82rem;
+    color: #f8fafc;
+}
+
+body.tool-page.shooter-page .skin-option span {
+    font-size: 0.67rem;
+    color: #94a3b8;
+    line-height: 1.25;
+}
+
+body.tool-page.shooter-page .skin-option.is-selected {
+    background: rgba(251, 191, 36, 0.18);
+    border-color: #fbbf24;
+    box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.45);
+}
+
+body.tool-page.shooter-page .skin-option.is-locked {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
 @media (max-width: 600px) {
     body.tool-page.shooter-page .hud-chip,
     body.tool-page.shooter-page #score-display,
@@ -557,6 +630,11 @@ body.tool-page.shooter-page .perk-card.is-synergy {
         gap: 5px;
     }
 
+    .skin-selector {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+    }
+
     body.tool-page.shooter-page .mode-option,
     body.tool-page.shooter-page .ship-option {
         padding: 5px 4px;
@@ -564,12 +642,12 @@ body.tool-page.shooter-page .perk-card.is-synergy {
 
     body.tool-page.shooter-page .mode-option strong,
     body.tool-page.shooter-page .ship-option strong {
-        font-size: 0.78rem;
+        font-size: 0.76rem;
     }
 
     body.tool-page.shooter-page .mode-option span,
     body.tool-page.shooter-page .ship-option span {
-        font-size: 0.63rem;
+        font-size: 0.62rem;
     }
 
     .perk-cards {
@@ -593,10 +671,11 @@ body.tool-page.shooter-page .perk-card.is-synergy {
         gap: 6px;
     }
 
-    #start-button {
-        min-width: 150px;
-        padding: 8px 22px;
-        font-size: 0.94rem;
+    #start-button,
+    body.tool-page.shooter-page #copy-report-button {
+        min-width: 132px;
+        padding: 8px 16px;
+        font-size: 0.88rem;
     }
 
     .legend-grid {

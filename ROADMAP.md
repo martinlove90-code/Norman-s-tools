@@ -32,20 +32,20 @@
   - `🔋 磁能回收`（永續磁場＋緊急整備）：拾取道具 +10 大招能量，每 3 個修復空護盾
   - 三選一介面自動高亮預告「✨ 觸發協同」，成就圖鑑擴充至 10 項
 
+### ✅ v2.3 — 長期耐玩度：每日挑戰 × 隨機事件 × 收集元素
+- **每日種子挑戰（Daily Run）**：依台灣日期（UTC+8）產生固定種子（Mulberry32 + FNV-1a），確保同日敵波、事件、UFO、掉落與抽卡一致，結算提供一鍵複製文字戰報
+- **波次隨機事件（Wave Modifiers）**：偶數非頭目波次隨機觸發 `☄️ 隕石雨`、`⚔️ 菁英突襲`、`⚡ 超載力場`，並於畫布即時顯示事件徽章
+- **新頭目與動態星空主題**：新增第 4 型態 Boss **雙核護盾要塞**（雙護盾發電核心減傷 75%，擊破雙核後要塞防護瓦解），並隨波次循環切換 4 種星域背景（深空星海／紅巨星雲／極光星門／虛空雷暴）
+- **成就塗裝解鎖（Skin）**：於圖鑑內建 4 套純外觀塗裝與光束色系（星際原廠、賽博霓虹、皇家黃金、王牌猩紅），依成就進度自動解鎖並記憶選擇
+
+### ✅ v2.4 — 架構模組化與工程體質強化
+- **拆分射擊遊戲為 4 大職責模組**：`shooter/config.js`（常數與資料表）、`shooter/simulation.js`（純邏輯與 PRNG）、`shooter/renderer.js`（Canvas 2D 無閉包重配置繪圖器）、`shooter/main.js`（音效、狀態、輸入與 DOM），並保留 `shooter_game.js` 作為 CommonJS 相容入口
+- **清理歷史遺留檔案**：移除過時的 `shooter_game_review.md`（保留 `LadderGame.html.html` 作為舊網址自動導向相容頁）
+- **強化自動化驗證**：於 `npm test` 新增 `shooter/main.js` ↔ `shooter_game.html` DOM ID 一致性檢查、Canvas 渲染器煙霧測試，以及全站 HTML 本地 script/stylesheet 資源路徑完整性檢查
+
 ---
 
 ## 後續版本規劃
-
-### 🔜 v2.3 — 長期耐玩度：每日挑戰 × 隨機事件 × 收集元素
-- **每日種子挑戰（Daily Run）**：依台灣日期產生固定種子（Seeded PRNG），確保每日波次、UFO 時機與抽卡一致，結算提供一鍵複製文字戰報
-- **波次隨機事件（Wave Modifiers）**：如「隕石雨（擊碎掉寶）」、「菁英護衛艦突襲」、「超載能量場」
-- **新頭目與動態星空主題**：新增第 4 種雙核心護盾要塞頭目，隨波次平滑切換深空／紅巨星雲／極光星門背景
-- **成就塗裝解鎖（Skin）**：達成成就自動解鎖戰機塗裝與光束色系（純外觀不影響競技平衡）
-
-### 🔧 v2.4 — 架構模組化與工程體質強化
-- **拆分 `shooter_game.js`**：依職責拆分為 `shooter/config.js`、`shooter/simulation.js`、`shooter/renderer.js`、`shooter/main.js`，提升維護與單元測試體驗
-- **清理歷史遺留檔案**：整理過時文件與重複副檔名檔案（如 `LadderGame.html.html`、舊版 `shooter_game_review.md`）
-- **自動化 DOM 一致性檢查**：將 HTML ID 與 JS 參照對齊檢查納入 `npm test` 與 GitHub Actions CI
 
 ### 🌐 v3.0 — 安姆的專屬控制台全站平台升級
 - **PWA 離線安裝支援**：新增 `manifest.json`、App 圖示與具自動更新提醒的 Service Worker，支援手機「加入主畫面」離線使用
