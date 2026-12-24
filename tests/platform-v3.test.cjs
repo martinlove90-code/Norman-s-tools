@@ -113,7 +113,7 @@ test('PWA manifest, icons, and Service Worker precache asset list are valid on d
 test('index.html tool cards have unique data-tool IDs and all primary pages enable PWA', () => {
     const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
     const cardMatches = [...indexHtml.matchAll(/<a\b[^>]*class="card"[^>]*>/g)].map((m) => m[0]);
-    assert.equal(cardMatches.length, 15);
+    assert.equal(cardMatches.length, 16);
 
     const ids = new Set();
     const validCategories = new Set(['game', 'draw', 'utility']);
@@ -127,7 +127,7 @@ test('index.html tool cards have unique data-tool IDs and all primary pages enab
     }
 
     const pwaPages = [
-        'index.html', 'shooter_game.html', 'CurrencyConverter.html',
+        'index.html', 'shooter_game.html', 'MagicSort.html', 'CurrencyConverter.html',
         'SplitBill.html', 'TeamMaker.html',
         'Randomtool01.html', 'WeightedWheel.html', 'LadderGame.html',
         'CoinFlip.html', 'Jiaobei.html', 'LottoTool.html',

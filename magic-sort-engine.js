@@ -1,0 +1,582 @@
+const MagicSortEngine = (() => {
+    const COLORS = [
+        { id: 'pink',   name: '霓虹粉', hex: '#ec4899', top: '#f9a8d4', dark: '#be185d', symbol: '●' },
+        { id: 'green',  name: '萊姆綠', hex: '#76c417', top: '#bef264', dark: '#4d7c0f', symbol: '▲' },
+        { id: 'blue',   name: '天空藍', hex: '#1d8cf8', top: '#7dd3fc', dark: '#0369a1', symbol: '■' },
+        { id: 'dark',   name: '曜石黑', hex: '#334155', top: '#64748b', dark: '#0f172a', symbol: '◆' },
+        { id: 'white',  name: '珍珠白', hex: '#e2e8f0', top: '#ffffff', dark: '#94a3b8', symbol: '★' },
+        { id: 'yellow', name: '琥珀黃', hex: '#f59e0b', top: '#fde047', dark: '#b45309', symbol: '✦' },
+        { id: 'red',    name: '寶石紅', hex: '#ef4444', top: '#fca5a5', dark: '#b91c1c', symbol: '♥' },
+        { id: 'purple', name: '魔幻紫', hex: '#a855f7', top: '#d8b4fe', dark: '#6b21a8', symbol: '✚' },
+        { id: 'orange', name: '烈焰橘', hex: '#f97316', top: '#fdba74', dark: '#c2410c', symbol: '⬟' },
+        { id: 'teal',   name: '翡翠青', hex: '#14b8a6', top: '#5eead4', dark: '#0f766e', symbol: '♣' },
+        { id: 'coral',  name: '珊瑚玫', hex: '#fb7185', top: '#fecdd3', dark: '#be123c', symbol: '♠' },
+        { id: 'indigo', name: '星夜靛', hex: '#6366f1', top: '#a5b4fc', dark: '#3730a3', symbol: '◉' }
+    ];
+    const COLOR_MAP = new Map(COLORS.map((c) => [c.id, c]));
+
+    const MODES = {
+        classic: {
+            id: 'classic',
+            name: '經典關卡',
+            icon: '🧪',
+            description: '經典 4 層玻璃瓶分類，隨關卡解鎖更多色系與問號盲層'
+        },
+        giant: {
+            id: 'giant',
+            name: '巨瓶模式',
+            icon: '🍾',
+            description: '左側配置巨型收集瓶，將主色全數匯聚並完成所有分色'
+        },
+        tall: {
+            id: 'tall',
+            name: '超高試管',
+            icon: '📏',
+            description: '8～10 層超高玻璃試管深度排色挑戰'
+        }
+    };
+
+    function createRng(seed) {
+        let state = (Number(seed) >>> 0) || 1;
+        return () => {
+            state = (state + 0x6d2b79f5) >>> 0;
+            let t = state;
+            t = Math.imul(t ^ (t >>> 15), t | 1);
+            t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+
+    function hashSeed(str) {
+        let h = 2166136261;
+        for (let i = 0; i < str.length; i++) {
+            h ^= str.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+        }
+        return h >>> 0;
+    }
+
+    function cloneBottles(bottles) {
+        return bottles.map((b) => ({
+            id: b.id,
+            capacity: b.capacity,
+            kind: b.kind,
+            layers: [...b.layers],
+            hiddenCount: b.hiddenCount || 0,
+            corked: Boolean(b.corked)
+        }));
+    }
+
+    function isBottleSolved(bottle) {
+        if (!bottle || bottle.layers.length !== bottle.capacity || bottle.capacity <= 0) return false;
+        const first = bottle.layers[0];
+        for (let i = 1; i < bottle.layers.length; i++) {
+            if (bottle.layers[i] !== first) return false;
+        }
+        return true;
+    }
+
+    function isBottleUniform(bottle) {
+        if (!bottle || bottle.layers.length === 0) return true;
+        const first = bottle.layers[0];
+        for (let i = 1; i < bottle.layers.length; i++) {
+            if (bottle.layers[i] !== first) return false;
+        }
+        return true;
+    }
+
+    function getTopRun(bottle) {
+        const len = bottle.layers.length;
+        if (len === 0) return { color: null, count: 0 };
+        const topColor = bottle.layers[len - 1];
+        const minVisibleIndex = Math.min(len - 1, Math.max(0, bottle.hiddenCount || 0));
+        let count = 1;
+        for (let i = len - 2; i >= minVisibleIndex; i--) {
+            if (bottle.layers[i] === topColor) count++;
+            else break;
+        }
+        return { color: topColor, count };
+    }
+
+    function canPour(bottles, fromIdx, toIdx) {
+        if (fromIdx === toIdx) return false;
+        const src = bottles[fromIdx];
+        const dst = bottles[toIdx];
+        if (!src || !dst) return false;
+        if (src.corked || dst.corked) return false;
+        if (src.layers.length === 0) return false;
+        if (dst.layers.length >= dst.capacity) return false;
+
+        const srcTop = src.layers[src.layers.length - 1];
+        if (dst.layers.length === 0) return true;
+        const dstTop = dst.layers[dst.layers.length - 1];
+        return srcTop === dstTop;
+    }
+
+    function computePourCount(bottles, fromIdx, toIdx) {
+        if (!canPour(bottles, fromIdx, toIdx)) return 0;
+        const src = bottles[fromIdx];
+        const dst = bottles[toIdx];
+        const { count } = getTopRun(src);
+        const space = dst.capacity - dst.layers.length;
+        return Math.min(count, space);
+    }
+
+    function applyPour(bottles, fromIdx, toIdx) {
+        const count = computePourCount(bottles, fromIdx, toIdx);
+        if (count <= 0) return null;
+        const next = cloneBottles(bottles);
+        const src = next[fromIdx];
+        const dst = next[toIdx];
+        const color = src.layers[src.layers.length - 1];
+
+        for (let i = 0; i < count; i++) {
+            dst.layers.push(src.layers.pop());
+        }
+
+        // Reveal top hidden layer if all visible layers above it were poured away.
+        let revealed = false;
+        if (src.hiddenCount > 0 && src.layers.length <= src.hiddenCount) {
+            src.hiddenCount = Math.max(0, src.layers.length - 1);
+            revealed = true;
+        }
+
+        let justCorked = false;
+        if (isBottleSolved(dst) && dst.hiddenCount === 0) {
+            dst.corked = true;
+            justCorked = true;
+        }
+
+        return {
+            bottles: next,
+            fromIdx,
+            toIdx,
+            color,
+            count,
+            revealed,
+            justCorked
+        };
+    }
+
+    function isWinState(bottles) {
+        return bottles.every((b) => b.layers.length === 0 || (isBottleSolved(b) && (b.hiddenCount || 0) === 0));
+    }
+
+    function getValidMoves(bottles) {
+        const moves = [];
+        for (let i = 0; i < bottles.length; i++) {
+            for (let j = 0; j < bottles.length; j++) {
+                if (canPour(bottles, i, j)) {
+                    moves.push({ from: i, to: j });
+                }
+            }
+        }
+        return moves;
+    }
+
+    function stateSignature(bottles) {
+        // Canonical order-independent key grouped by capacity so symmetric empty bottles dedupe.
+        const parts = bottles.map((b) => `${b.capacity}:${b.layers.join(',')}`);
+        parts.sort();
+        return parts.join('|');
+    }
+
+    function evaluateState(bottles) {
+        let score = 0;
+        for (const b of bottles) {
+            const len = b.layers.length;
+            if (len === 0) {
+                score += 18;
+                continue;
+            }
+            if (isBottleSolved(b)) {
+                score += b.capacity * 32;
+                continue;
+            }
+            let sameAdjacent = 0;
+            let transitions = 0;
+            let bottomRun = 1;
+            let inBottomRun = true;
+            for (let i = 1; i < len; i++) {
+                if (b.layers[i] === b.layers[i - 1]) {
+                    sameAdjacent++;
+                    if (inBottomRun) bottomRun++;
+                } else {
+                    transitions++;
+                    inBottomRun = false;
+                }
+            }
+            score += sameAdjacent * 10 + bottomRun * 8 - transitions * 14;
+            if (b.kind === 'giant' && isBottleUniform(b)) {
+                score += len * 12;
+            }
+        }
+        return score;
+    }
+
+    function getPrunedMoves(bottles) {
+        const rawMoves = [];
+        let seenEmptyDestByCap = new Set();
+
+        for (let i = 0; i < bottles.length; i++) {
+            const src = bottles[i];
+            if (src.corked || src.layers.length === 0) continue;
+            const srcUniform = isBottleUniform(src);
+            const srcSolved = isBottleSolved(src);
+            if (srcSolved) continue;
+
+            seenEmptyDestByCap.clear();
+            const topRun = getTopRun(src);
+
+            for (let j = 0; j < bottles.length; j++) {
+                if (i === j) continue;
+                const dst = bottles[j];
+                if (!canPour(bottles, i, j)) continue;
+
+                // Never pour a uniform bottle into an empty bottle of the same or smaller capacity (pure no-op).
+                if (dst.layers.length === 0) {
+                    if (srcUniform && dst.capacity <= src.capacity) continue;
+                    if (seenEmptyDestByCap.has(dst.capacity)) continue;
+                    seenEmptyDestByCap.add(dst.capacity);
+                }
+
+                // Prefer moves that pour the entire top run or complete a bottle.
+                const space = dst.capacity - dst.layers.length;
+                const pourCount = Math.min(topRun.count, space);
+                let moveScore = 0;
+                if (dst.layers.length > 0 && isBottleUniform(dst)) {
+                    moveScore += 35 + dst.layers.length * 6;
+                    if (dst.layers.length + pourCount === dst.capacity) moveScore += 90;
+                } else if (dst.layers.length > 0) {
+                    moveScore += 18;
+                } else {
+                    moveScore += 4;
+                }
+                if (pourCount === topRun.count) moveScore += 20;
+                if (src.layers.length === pourCount) moveScore += 16; // frees an empty bottle
+                if (dst.kind === 'giant' && dst.layers.length > 0 && isBottleUniform(dst)) moveScore += 28;
+
+                rawMoves.push({ from: i, to: j, moveScore });
+            }
+        }
+
+        rawMoves.sort((a, b) => b.moveScore - a.moveScore);
+        return rawMoves;
+    }
+
+    /**
+     * Fast best-first / greedy-beam solver used both to verify generated puzzles
+     * and to provide live AI hints when the player clicks "Hint".
+     */
+    function solvePuzzle(initialBottles, { maxExpansions = 2200, maxDepth = 90 } = {}) {
+        // Ignore hiddenCount during solver verification (solver sees true colors for solvability),
+        // or respect visible-only? For level verification & helpful hints, using true layers is ideal
+        // because hidden layers are deterministic once uncovered.
+        const start = initialBottles.map((b) => ({
+            ...b,
+            layers: [...b.layers],
+            hiddenCount: 0,
+            corked: isBottleSolved(b)
+        }));
+        if (isWinState(start)) return [];
+
+        const visited = new Set([stateSignature(start)]);
+        // Min-heap-like bucketed priority queue using simple binary heap for speed
+        const heap = [];
+        const pushNode = (node) => {
+            heap.push(node);
+            let idx = heap.length - 1;
+            while (idx > 0) {
+                const parent = (idx - 1) >> 1;
+                if (heap[parent].priority >= heap[idx].priority) break;
+                [heap[parent], heap[idx]] = [heap[idx], heap[parent]];
+                idx = parent;
+            }
+        };
+        const popNode = () => {
+            const top = heap[0];
+            const last = heap.pop();
+            if (heap.length > 0) {
+                heap[0] = last;
+                let idx = 0;
+                while (true) {
+                    let best = idx;
+                    const left = idx * 2 + 1;
+                    const right = left + 1;
+                    if (left < heap.length && heap[left].priority > heap[best].priority) best = left;
+                    if (right < heap.length && heap[right].priority > heap[best].priority) best = right;
+                    if (best === idx) break;
+                    [heap[idx], heap[best]] = [heap[best], heap[idx]];
+                    idx = best;
+                }
+            }
+            return top;
+        };
+
+        pushNode({ bottles: start, path: [], priority: evaluateState(start) });
+
+        let expansions = 0;
+        while (heap.length > 0 && expansions < maxExpansions) {
+            const current = popNode();
+            expansions++;
+            if (current.path.length >= maxDepth) continue;
+
+            const moves = getPrunedMoves(current.bottles);
+            for (const move of moves) {
+                const res = applyPour(current.bottles, move.from, move.to);
+                if (!res) continue;
+                const nextPath = [...current.path, { from: move.from, to: move.to }];
+                if (isWinState(res.bottles)) {
+                    return nextPath;
+                }
+                const sig = stateSignature(res.bottles);
+                if (visited.has(sig)) continue;
+                visited.add(sig);
+                const priority = evaluateState(res.bottles) - nextPath.length * 2.5 + move.moveScore * 0.25;
+                pushNode({ bottles: res.bottles, path: nextPath, priority });
+            }
+        }
+        return null;
+    }
+
+    function findHint(bottles, options = {}) {
+        const solution = solvePuzzle(bottles, { maxExpansions: options.maxExpansions || 3200, maxDepth: 100 });
+        if (solution && solution.length > 0) {
+            return { move: solution[0], solvable: true, remainingSteps: solution.length };
+        }
+        // Fallback: return best legal heuristic move if solver hit node limit on huge board
+        const fallbackMoves = getPrunedMoves(bottles);
+        if (fallbackMoves.length > 0) {
+            return { move: { from: fallbackMoves[0].from, to: fallbackMoves[0].to }, solvable: null, remainingSteps: null };
+        }
+        return { move: null, solvable: false, remainingSteps: 0 };
+    }
+
+    function shuffleInPlace(arr, rng) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    function getLevelSpec(mode, level) {
+        const lv = Math.max(1, Math.floor(Number(level) || 1));
+        if (mode === 'giant') {
+            const giantCap = lv <= 3 ? 8 : 12;
+            const giantSeedLayers = lv <= 3 ? 2 : 3;
+            const stdColors = Math.min(9, 3 + Math.floor((lv + 1) / 2));
+            return {
+                mode: 'giant',
+                level: lv,
+                giantCap,
+                giantSeedLayers,
+                stdColors,
+                stdCap: 4,
+                emptyBottles: 2,
+                mysteryMode: lv >= 5 && lv % 3 === 0
+            };
+        }
+        if (mode === 'tall') {
+            const capacity = lv <= 3 ? 8 : 10;
+            const colorCount = Math.min(6, 3 + Math.floor((lv + 1) / 2));
+            return {
+                mode: 'tall',
+                level: lv,
+                capacity,
+                colorCount,
+                emptyBottles: 2,
+                mysteryMode: false
+            };
+        }
+        // Classic mode: welcoming ramp from 3 colors -> 11 colors
+        const colorProgression = [3, 4, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11];
+        const colorCount = colorProgression[Math.min(lv - 1, colorProgression.length - 1)];
+        return {
+            mode: 'classic',
+            level: lv,
+            capacity: 4,
+            colorCount,
+            emptyBottles: 2,
+            mysteryMode: lv >= 5 && lv % 3 === 0
+        };
+    }
+
+    function buildCandidateBottles(spec, rng) {
+        const palette = shuffleInPlace(COLORS.map((c) => c.id), rng);
+        const bottles = [];
+
+        if (spec.mode === 'giant') {
+            const giantColor = palette[0];
+            const stdPalette = palette.slice(1, 1 + spec.stdColors);
+
+            // Giant flask at index 0 with a small starter base of giantColor (mirrors screenshot!)
+            bottles.push({
+                id: 0,
+                capacity: spec.giantCap,
+                kind: 'giant',
+                layers: Array(spec.giantSeedLayers).fill(giantColor),
+                hiddenCount: 0,
+                corked: false
+            });
+
+            // Pool remaining giantColor + all standard 4-layer colors
+            const pool = [];
+            const remainingGiant = spec.giantCap - spec.giantSeedLayers;
+            for (let i = 0; i < remainingGiant; i++) pool.push(giantColor);
+            for (const color of stdPalette) {
+                for (let k = 0; k < spec.stdCap; k++) pool.push(color);
+            }
+            shuffleInPlace(pool, rng);
+
+            const fullStdCount = Math.floor(pool.length / spec.stdCap);
+            const remainder = pool.length % spec.stdCap;
+            let cursor = 0;
+            let nextId = 1;
+
+            for (let b = 0; b < fullStdCount; b++) {
+                const layers = pool.slice(cursor, cursor + spec.stdCap);
+                cursor += spec.stdCap;
+                bottles.push({
+                    id: nextId++,
+                    capacity: spec.stdCap,
+                    kind: 'standard',
+                    layers,
+                    hiddenCount: spec.mysteryMode ? 2 : 0,
+                    corked: false
+                });
+            }
+            if (remainder > 0) {
+                const layers = pool.slice(cursor, cursor + remainder);
+                bottles.push({
+                    id: nextId++,
+                    capacity: spec.stdCap,
+                    kind: 'standard',
+                    layers,
+                    hiddenCount: 0,
+                    corked: false
+                });
+            }
+            for (let e = 0; e < spec.emptyBottles; e++) {
+                bottles.push({
+                    id: nextId++,
+                    capacity: spec.stdCap,
+                    kind: 'standard',
+                    layers: [],
+                    hiddenCount: 0,
+                    corked: false
+                });
+            }
+            return { bottles, giantColor };
+        }
+
+        // Classic or Tall mode
+        const usedColors = palette.slice(0, spec.colorCount);
+        const pool = [];
+        for (const color of usedColors) {
+            for (let k = 0; k < spec.capacity; k++) pool.push(color);
+        }
+        shuffleInPlace(pool, rng);
+
+        const kind = spec.mode === 'tall' ? 'tall' : 'standard';
+        let nextId = 0;
+        for (let b = 0; b < spec.colorCount; b++) {
+            const layers = pool.slice(b * spec.capacity, (b + 1) * spec.capacity);
+            bottles.push({
+                id: nextId++,
+                capacity: spec.capacity,
+                kind,
+                layers,
+                hiddenCount: spec.mysteryMode ? Math.min(2, spec.capacity - 1) : 0,
+                corked: false
+            });
+        }
+        for (let e = 0; e < spec.emptyBottles; e++) {
+            bottles.push({
+                id: nextId++,
+                capacity: spec.capacity,
+                kind,
+                layers: [],
+                hiddenCount: 0,
+                corked: false
+            });
+        }
+        return { bottles, giantColor: null };
+    }
+
+    function hasPreSolvedBottle(bottles) {
+        return bottles.some((b) => isBottleSolved(b));
+    }
+
+    function generateLevel(mode = 'classic', level = 1, customSeed = null) {
+        const spec = getLevelSpec(mode, level);
+        const baseSeed = customSeed !== null ? Number(customSeed) : hashSeed(`magic-sort:${spec.mode}:${spec.level}`);
+
+        let fallback = null;
+        for (let attempt = 0; attempt < 28; attempt++) {
+            const rng = createRng(baseSeed + attempt * 7919);
+            const candidate = buildCandidateBottles(spec, rng);
+            if (hasPreSolvedBottle(candidate.bottles)) continue;
+            if (!fallback) fallback = candidate;
+
+            const solution = solvePuzzle(candidate.bottles, { maxExpansions: 1600, maxDepth: 95 });
+            if (solution && solution.length >= Math.min(4, spec.mode === 'giant' ? 4 : 3)) {
+                return {
+                    ...spec,
+                    bottles: candidate.bottles,
+                    giantColor: candidate.giantColor,
+                    verifiedSolvable: true,
+                    parMoves: solution.length
+                };
+            }
+        }
+
+        // Guaranteed safe fallback if random attempts ever miss
+        const safe = fallback || buildCandidateBottles(spec, createRng(baseSeed + 99991));
+        return {
+            ...spec,
+            bottles: safe.bottles,
+            giantColor: safe.giantColor,
+            verifiedSolvable: false,
+            parMoves: null
+        };
+    }
+
+    function addExtraBottle(bottles, mode = 'classic') {
+        const next = cloneBottles(bottles);
+        const cap = mode === 'tall' ? (next[0]?.capacity || 8) : 4;
+        const kind = mode === 'tall' ? 'tall' : 'standard';
+        next.push({
+            id: next.length,
+            capacity: cap,
+            kind,
+            layers: [],
+            hiddenCount: 0,
+            corked: false
+        });
+        return next;
+    }
+
+    return {
+        COLORS,
+        COLOR_MAP,
+        MODES,
+        createRng,
+        cloneBottles,
+        isBottleSolved,
+        isBottleUniform,
+        getTopRun,
+        canPour,
+        computePourCount,
+        applyPour,
+        isWinState,
+        getValidMoves,
+        solvePuzzle,
+        findHint,
+        getLevelSpec,
+        generateLevel,
+        addExtraBottle
+    };
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = MagicSortEngine;

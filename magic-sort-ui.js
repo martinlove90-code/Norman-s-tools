@@ -1,0 +1,1214 @@
+const MagicSortUI = (() => {
+    const PROGRESS_KEY = 'magicSortProgress';
+    const SOUND_KEY = 'tool_sound_enabled';
+
+    function easeOutCubic(t) {
+        return 1 - Math.pow(1 - t, 3);
+    }
+
+    function easeInOutCubic(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function easeOutBack(t) {
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    }
+
+    function createPotionAudio() {
+        let ctx = null;
+        let enabled = typeof toolStorage !== 'undefined'
+            ? toolStorage.get(SOUND_KEY) !== 'false'
+            : true;
+
+        function ensureContext() {
+            if (!enabled || typeof window === 'undefined') return null;
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            if (!ctx) ctx = new AudioCtx();
+            if (ctx.state === 'suspended') ctx.resume().catch(() => undefined);
+            return ctx;
+        }
+
+        function tone(freqStart, freqEnd, duration, gainPeak = 0.12, type = 'sine', delay = 0) {
+            const ac = ensureContext();
+            if (!ac) return;
+            const now = ac.currentTime + delay;
+            const osc = ac.createOscillator();
+            const gain = ac.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freqStart, now);
+            if (freqEnd !== freqStart) {
+                osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+            }
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(gainPeak, now + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+            osc.connect(gain);
+            gain.connect(ac.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+        }
+
+        return {
+            isEnabled: () => enabled,
+            setEnabled(next) {
+                enabled = Boolean(next);
+                if (typeof toolStorage !== 'undefined') {
+                    toolStorage.set(SOUND_KEY, String(enabled));
+                }
+            },
+            unlock: () => { ensureContext(); },
+            playSelect() {
+                tone(980, 1340, 0.08, 0.09, 'sine', 0);
+                tone(1960, 2150, 0.05, 0.03, 'triangle', 0.01);
+            },
+            playDeselect() {
+                tone(760, 520, 0.07, 0.06, 'sine', 0);
+            },
+            playInvalid() {
+                tone(185, 110, 0.11, 0.1, 'triangle', 0);
+            },
+            playPour(layerCount, fillRatio) {
+                const drops = Math.min(5, Math.max(2, layerCount + 1));
+                const base = 360 + fillRatio * 240;
+                for (let i = 0; i < drops; i++) {
+                    const f = base + i * 75;
+                    tone(f * 0.85, f * 1.18, 0.075, 0.085, 'sine', i * 0.068);
+                }
+            },
+            playCork() {
+                // Crisp cork "POP!" followed by tiny magic sparkle chime
+                tone(220, 680, 0.075, 0.16, 'sine', 0);
+                tone(1046.5, 1046.5, 0.18, 0.08, 'triangle', 0.06);
+                tone(1318.5, 1318.5, 0.22, 0.08, 'triangle', 0.11);
+                tone(1568, 1568, 0.28, 0.09, 'sine', 0.16);
+            },
+            playWin() {
+                const notes = [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.5, 1567.98];
+                notes.forEach((n, idx) => {
+                    tone(n, n, 0.26, 0.09, idx % 2 === 0 ? 'sine' : 'triangle', idx * 0.07);
+                });
+            }
+        };
+    }
+
+    /**
+     * Computes responsive bottle slot rectangles (x, y = top-left of bottle box; cx, cy = center).
+     */
+    function computeLayout(bottles, mode, width, height) {
+        const slots = [];
+        const padX = Math.max(14, width * 0.04);
+        const padTop = Math.max(36, height * 0.09);
+        const padBottom = Math.max(20, height * 0.05);
+        const usableW = Math.max(120, width - padX * 2);
+        const usableH = Math.max(160, height - padTop - padBottom);
+
+        if (mode === 'giant' && bottles.length > 0 && bottles[0].kind === 'giant') {
+            const leftRatio = width < 480 ? 0.26 : 0.24;
+            const gapMid = Math.max(12, width * 0.03);
+            const giantAreaW = usableW * leftRatio;
+            const gridAreaX = padX + giantAreaW + gapMid;
+            const gridAreaW = Math.max(120, usableW - giantAreaW - gapMid);
+
+            const giantH = Math.min(usableH * 0.94, giantAreaW * 4.4);
+            const giantW = Math.min(giantAreaW * 0.92, giantH * 0.29);
+            const giantX = padX + (giantAreaW - giantW) / 2;
+            const giantY = padTop + (usableH - giantH) / 2 + 8;
+
+            slots.push({
+                index: 0,
+                x: giantX,
+                y: giantY,
+                w: giantW,
+                h: giantH,
+                cx: giantX + giantW / 2,
+                cy: giantY + giantH / 2
+            });
+
+            const stdCount = bottles.length - 1;
+            const rows = stdCount <= 6 ? 2 : stdCount <= 12 ? 3 : 4;
+            const maxCols = Math.ceil(stdCount / rows);
+            const gapX = Math.max(8, Math.min(18, gridAreaW * 0.035));
+            const gapY = Math.max(24, Math.min(34, usableH * 0.055));
+
+            const cellW = (gridAreaW - gapX * (maxCols - 1)) / maxCols;
+            const cellH = (usableH - gapY * (rows - 1)) / rows;
+            const bottleH = Math.min(cellH * 0.92, cellW * 2.55, 138);
+            const bottleW = Math.min(cellW * 0.88, bottleH * 0.41);
+
+            const totalGridH = rows * bottleH + (rows - 1) * gapY;
+            const startY = padTop + (usableH - totalGridH) / 2 + 8;
+
+            let idx = 1;
+            for (let r = 0; r < rows; r++) {
+                const remaining = stdCount - (idx - 1);
+                const rowsLeft = rows - r;
+                const colsInRow = Math.ceil(remaining / rowsLeft);
+                const rowW = colsInRow * bottleW + (colsInRow - 1) * gapX;
+                const rowStartX = gridAreaX + (gridAreaW - rowW) / 2;
+                const y = startY + r * (bottleH + gapY);
+
+                for (let c = 0; c < colsInRow && idx < bottles.length; c++, idx++) {
+                    const x = rowStartX + c * (bottleW + gapX);
+                    slots.push({
+                        index: idx,
+                        x,
+                        y,
+                        w: bottleW,
+                        h: bottleH,
+                        cx: x + bottleW / 2,
+                        cy: y + bottleH / 2
+                    });
+                }
+            }
+            return slots;
+        }
+
+        if (mode === 'tall') {
+            const count = bottles.length;
+            const rows = count > 8 ? 2 : 1;
+            const maxCols = Math.ceil(count / rows);
+            const gapX = Math.max(10, Math.min(24, usableW * 0.032));
+            const gapY = Math.max(28, usableH * 0.06);
+            const cellW = (usableW - gapX * (maxCols - 1)) / maxCols;
+            const cellH = (usableH - gapY * (rows - 1)) / rows;
+
+            const bottleH = Math.min(cellH * 0.92, rows === 1 ? 370 : 195);
+            const bottleW = Math.min(cellW * 0.86, bottleH * 0.215, 58);
+
+            const totalH = rows * bottleH + (rows - 1) * gapY;
+            const startY = padTop + (usableH - totalH) / 2 + 10;
+
+            let idx = 0;
+            for (let r = 0; r < rows; r++) {
+                const colsInRow = Math.ceil((count - idx) / (rows - r));
+                const rowW = colsInRow * bottleW + (colsInRow - 1) * gapX;
+                const rowStartX = padX + (usableW - rowW) / 2;
+                const y = startY + r * (bottleH + gapY);
+
+                for (let c = 0; c < colsInRow && idx < count; c++, idx++) {
+                    const x = rowStartX + c * (bottleW + gapX);
+                    slots.push({
+                        index: idx,
+                        x,
+                        y,
+                        w: bottleW,
+                        h: bottleH,
+                        cx: x + bottleW / 2,
+                        cy: y + bottleH / 2
+                    });
+                }
+            }
+            return slots;
+        }
+
+        // Classic mode
+        const count = bottles.length;
+        let rows = 1;
+        if (count > 5 && count <= 12) rows = 2;
+        else if (count > 12) rows = 3;
+        if (width < 420 && count === 5) rows = 2;
+
+        const maxCols = Math.ceil(count / rows);
+        const gapX = Math.max(10, Math.min(26, usableW * 0.04));
+        const gapY = Math.max(28, Math.min(44, usableH * 0.08));
+        const cellW = (usableW - gapX * (maxCols - 1)) / maxCols;
+        const cellH = (usableH - gapY * (rows - 1)) / rows;
+
+        const bottleH = Math.min(cellH * 0.9, cellW * 2.55, rows === 1 ? 220 : 172);
+        const bottleW = Math.min(cellW * 0.86, bottleH * 0.41, 74);
+
+        const totalH = rows * bottleH + (rows - 1) * gapY;
+        const startY = padTop + (usableH - totalH) / 2 + 8;
+
+        let idx = 0;
+        for (let r = 0; r < rows; r++) {
+            const colsInRow = Math.ceil((count - idx) / (rows - r));
+            const rowW = colsInRow * bottleW + (colsInRow - 1) * gapX;
+            const rowStartX = padX + (usableW - rowW) / 2;
+            const y = startY + r * (bottleH + gapY);
+
+            for (let c = 0; c < colsInRow && idx < count; c++, idx++) {
+                const x = rowStartX + c * (bottleW + gapX);
+                slots.push({
+                    index: idx,
+                    x,
+                    y,
+                    w: bottleW,
+                    h: bottleH,
+                    cx: x + bottleW / 2,
+                    cy: y + bottleH / 2
+                });
+            }
+        }
+        return slots;
+    }
+
+    /**
+     * Defines bottle outer silhouette path centered horizontally at x=0, spanning y=0..h.
+     */
+    function traceBottlePath(ctx, w, h, kind) {
+        const hw = w / 2;
+        const neckH = kind === 'giant' ? h * 0.055 : kind === 'tall' ? h * 0.055 : h * 0.115;
+        const shoulderH = kind === 'giant' ? h * 0.035 : kind === 'tall' ? h * 0.035 : h * 0.085;
+        const neckHW = kind === 'giant' ? hw * 0.30 : kind === 'tall' ? hw * 0.66 : hw * 0.44;
+        const baseR = Math.min(hw * 0.45, 16);
+
+        ctx.beginPath();
+        if (kind === 'giant') {
+            // Tapered conical giant flask matching screenshot #1
+            const topY = neckH;
+            const shY = neckH + shoulderH;
+            ctx.moveTo(-neckHW, 0);
+            ctx.lineTo(neckHW, 0);
+            ctx.lineTo(neckHW, topY);
+            ctx.quadraticCurveTo(neckHW * 1.15, shY, neckHW * 1.24, shY + 6);
+            ctx.lineTo(hw, h - baseR);
+            ctx.quadraticCurveTo(hw, h, hw - baseR * 1.1, h);
+            ctx.lineTo(-hw + baseR * 1.1, h);
+            ctx.quadraticCurveTo(-hw, h, -hw, h - baseR);
+            ctx.lineTo(-neckHW * 1.24, shY + 6);
+            ctx.quadraticCurveTo(-neckHW * 1.15, shY, -neckHW, topY);
+            ctx.closePath();
+            return { neckH, shoulderY: shY + 6, liquidTopY: shY + 10, liquidBottomY: h - 3, neckHW };
+        }
+
+        const shY = neckH + shoulderH;
+        ctx.moveTo(-neckHW, 0);
+        ctx.lineTo(neckHW, 0);
+        ctx.lineTo(neckHW, neckH);
+        ctx.bezierCurveTo(neckHW, neckH + shoulderH * 0.5, hw, neckH + shoulderH * 0.4, hw, shY);
+        ctx.lineTo(hw, h - baseR);
+        ctx.quadraticCurveTo(hw, h, hw - baseR, h);
+        ctx.lineTo(-hw + baseR, h);
+        ctx.quadraticCurveTo(-hw, h, -hw, h - baseR);
+        ctx.lineTo(-hw, shY);
+        ctx.bezierCurveTo(-hw, neckH + shoulderH * 0.4, -neckHW, neckH + shoulderH * 0.5, -neckHW, neckH);
+        ctx.closePath();
+        return { neckH, shoulderY: shY, liquidTopY: shY + 4, liquidBottomY: h - 3, neckHW };
+    }
+
+    function getBottleHalfWidthAtY(w, h, kind, y) {
+        const hw = w / 2;
+        if (kind !== 'giant') return hw - 3;
+        const neckH = h * 0.055;
+        const shY = neckH + h * 0.035 + 6;
+        const neckHW = hw * 0.30 * 1.24;
+        const t = Math.max(0, Math.min(1, (y - shY) / Math.max(1, h - shY - 8)));
+        return (neckHW + (hw - neckHW) * t) - 3;
+    }
+
+    function drawBottle(ctx, x, y, w, h, bottle, opts) {
+        const {
+            rotation = 0,
+            liftY = 0,
+            shakeX = 0,
+            selected = false,
+            hintRole = null, // 'from' | 'to' | null
+            visualLayers = bottle.layers,
+            fillFraction = null, // float layer count during smooth pouring
+            ripplePhase = 0,
+            rippleAmp = 0,
+            corkProgress = bottle.corked ? 1 : 0,
+            showSymbols = false,
+            now = 0
+        } = opts;
+
+        const cx = x + w / 2 + shakeX;
+        const topY = y + liftY;
+
+        ctx.save();
+        ctx.translate(cx, topY + h / 2);
+        ctx.rotate(rotation);
+        ctx.translate(0, -h / 2);
+
+        // Soft ambient glow for selected, corked, or hinted bottles
+        if (selected || hintRole) {
+            ctx.save();
+            ctx.shadowColor = hintRole === 'from'
+                ? 'rgba(251, 191, 36, 0.85)'
+                : hintRole === 'to'
+                    ? 'rgba(52, 211, 153, 0.85)'
+                    : 'rgba(56, 189, 248, 0.72)';
+            ctx.shadowBlur = selected ? 20 : 18 + Math.sin(now * 0.008) * 5;
+            traceBottlePath(ctx, w, h, bottle.kind);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // Glass dark interior backdrop
+        const geom = traceBottlePath(ctx, w, h, bottle.kind);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+        ctx.fill();
+
+        // Draw clipped liquid layers
+        const totalLayersFloat = fillFraction !== null ? Math.max(0, fillFraction) : visualLayers.length;
+        if (totalLayersFloat > 0.005) {
+            ctx.save();
+            traceBottlePath(ctx, w, h, bottle.kind);
+            ctx.clip();
+
+            const liquidH = geom.liquidBottomY - geom.liquidTopY;
+            const unitH = liquidH / bottle.capacity;
+            const fullCount = Math.floor(totalLayersFloat);
+            const partialFrac = totalLayersFloat - fullCount;
+            const drawCount = partialFrac > 0.005 ? fullCount + 1 : fullCount;
+
+            for (let i = 0; i < drawCount; i++) {
+                const colorId = visualLayers[Math.min(i, visualLayers.length - 1)];
+                const colorMeta = MagicSortEngine.COLOR_MAP.get(colorId) || MagicSortEngine.COLORS[0];
+                const isHidden = i < (bottle.hiddenCount || 0);
+                const frac = i < fullCount ? 1 : partialFrac;
+                const bottomY = geom.liquidBottomY - i * unitH;
+                const layerTopY = bottomY - unitH * frac;
+
+                // Cylindrical 3D liquid gradient
+                const grad = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
+                if (isHidden) {
+                    grad.addColorStop(0, '#1e1b4b');
+                    grad.addColorStop(0.35, '#3730a3');
+                    grad.addColorStop(0.75, '#312e81');
+                    grad.addColorStop(1, '#1e1b4b');
+                } else {
+                    grad.addColorStop(0, colorMeta.dark);
+                    grad.addColorStop(0.26, colorMeta.hex);
+                    grad.addColorStop(0.62, colorMeta.hex);
+                    grad.addColorStop(1, colorMeta.dark);
+                }
+
+                ctx.fillStyle = grad;
+                // Slight 1px overlap downward to prevent hairline seams between layers
+                ctx.fillRect(-w / 2 - 2, layerTopY, w + 4, (bottomY - layerTopY) + 1.2);
+
+                // Subtle divider ring when layer below has a different color
+                if (i > 0) {
+                    const prevHidden = (i - 1) < (bottle.hiddenCount || 0);
+                    const prevColor = visualLayers[i - 1];
+                    if (isHidden || prevHidden || prevColor !== colorId) {
+                        const seamHW = getBottleHalfWidthAtY(w, h, bottle.kind, bottomY);
+                        ctx.beginPath();
+                        ctx.ellipse(0, bottomY, seamHW, Math.max(2.5, Math.min(5, w * 0.085)), 0, 0, Math.PI * 2);
+                        ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+                        ctx.fill();
+                    }
+                }
+
+                // Mystery '?' or Colorblind symbol inside layer
+                if (frac > 0.55) {
+                    const midY = (layerTopY + bottomY) / 2;
+                    if (isHidden) {
+                        ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
+                        ctx.font = `700 ${Math.max(11, Math.min(18, unitH * 0.55))}px 'Segoe UI', sans-serif`;
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText('?', 0, midY + 1);
+                    } else if (showSymbols) {
+                        const isLight = colorId === 'white' || colorId === 'yellow';
+                        ctx.fillStyle = isLight ? 'rgba(15, 23, 42, 0.82)' : 'rgba(255, 255, 255, 0.88)';
+                        ctx.font = `700 ${Math.max(10, Math.min(15, unitH * 0.45))}px 'Segoe UI', sans-serif`;
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(colorMeta.symbol, 0, midY + 0.5);
+                    }
+                }
+            }
+
+            // Glossy 3D top meniscus ellipse on the liquid surface
+            const topSurfaceY = geom.liquidBottomY - totalLayersFloat * unitH;
+            const topColorId = visualLayers[Math.min(Math.max(0, drawCount - 1), visualLayers.length - 1)];
+            const topColorMeta = MagicSortEngine.COLOR_MAP.get(topColorId) || MagicSortEngine.COLORS[0];
+            const topIsHidden = (drawCount - 1) < (bottle.hiddenCount || 0);
+            const surfHW = getBottleHalfWidthAtY(w, h, bottle.kind, topSurfaceY);
+            const menRY = Math.max(3, Math.min(8, surfHW * 0.24)) + Math.sin(ripplePhase) * rippleAmp;
+
+            ctx.beginPath();
+            ctx.ellipse(0, topSurfaceY, Math.max(4, surfHW + 1), Math.max(2, menRY), 0, 0, Math.PI * 2);
+            ctx.fillStyle = topIsHidden ? '#4f46e5' : topColorMeta.top;
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.ellipse(-surfHW * 0.22, topSurfaceY - menRY * 0.15, Math.max(2, surfHW * 0.35), Math.max(1.2, menRY * 0.35), 0, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.38)';
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        // Glass specular highlights & crisp outline
+        ctx.save();
+        traceBottlePath(ctx, w, h, bottle.kind);
+        ctx.clip();
+
+        // Left glossy reflection strip
+        const shineGrad = ctx.createLinearGradient(-w / 2, 0, -w * 0.12, 0);
+        shineGrad.addColorStop(0, 'rgba(255, 255, 255, 0.26)');
+        shineGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0.08)');
+        shineGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = shineGrad;
+        ctx.fillRect(-w / 2, geom.shoulderY - 8, w * 0.36, h);
+
+        // Right thin rim reflection
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.fillRect(w * 0.32, geom.shoulderY, w * 0.1, h);
+
+        // Bottom glass refraction ellipse
+        ctx.beginPath();
+        ctx.ellipse(0, h - 5, w * 0.42, 4, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+
+        // Outer glass contour stroke
+        traceBottlePath(ctx, w, h, bottle.kind);
+        ctx.strokeStyle = selected
+            ? 'rgba(125, 211, 252, 0.95)'
+            : hintRole === 'from'
+                ? 'rgba(251, 191, 36, 0.98)'
+                : hintRole === 'to'
+                    ? 'rgba(52, 211, 153, 0.98)'
+                    : 'rgba(226, 232, 240, 0.56)';
+        ctx.lineWidth = selected || hintRole ? 2.6 : 1.7;
+        ctx.stroke();
+
+        // Top glass lip rim oval
+        const lipHW = geom.neckHW * 1.12;
+        ctx.beginPath();
+        ctx.ellipse(0, 1, lipHW, Math.max(2.5, Math.min(5, lipHW * 0.28)), 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(241, 245, 249, 0.72)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // 3D Wooden Cork when solved & corked!
+        if (corkProgress > 0.01) {
+            const p = easeOutBack(Math.min(1, corkProgress));
+            const corkWTop = geom.neckHW * 1.95;
+            const corkWBot = geom.neckHW * 1.52;
+            const corkH = Math.max(11, Math.min(19, geom.neckH * 1.15));
+            const corkY = -corkH * 0.58 - (1 - p) * 26;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(-corkWTop / 2, corkY);
+            ctx.lineTo(corkWTop / 2, corkY);
+            ctx.lineTo(corkWBot / 2, corkY + corkH);
+            ctx.lineTo(-corkWBot / 2, corkY + corkH);
+            ctx.closePath();
+
+            const corkGrad = ctx.createLinearGradient(-corkWTop / 2, 0, corkWTop / 2, 0);
+            corkGrad.addColorStop(0, '#b45309');
+            corkGrad.addColorStop(0.32, '#f59e0b');
+            corkGrad.addColorStop(0.7, '#d97706');
+            corkGrad.addColorStop(1, '#92400e');
+            ctx.fillStyle = corkGrad;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(254, 243, 199, 0.55)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // Cork top oval cap
+            ctx.beginPath();
+            ctx.ellipse(0, corkY, corkWTop / 2, Math.max(2.5, corkWTop * 0.16), 0, 0, Math.PI * 2);
+            ctx.fillStyle = '#fbbf24';
+            ctx.fill();
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        ctx.restore();
+    }
+
+    function init() {
+        if (typeof document === 'undefined' || typeof MagicSortEngine === 'undefined') return;
+        const canvas = document.getElementById('sortCanvas');
+        const stageWrap = document.getElementById('stageWrap');
+        if (!canvas || !stageWrap) return;
+        const ctx = canvas.getContext('2d');
+
+        const modeTabs = Array.from(document.querySelectorAll('.sort-mode-tab'));
+        const levelBadge = document.getElementById('levelBadge');
+        const movesBadge = document.getElementById('movesBadge');
+        const levelStatusMsg = document.getElementById('levelStatusMsg');
+        const undoBtn = document.getElementById('undoBtn');
+        const hintBtn = document.getElementById('hintBtn');
+        const addBottleBtn = document.getElementById('addBottleBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const soundBtn = document.getElementById('soundToggleBtn');
+        const symbolBtn = document.getElementById('symbolToggleBtn');
+        const winModal = document.getElementById('winModal');
+        const winTitle = document.getElementById('winTitle');
+        const winStats = document.getElementById('winStats');
+        const nextLevelBtn = document.getElementById('nextLevelBtn');
+        const shareWinBtn = document.getElementById('shareWinBtn');
+        const prevLevelBtn = document.getElementById('prevLevelBtn');
+        const skipLevelBtn = document.getElementById('skipLevelBtn');
+
+        const audio = createPotionAudio();
+
+        const savedProgress = typeof toolStorage !== 'undefined' ? toolStorage.getJSON(PROGRESS_KEY) : null;
+        const progress = {
+            mode: MagicSortEngine.MODES[savedProgress?.mode] ? savedProgress.mode : 'classic',
+            levels: {
+                classic: Math.max(1, Number(savedProgress?.levels?.classic) || 1),
+                giant: Math.max(1, Number(savedProgress?.levels?.giant) || 1),
+                tall: Math.max(1, Number(savedProgress?.levels?.tall) || 1)
+            },
+            totalClears: Math.max(0, Number(savedProgress?.totalClears) || 0),
+            showSymbols: Boolean(savedProgress?.showSymbols)
+        };
+
+        let currentLevelData = null;
+        let initialBottles = [];
+        let bottles = [];
+        let slots = [];
+        let undoStack = [];
+        let moves = 0;
+        let selectedIdx = -1;
+        let extraBottleUsed = false;
+        let activeHint = null;
+        let pourAnim = null;
+        let shakeState = null;
+        let corkAnims = new Map();
+        let particles = [];
+        let stageW = 600;
+        let stageH = 480;
+        let liftProgress = [];
+        let lastFrameTime = performance.now();
+
+        function persistProgress() {
+            if (typeof toolStorage !== 'undefined') {
+                toolStorage.set(PROGRESS_KEY, JSON.stringify(progress));
+            }
+        }
+
+        function setStatus(msg, kind = '') {
+            if (!levelStatusMsg) return;
+            levelStatusMsg.textContent = msg;
+            levelStatusMsg.dataset.kind = kind;
+        }
+
+        function spawnSparkles(cx, cy, colorHex, count = 20) {
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+                const speed = 70 + Math.random() * 140;
+                particles.push({
+                    x: cx,
+                    y: cy,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 45,
+                    size: 2.5 + Math.random() * 4,
+                    color: i % 3 === 0 ? '#fde047' : colorHex,
+                    life: 1,
+                    decay: 1.15 + Math.random() * 0.7
+                });
+            }
+        }
+
+        function spawnSplash(cx, cy, colorHex) {
+            for (let i = 0; i < 2; i++) {
+                particles.push({
+                    x: cx + (Math.random() - 0.5) * 10,
+                    y: cy,
+                    vx: (Math.random() - 0.5) * 55,
+                    vy: -45 - Math.random() * 55,
+                    size: 2 + Math.random() * 2.5,
+                    color: colorHex,
+                    life: 0.75,
+                    decay: 2.2
+                });
+            }
+        }
+
+        function resizeCanvas() {
+            const rect = stageWrap.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            stageW = Math.max(300, Math.floor(rect.width));
+            const desiredH = progress.mode === 'giant'
+                ? Math.max(410, Math.min(540, Math.floor(window.innerHeight * 0.58)))
+                : progress.mode === 'tall'
+                    ? Math.max(400, Math.min(520, Math.floor(window.innerHeight * 0.56)))
+                    : Math.max(370, Math.min(500, Math.floor(window.innerHeight * 0.54)));
+            stageH = desiredH;
+            canvas.width = Math.floor(stageW * dpr);
+            canvas.height = Math.floor(stageH * dpr);
+            canvas.style.width = `${stageW}px`;
+            canvas.style.height = `${stageH}px`;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            slots = computeLayout(bottles, progress.mode, stageW, stageH);
+        }
+
+        function updateHUD() {
+            const modeMeta = MagicSortEngine.MODES[progress.mode];
+            const lv = progress.levels[progress.mode];
+            if (levelBadge) levelBadge.textContent = `${modeMeta.icon} ${modeMeta.name} Lv.${lv}`;
+            if (movesBadge) movesBadge.textContent = `步數：${moves}`;
+            if (undoBtn) {
+                undoBtn.disabled = undoStack.length === 0 || Boolean(pourAnim);
+                undoBtn.textContent = undoStack.length > 0 ? `↩️ 復原 (${undoStack.length})` : '↩️ 復原';
+            }
+            if (addBottleBtn) {
+                addBottleBtn.disabled = extraBottleUsed || Boolean(pourAnim);
+                addBottleBtn.textContent = extraBottleUsed ? '🧪 已加瓶' : '🧪 +1 空瓶';
+            }
+            if (prevLevelBtn) prevLevelBtn.disabled = lv <= 1;
+            if (soundBtn) {
+                soundBtn.textContent = audio.isEnabled() ? '🔊' : '🔇';
+                soundBtn.setAttribute('aria-pressed', String(audio.isEnabled()));
+            }
+            if (symbolBtn) {
+                symbolBtn.classList.toggle('is-active', progress.showSymbols);
+                symbolBtn.setAttribute('aria-pressed', String(progress.showSymbols));
+            }
+            for (const tab of modeTabs) {
+                const active = tab.dataset.mode === progress.mode;
+                tab.classList.toggle('active', active);
+                tab.setAttribute('aria-pressed', String(active));
+            }
+        }
+
+        function loadLevel(mode, level) {
+            progress.mode = MagicSortEngine.MODES[mode] ? mode : 'classic';
+            progress.levels[progress.mode] = Math.max(1, Number(level) || 1);
+            persistProgress();
+
+            currentLevelData = MagicSortEngine.generateLevel(progress.mode, progress.levels[progress.mode]);
+            initialBottles = MagicSortEngine.cloneBottles(currentLevelData.bottles);
+            bottles = MagicSortEngine.cloneBottles(currentLevelData.bottles);
+            undoStack = [];
+            moves = 0;
+            selectedIdx = -1;
+            extraBottleUsed = false;
+            activeHint = null;
+            pourAnim = null;
+            shakeState = null;
+            corkAnims.clear();
+            particles = [];
+            liftProgress = bottles.map(() => 0);
+
+            if (winModal) winModal.hidden = true;
+            resizeCanvas();
+            updateHUD();
+
+            if (currentLevelData.mysteryMode) {
+                setStatus('🔮 本關含「？」隱藏盲層：倒出上方液體即可揭曉底層顏色！');
+            } else if (progress.mode === 'giant') {
+                const giantColorMeta = MagicSortEngine.COLOR_MAP.get(currentLevelData.giantColor);
+                setStatus(`🍾 目標：將全部「${giantColorMeta?.name || '主色'}」匯集到左側巨瓶，並分類所有小瓶！`);
+            } else if (progress.mode === 'tall') {
+                setStatus(`📏 超高 ${currentLevelData.capacity} 層試管挑戰，善用空試管規劃步數！`);
+            } else {
+                setStatus('點擊任一瓶子拿起，再點擊同色或空瓶即可倒水。');
+            }
+        }
+
+        function finishPourImmediately() {
+            if (!pourAnim) return;
+            const result = pourAnim.result;
+            const dstSlot = slots[pourAnim.toIdx];
+            const colorMeta = MagicSortEngine.COLOR_MAP.get(pourAnim.color) || MagicSortEngine.COLORS[0];
+
+            bottles = result.bottles;
+            moves++;
+            selectedIdx = -1;
+            activeHint = null;
+            pourAnim = null;
+
+            if (result.revealed && slots[result.fromIdx]) {
+                const s = slots[result.fromIdx];
+                spawnSparkles(s.cx, s.cy, '#a5b4fc', 12);
+            }
+            if (result.justCorked && dstSlot) {
+                corkAnims.set(result.toIdx, 0);
+                audio.playCork();
+                spawnSparkles(dstSlot.cx, dstSlot.y + 8, colorMeta.top, 26);
+            }
+
+            updateHUD();
+
+            if (MagicSortEngine.isWinState(bottles)) {
+                progress.totalClears++;
+                persistProgress();
+                audio.playWin();
+                spawnSparkles(stageW * 0.3, stageH * 0.35, '#fbbf24', 28);
+                spawnSparkles(stageW * 0.7, stageH * 0.35, '#38bdf8', 28);
+                if (winModal) {
+                    const modeMeta = MagicSortEngine.MODES[progress.mode];
+                    const lv = progress.levels[progress.mode];
+                    winTitle.textContent = `🎉 恭喜通過 ${modeMeta.name} Lv.${lv}！`;
+                    const parNote = currentLevelData?.parMoves
+                        ? `（AI 參考步數：${currentLevelData.parMoves} 步）`
+                        : '';
+                    winStats.textContent = `本關共使用 ${moves} 步${parNote}｜累積通關 ${progress.totalClears} 關`;
+                    winModal.hidden = false;
+                }
+            } else if (MagicSortEngine.getValidMoves(bottles).length === 0) {
+                setStatus('⚠️ 目前已無合法步數！可點「↩️ 復原」或「🧪 +1 空瓶」解圍。', 'warning');
+            }
+        }
+
+        function startPour(fromIdx, toIdx) {
+            const result = MagicSortEngine.applyPour(bottles, fromIdx, toIdx);
+            if (!result) return false;
+            undoStack.push(MagicSortEngine.cloneBottles(bottles));
+            const srcSlot = slots[fromIdx];
+            const dstSlot = slots[toIdx];
+            const dir = srcSlot.cx <= dstSlot.cx ? 1 : -1;
+
+            pourAnim = {
+                fromIdx,
+                toIdx,
+                color: result.color,
+                count: result.count,
+                srcStartLen: bottles[fromIdx].layers.length,
+                dstStartLen: bottles[toIdx].layers.length,
+                dir,
+                elapsed: 0,
+                duration: 540,
+                pourSoundPlayed: false,
+                result
+            };
+            selectedIdx = -1;
+            activeHint = null;
+            updateHUD();
+            return true;
+        }
+
+        function findBottleAt(px, py) {
+            for (let i = 0; i < slots.length; i++) {
+                const s = slots[i];
+                const pad = 8;
+                if (px >= s.x - pad && px <= s.x + s.w + pad && py >= s.y - 24 && py <= s.y + s.h + pad) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        function handleCanvasTap(px, py) {
+            audio.unlock();
+            if (winModal && !winModal.hidden) return;
+            if (pourAnim) {
+                if (pourAnim.elapsed / pourAnim.duration >= 0.72) {
+                    finishPourImmediately();
+                } else {
+                    return;
+                }
+            }
+
+            const hit = findBottleAt(px, py);
+            if (hit < 0) {
+                if (selectedIdx >= 0) {
+                    selectedIdx = -1;
+                    audio.playDeselect();
+                }
+                return;
+            }
+
+            if (selectedIdx < 0) {
+                const b = bottles[hit];
+                if (b.layers.length === 0 || b.corked) {
+                    shakeState = { index: hit, elapsed: 0, duration: 280 };
+                    audio.playInvalid();
+                    return;
+                }
+                selectedIdx = hit;
+                audio.playSelect();
+                return;
+            }
+
+            if (selectedIdx === hit) {
+                selectedIdx = -1;
+                audio.playDeselect();
+                return;
+            }
+
+            if (MagicSortEngine.canPour(bottles, selectedIdx, hit)) {
+                startPour(selectedIdx, hit);
+            } else {
+                // If user tapped another non-empty unlocked bottle, smoothly switch selection if invalid pour
+                const target = bottles[hit];
+                shakeState = { index: hit, elapsed: 0, duration: 280 };
+                audio.playInvalid();
+                if (target.layers.length > 0 && !target.corked) {
+                    selectedIdx = hit;
+                } else {
+                    selectedIdx = -1;
+                }
+            }
+        }
+
+        canvas.addEventListener('pointerdown', (event) => {
+            const rect = canvas.getBoundingClientRect();
+            const px = event.clientX - rect.left;
+            const py = event.clientY - rect.top;
+            handleCanvasTap(px, py);
+        });
+
+        for (const tab of modeTabs) {
+            tab.addEventListener('click', () => {
+                const nextMode = tab.dataset.mode;
+                if (!nextMode || nextMode === progress.mode) return;
+                loadLevel(nextMode, progress.levels[nextMode] || 1);
+            });
+        }
+
+        undoBtn.addEventListener('click', () => {
+            if (pourAnim || undoStack.length === 0) return;
+            audio.unlock();
+            bottles = undoStack.pop();
+            moves = Math.max(0, moves - 1);
+            selectedIdx = -1;
+            activeHint = null;
+            slots = computeLayout(bottles, progress.mode, stageW, stageH);
+            liftProgress = bottles.map(() => 0);
+            audio.playDeselect();
+            updateHUD();
+            setStatus('已復原上一步。');
+        });
+
+        hintBtn.addEventListener('click', () => {
+            if (pourAnim) return;
+            audio.unlock();
+            const hint = MagicSortEngine.findHint(bottles);
+            if (hint.move) {
+                activeHint = hint.move;
+                selectedIdx = hint.move.from;
+                audio.playSelect();
+                const stepsNote = hint.remainingSteps ? `（約剩 ${hint.remainingSteps} 步通關）` : '';
+                setStatus(`💡 建議把金色標記瓶倒入綠色標記瓶！${stepsNote}`);
+            } else {
+                setStatus('⚠️ 目前盤面似乎陷入死局，建議點「↩️ 復原」或「🧪 +1 空瓶」！', 'warning');
+                audio.playInvalid();
+            }
+        });
+
+        addBottleBtn.addEventListener('click', () => {
+            if (pourAnim || extraBottleUsed) return;
+            audio.unlock();
+            undoStack.push(MagicSortEngine.cloneBottles(bottles));
+            bottles = MagicSortEngine.addExtraBottle(bottles, progress.mode);
+            extraBottleUsed = true;
+            activeHint = null;
+            selectedIdx = -1;
+            slots = computeLayout(bottles, progress.mode, stageW, stageH);
+            liftProgress = bottles.map(() => 0);
+            audio.playCork();
+            updateHUD();
+            setStatus('🧪 已新增 1 支臨時空瓶支援！');
+        });
+
+        restartBtn.addEventListener('click', () => {
+            if (pourAnim) return;
+            audio.unlock();
+            bottles = MagicSortEngine.cloneBottles(initialBottles);
+            undoStack = [];
+            moves = 0;
+            selectedIdx = -1;
+            extraBottleUsed = false;
+            activeHint = null;
+            corkAnims.clear();
+            slots = computeLayout(bottles, progress.mode, stageW, stageH);
+            liftProgress = bottles.map(() => 0);
+            if (winModal) winModal.hidden = true;
+            updateHUD();
+            setStatus('🔄 已重新開始本關！');
+        });
+
+        if (prevLevelBtn) {
+            prevLevelBtn.addEventListener('click', () => {
+                const lv = progress.levels[progress.mode];
+                if (lv > 1) loadLevel(progress.mode, lv - 1);
+            });
+        }
+        if (skipLevelBtn) {
+            skipLevelBtn.addEventListener('click', () => {
+                const lv = progress.levels[progress.mode];
+                loadLevel(progress.mode, lv + 1);
+            });
+        }
+
+        soundBtn.addEventListener('click', () => {
+            audio.setEnabled(!audio.isEnabled());
+            if (audio.isEnabled()) audio.playSelect();
+            updateHUD();
+        });
+
+        symbolBtn.addEventListener('click', () => {
+            progress.showSymbols = !progress.showSymbols;
+            persistProgress();
+            updateHUD();
+        });
+
+        nextLevelBtn.addEventListener('click', () => {
+            loadLevel(progress.mode, progress.levels[progress.mode] + 1);
+        });
+
+        shareWinBtn.addEventListener('click', async () => {
+            const modeMeta = MagicSortEngine.MODES[progress.mode];
+            const lv = progress.levels[progress.mode];
+            const text = `🧪 魔法倒水分類｜${modeMeta.name} Lv.${lv} 通關！\n使用步數：${moves} 步｜累積過關：${progress.totalClears} 關`;
+            const ok = typeof ListIO !== 'undefined' ? await ListIO.copyText(text) : false;
+            shareWinBtn.textContent = ok ? '✅ 已複製戰績！' : '❌ 複製失敗';
+            setTimeout(() => {
+                shareWinBtn.textContent = '📋 複製通關戰績';
+            }, 1800);
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+
+        function drawHintArrow(now) {
+            if (!activeHint) return;
+            const s = slots[activeHint.from];
+            const d = slots[activeHint.to];
+            if (!s || !d) return;
+            const x1 = s.cx;
+            const y1 = s.y - 16;
+            const x2 = d.cx;
+            const y2 = d.y - 16;
+            const midX = (x1 + x2) / 2;
+            const midY = Math.min(y1, y2) - Math.max(24, Math.abs(x2 - x1) * 0.18);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.quadraticCurveTo(midX, midY, x2, y2);
+            ctx.setLineDash([7, 6]);
+            ctx.lineDashOffset = -(now * 0.035);
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.92)';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Arrowhead at destination lip
+            ctx.beginPath();
+            ctx.arc(x2, y2, 5, 0, Math.PI * 2);
+            ctx.fillStyle = '#34d399';
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function renderFrame(now) {
+            const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+            lastFrameTime = now;
+
+            // Update smooth lift selection spring
+            for (let i = 0; i < bottles.length; i++) {
+                const target = i === selectedIdx ? 1 : 0;
+                liftProgress[i] = (liftProgress[i] || 0) + (target - (liftProgress[i] || 0)) * Math.min(1, dt * 15);
+            }
+
+            // Update shake
+            if (shakeState) {
+                shakeState.elapsed += dt * 1000;
+                if (shakeState.elapsed >= shakeState.duration) shakeState = null;
+            }
+
+            // Update cork animations
+            for (const [idx, val] of corkAnims.entries()) {
+                const next = Math.min(1, val + dt * 3.4);
+                corkAnims.set(idx, next);
+            }
+
+            // Update particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vy += 280 * dt;
+                p.life -= p.decay * dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            // Update pour animation
+            let activePourDraw = null;
+            if (pourAnim) {
+                pourAnim.elapsed += dt * 1000;
+                const t = Math.min(1, pourAnim.elapsed / pourAnim.duration);
+                const srcSlot = slots[pourAnim.fromIdx];
+                const dstSlot = slots[pourAnim.toIdx];
+
+                const moveEnd = 0.28;
+                const pourEnd = 0.78;
+                const targetX = dstSlot.cx - pourAnim.dir * (dstSlot.w * 0.48 + srcSlot.h * 0.32) - srcSlot.w / 2;
+                const targetY = dstSlot.y - srcSlot.h * 0.56;
+                const tiltAngle = pourAnim.dir * 1.16; // ~66.5 deg
+
+                let curX = srcSlot.x;
+                let curY = srcSlot.y;
+                let curRot = 0;
+                let srcFill = pourAnim.srcStartLen;
+                let dstFill = pourAnim.dstStartLen;
+                let isPouring = false;
+
+                if (t < moveEnd) {
+                    const p = easeInOutCubic(t / moveEnd);
+                    curX = srcSlot.x + (targetX - srcSlot.x) * p;
+                    curY = srcSlot.y + (targetY - srcSlot.y) * p - Math.sin(p * Math.PI) * 24;
+                    curRot = tiltAngle * p;
+                } else if (t < pourEnd) {
+                    const p = (t - moveEnd) / (pourEnd - moveEnd);
+                    curX = targetX;
+                    curY = targetY;
+                    curRot = tiltAngle;
+                    srcFill = pourAnim.srcStartLen - pourAnim.count * p;
+                    dstFill = pourAnim.dstStartLen + pourAnim.count * p;
+                    isPouring = true;
+
+                    if (!pourAnim.pourSoundPlayed) {
+                        pourAnim.pourSoundPlayed = true;
+                        const fillRatio = (pourAnim.dstStartLen + pourAnim.count) / bottles[pourAnim.toIdx].capacity;
+                        audio.playPour(pourAnim.count, fillRatio);
+                    }
+                    if (Math.random() < 0.35) {
+                        const colorMeta = MagicSortEngine.COLOR_MAP.get(pourAnim.color) || MagicSortEngine.COLORS[0];
+                        const dstLiquidH = dstSlot.h * 0.78;
+                        const surfY = dstSlot.y + dstSlot.h - 4 - (dstFill / bottles[pourAnim.toIdx].capacity) * dstLiquidH;
+                        spawnSplash(dstSlot.cx, surfY, colorMeta.top);
+                    }
+                } else {
+                    const p = easeOutCubic((t - pourEnd) / (1 - pourEnd));
+                    curX = targetX + (srcSlot.x - targetX) * p;
+                    curY = targetY + (srcSlot.y - targetY) * p;
+                    curRot = tiltAngle * (1 - p);
+                    srcFill = pourAnim.srcStartLen - pourAnim.count;
+                    dstFill = pourAnim.dstStartLen + pourAnim.count;
+                }
+
+                activePourDraw = { curX, curY, curRot, srcFill, dstFill, isPouring };
+                if (t >= 1) {
+                    finishPourImmediately();
+                    activePourDraw = null;
+                }
+            }
+
+            // Clear & subtle atmospheric magic studio backdrop
+            ctx.clearRect(0, 0, stageW, stageH);
+            const bgGrad = ctx.createRadialGradient(stageW * 0.5, stageH * 0.32, 30, stageW * 0.5, stageH * 0.5, stageW * 0.78);
+            bgGrad.addColorStop(0, 'rgba(99, 102, 241, 0.14)');
+            bgGrad.addColorStop(0.6, 'rgba(30, 27, 75, 0.25)');
+            bgGrad.addColorStop(1, 'rgba(15, 23, 42, 0.45)');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, stageW, stageH);
+
+            // Draw all stationary bottles first (deferring the moving pouring bottle to top layer)
+            for (let i = 0; i < bottles.length; i++) {
+                if (pourAnim && activePourDraw && i === pourAnim.fromIdx) continue;
+                const s = slots[i];
+                if (!s) continue;
+                const b = bottles[i];
+                const isDest = pourAnim && activePourDraw && i === pourAnim.toIdx;
+                const shakeX = shakeState && shakeState.index === i
+                    ? Math.sin((shakeState.elapsed / shakeState.duration) * Math.PI * 6) * (1 - shakeState.elapsed / shakeState.duration) * 7
+                    : 0;
+                const hintRole = activeHint
+                    ? (activeHint.from === i ? 'from' : activeHint.to === i ? 'to' : null)
+                    : null;
+
+                let visualLayers = b.layers;
+                let fillFraction = null;
+                if (isDest) {
+                    visualLayers = [...b.layers, ...Array(pourAnim.count).fill(pourAnim.color)];
+                    fillFraction = activePourDraw.dstFill;
+                }
+
+                drawBottle(ctx, s.x, s.y, s.w, s.h, b, {
+                    liftY: -(liftProgress[i] || 0) * 18,
+                    shakeX,
+                    selected: i === selectedIdx,
+                    hintRole,
+                    visualLayers,
+                    fillFraction,
+                    ripplePhase: now * 0.025,
+                    rippleAmp: isDest && activePourDraw.isPouring ? 2.4 : 0,
+                    corkProgress: b.corked ? (corkAnims.has(i) ? corkAnims.get(i) : 1) : 0,
+                    showSymbols: progress.showSymbols,
+                    now
+                });
+            }
+
+            // Draw pouring liquid stream & moving source bottle on top
+            if (pourAnim && activePourDraw) {
+                const srcSlot = slots[pourAnim.fromIdx];
+                const dstSlot = slots[pourAnim.toIdx];
+                const srcBottle = bottles[pourAnim.fromIdx];
+
+                if (activePourDraw.isPouring) {
+                    const colorMeta = MagicSortEngine.COLOR_MAP.get(pourAnim.color) || MagicSortEngine.COLORS[0];
+                    // Compute tilted spout tip in canvas space
+                    const bcx = activePourDraw.curX + srcSlot.w / 2;
+                    const bcy = activePourDraw.curY + srcSlot.h / 2;
+                    const localSpoutX = pourAnim.dir * (srcSlot.w * 0.18);
+                    const localSpoutY = -srcSlot.h / 2;
+                    const cosR = Math.cos(activePourDraw.curRot);
+                    const sinR = Math.sin(activePourDraw.curRot);
+                    const spoutX = bcx + localSpoutX * cosR - localSpoutY * sinR;
+                    const spoutY = bcy + localSpoutX * sinR + localSpoutY * cosR;
+
+                    const dstLiquidH = dstSlot.h * 0.80;
+                    const targetSurfY = dstSlot.y + dstSlot.h - 4 - (activePourDraw.dstFill / bottles[pourAnim.toIdx].capacity) * dstLiquidH;
+
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.moveTo(spoutX, spoutY);
+                    ctx.quadraticCurveTo(dstSlot.cx, spoutY + 12, dstSlot.cx, targetSurfY);
+                    ctx.strokeStyle = colorMeta.hex;
+                    ctx.lineWidth = Math.max(5, Math.min(10, srcSlot.w * 0.16));
+                    ctx.lineCap = 'round';
+                    ctx.stroke();
+
+                    // Glossy highlight core inside stream
+                    ctx.beginPath();
+                    ctx.moveTo(spoutX, spoutY);
+                    ctx.quadraticCurveTo(dstSlot.cx, spoutY + 12, dstSlot.cx, targetSurfY);
+                    ctx.strokeStyle = colorMeta.top;
+                    ctx.lineWidth = Math.max(2, Math.min(4, srcSlot.w * 0.06));
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                drawBottle(ctx, activePourDraw.curX, activePourDraw.curY, srcSlot.w, srcSlot.h, srcBottle, {
+                    rotation: activePourDraw.curRot,
+                    visualLayers: srcBottle.layers,
+                    fillFraction: activePourDraw.srcFill,
+                    corkProgress: 0,
+                    showSymbols: progress.showSymbols,
+                    now
+                });
+            }
+
+            // Draw AI hint arc arrow if active
+            drawHintArrow(now);
+
+            // Draw splash & celebration sparkles
+            for (const p of particles) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            requestAnimationFrame(renderFrame);
+        }
+
+        loadLevel(progress.mode, progress.levels[progress.mode]);
+        requestAnimationFrame(renderFrame);
+    }
+
+    return {
+        computeLayout,
+        init
+    };
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = MagicSortUI;
+if (typeof document !== 'undefined') MagicSortUI.init();
