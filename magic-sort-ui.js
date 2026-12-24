@@ -290,14 +290,56 @@ const MagicSortUI = (() => {
         return { neckH, shoulderY: shY, liquidTopY: shY + 4, liquidBottomY: h - 3, neckHW };
     }
 
+    function traceInnerLiquidPath(ctx, w, h, kind) {
+        const wall = Math.max(2.2, Math.min(4.2, w * 0.052));
+        const basePad = Math.max(4, Math.min(7, h * 0.032));
+        const hw = Math.max(4, w / 2 - wall);
+        const neckH = kind === 'giant' ? h * 0.055 : kind === 'tall' ? h * 0.055 : h * 0.115;
+        const shoulderH = kind === 'giant' ? h * 0.035 : kind === 'tall' ? h * 0.035 : h * 0.085;
+        const neckHW = Math.max(3, (kind === 'giant' ? (w / 2) * 0.30 : kind === 'tall' ? (w / 2) * 0.66 : (w / 2) * 0.44) - wall * 0.7);
+        const baseR = Math.min(hw * 0.45, 13);
+        const innerBottom = h - basePad;
+
+        ctx.beginPath();
+        if (kind === 'giant') {
+            const topY = neckH;
+            const shY = neckH + shoulderH;
+            ctx.moveTo(-neckHW, topY);
+            ctx.lineTo(neckHW, topY);
+            ctx.quadraticCurveTo(neckHW * 1.15, shY, neckHW * 1.24, shY + 6);
+            ctx.lineTo(hw, innerBottom - baseR);
+            ctx.quadraticCurveTo(hw, innerBottom, hw - baseR * 1.1, innerBottom);
+            ctx.lineTo(-hw + baseR * 1.1, innerBottom);
+            ctx.quadraticCurveTo(-hw, innerBottom, -hw, innerBottom - baseR);
+            ctx.lineTo(-neckHW * 1.24, shY + 6);
+            ctx.quadraticCurveTo(-neckHW * 1.15, shY, -neckHW, topY);
+            ctx.closePath();
+            return { liquidTopY: shY + 12, liquidBottomY: innerBottom };
+        }
+
+        const shY = neckH + shoulderH;
+        ctx.moveTo(-neckHW, neckH);
+        ctx.lineTo(neckHW, neckH);
+        ctx.bezierCurveTo(neckHW, neckH + shoulderH * 0.5, hw, neckH + shoulderH * 0.4, hw, shY);
+        ctx.lineTo(hw, innerBottom - baseR);
+        ctx.quadraticCurveTo(hw, innerBottom, hw - baseR, innerBottom);
+        ctx.lineTo(-hw + baseR, innerBottom);
+        ctx.quadraticCurveTo(-hw, innerBottom, -hw, innerBottom - baseR);
+        ctx.lineTo(-hw, shY);
+        ctx.bezierCurveTo(-hw, neckH + shoulderH * 0.4, -neckHW, neckH + shoulderH * 0.5, -neckHW, neckH);
+        ctx.closePath();
+        return { liquidTopY: shY + 5, liquidBottomY: innerBottom };
+    }
+
     function getBottleHalfWidthAtY(w, h, kind, y) {
-        const hw = w / 2;
-        if (kind !== 'giant') return hw - 3;
+        const wall = Math.max(2.2, Math.min(4.2, w * 0.052));
+        const hw = w / 2 - wall;
+        if (kind !== 'giant') return Math.max(4, hw);
         const neckH = h * 0.055;
         const shY = neckH + h * 0.035 + 6;
-        const neckHW = hw * 0.30 * 1.24;
+        const neckHW = (w / 2) * 0.30 * 1.24 - wall * 0.7;
         const t = Math.max(0, Math.min(1, (y - shY) / Math.max(1, h - shY - 8)));
-        return (neckHW + (hw - neckHW) * t) - 3;
+        return Math.max(4, neckHW + (hw - neckHW) * t);
     }
 
     function drawStarSparkle(ctx, x, y, r, color, alpha) {
@@ -345,7 +387,7 @@ const MagicSortUI = (() => {
             ctx.save();
             ctx.beginPath();
             ctx.ellipse(cx, y + h + 5, w * 0.44 * liftFactor, Math.max(4, w * 0.11 * liftFactor), 0, 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(2, 6, 23, ${0.48 * liftFactor})`;
+            ctx.fillStyle = `rgba(2, 6, 23, ${0.5 * liftFactor})`;
             ctx.fill();
 
             if (baseMeta && baseColorId !== 'dark' && (bottle.hiddenCount || 0) === 0) {
@@ -378,7 +420,7 @@ const MagicSortUI = (() => {
                         : (topMeta && visualLayers[0] !== 'dark' ? `${topMeta.top}66` : 'rgba(251, 191, 36, 0.45)');
             ctx.shadowBlur = selected ? 24 : hintRole ? 20 + Math.sin(now * 0.008) * 6 : 14;
             traceBottlePath(ctx, w, h, bottle.kind);
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
             ctx.fill();
             ctx.restore();
         }
@@ -386,36 +428,64 @@ const MagicSortUI = (() => {
         // Crystal glass dark translucent interior backdrop
         const geom = traceBottlePath(ctx, w, h, bottle.kind);
         const glassBackGrad = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
-        glassBackGrad.addColorStop(0, 'rgba(226, 232, 240, 0.14)');
-        glassBackGrad.addColorStop(0.22, 'rgba(15, 23, 42, 0.36)');
-        glassBackGrad.addColorStop(0.78, 'rgba(15, 23, 42, 0.46)');
-        glassBackGrad.addColorStop(1, 'rgba(226, 232, 240, 0.12)');
+        glassBackGrad.addColorStop(0, 'rgba(226, 232, 240, 0.18)');
+        glassBackGrad.addColorStop(0.14, 'rgba(15, 23, 42, 0.34)');
+        glassBackGrad.addColorStop(0.84, 'rgba(15, 23, 42, 0.46)');
+        glassBackGrad.addColorStop(1, 'rgba(226, 232, 240, 0.16)');
         ctx.fillStyle = glassBackGrad;
         ctx.fill();
 
-        // Draw clipped liquid layers
+        // Draw clipped liquid inside inner glass cavity (leaving crisp crystal glass wall thickness!)
         if (totalLayersFloat > 0.005) {
             ctx.save();
-            traceBottlePath(ctx, w, h, bottle.kind);
+            const innerGeom = traceInnerLiquidPath(ctx, w, h, bottle.kind);
             ctx.clip();
 
-            const liquidH = geom.liquidBottomY - geom.liquidTopY;
+            const liquidH = innerGeom.liquidBottomY - innerGeom.liquidTopY;
             const unitH = liquidH / bottle.capacity;
             const fullCount = Math.floor(totalLayersFloat);
             const partialFrac = totalLayersFloat - fullCount;
             const drawCount = partialFrac > 0.005 ? fullCount + 1 : fullCount;
 
+            // Merge contiguous visible same-color layers into ONE seamless liquid volume!
+            const segments = [];
             for (let i = 0; i < drawCount; i++) {
                 const colorId = visualLayers[Math.min(i, visualLayers.length - 1)];
-                const colorMeta = MagicSortEngine.COLOR_MAP.get(colorId) || MagicSortEngine.COLORS[0];
                 const isHidden = i < (bottle.hiddenCount || 0);
-                const frac = i < fullCount ? 1 : partialFrac;
-                const bottomY = geom.liquidBottomY - i * unitH;
-                const layerTopY = bottomY - unitH * frac;
+                const endUnit = i < fullCount ? i + 1 : fullCount + partialFrac;
+                const prev = segments[segments.length - 1];
+                if (prev && !prev.isHidden && !isHidden && prev.colorId === colorId) {
+                    prev.endUnit = endUnit;
+                } else {
+                    segments.push({ colorId, isHidden, startUnit: i, endUnit });
+                }
+            }
 
-                // Rich 5-stop cylindrical 3D liquid gradient (specular edge + luminous core + shaded right)
+            // Render each merged liquid body bottom-to-top with 3D curved inter-color boundaries
+            for (let sIdx = 0; sIdx < segments.length; sIdx++) {
+                const seg = segments[sIdx];
+                const colorMeta = MagicSortEngine.COLOR_MAP.get(seg.colorId) || MagicSortEngine.COLORS[0];
+                const segBottomY = innerGeom.liquidBottomY - seg.startUnit * unitH;
+                const segTopY = innerGeom.liquidBottomY - seg.endUnit * unitH;
+                const segHeight = segBottomY - segTopY;
+                const bottomHW = getBottleHalfWidthAtY(w, h, bottle.kind, segBottomY);
+                const curveRY = Math.max(2.6, Math.min(6.2, bottomHW * 0.2));
+
+                // Build seamless 3D cylindrical liquid silhouette (curved bottom when sitting on another color)
+                ctx.beginPath();
+                ctx.moveTo(-w / 2 - 2, segTopY);
+                ctx.lineTo(w / 2 + 2, segTopY);
+                ctx.lineTo(w / 2 + 2, segBottomY);
+                if (seg.startUnit > 0) {
+                    ctx.ellipse(0, segBottomY, bottomHW + 2, curveRY, 0, 0, Math.PI, false);
+                } else {
+                    ctx.lineTo(-w / 2 - 2, segBottomY + 4);
+                }
+                ctx.closePath();
+
+                // Rich 5-stop cylindrical 3D horizontal shading
                 const grad = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
-                if (isHidden) {
+                if (seg.isHidden) {
                     grad.addColorStop(0, '#1e1b4b');
                     grad.addColorStop(0.22, '#3730a3');
                     grad.addColorStop(0.55, '#4338ca');
@@ -424,53 +494,49 @@ const MagicSortUI = (() => {
                 } else {
                     grad.addColorStop(0, colorMeta.dark);
                     grad.addColorStop(0.18, colorMeta.hex);
-                    grad.addColorStop(0.36, colorId === 'dark' ? '#171f2e' : colorMeta.hex);
-                    grad.addColorStop(0.72, colorMeta.hex);
+                    grad.addColorStop(0.36, seg.colorId === 'dark' ? '#171f2e' : colorMeta.hex);
+                    grad.addColorStop(0.74, colorMeta.hex);
                     grad.addColorStop(1, colorMeta.dark);
                 }
-
                 ctx.fillStyle = grad;
-                ctx.fillRect(-w / 2 - 2, layerTopY, w + 4, (bottomY - layerTopY) + 1.2);
+                ctx.fill();
 
-                // Subtle vertical depth glaze inside each layer
-                const depthGrad = ctx.createLinearGradient(0, layerTopY, 0, bottomY);
+                // Single continuous vertical depth glaze across the entire merged block (zero internal seams!)
+                const depthGrad = ctx.createLinearGradient(0, segTopY, 0, segBottomY + curveRY);
                 depthGrad.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
-                depthGrad.addColorStop(0.65, 'rgba(255, 255, 255, 0)');
+                depthGrad.addColorStop(0.6, 'rgba(255, 255, 255, 0)');
                 depthGrad.addColorStop(1, 'rgba(0, 0, 0, 0.14)');
                 ctx.fillStyle = depthGrad;
-                ctx.fillRect(-w / 2 - 2, layerTopY, w + 4, (bottomY - layerTopY) + 1.2);
+                ctx.fill();
 
-                // Subtle divider ring when layer below has a different color
-                if (i > 0) {
-                    const prevHidden = (i - 1) < (bottle.hiddenCount || 0);
-                    const prevColor = visualLayers[i - 1];
-                    if (isHidden || prevHidden || prevColor !== colorId) {
-                        const seamHW = getBottleHalfWidthAtY(w, h, bottle.kind, bottomY);
-                        ctx.beginPath();
-                        ctx.ellipse(0, bottomY, seamHW, Math.max(2.5, Math.min(5, w * 0.085)), 0, 0, Math.PI * 2);
-                        ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
-                        ctx.fill();
-                        ctx.beginPath();
-                        ctx.ellipse(0, bottomY + 1, seamHW * 0.9, Math.max(1.5, Math.min(3, w * 0.05)), 0, 0, Math.PI);
-                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
-                        ctx.lineWidth = 0.8;
-                        ctx.stroke();
-                    }
+                // Soft 3D curved refraction line ONLY between different colors (or mystery layers)
+                if (seg.startUnit > 0) {
+                    ctx.beginPath();
+                    ctx.ellipse(0, segBottomY, bottomHW + 1, curveRY, 0, 0, Math.PI, false);
+                    ctx.strokeStyle = 'rgba(0, 0, 0, 0.22)';
+                    ctx.lineWidth = 1.2;
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.ellipse(0, segBottomY - 0.8, bottomHW * 0.92, curveRY * 0.88, 0, 0.15, Math.PI - 0.15, false);
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+                    ctx.lineWidth = 0.8;
+                    ctx.stroke();
                 }
 
-                // Mystery '?' or Colorblind symbol inside layer
-                if (frac > 0.55) {
-                    const midY = (layerTopY + bottomY) / 2;
-                    if (isHidden) {
-                        ctx.fillStyle = 'rgba(226, 232, 240, 0.9)';
+                // Mystery '?' or single centered Colorblind symbol per merged volume
+                if (segHeight > unitH * 0.52) {
+                    const midY = (segTopY + segBottomY) / 2;
+                    if (seg.isHidden) {
+                        ctx.fillStyle = 'rgba(226, 232, 240, 0.92)';
                         ctx.font = `700 ${Math.max(11, Math.min(18, unitH * 0.55))}px 'Segoe UI', sans-serif`;
                         ctx.textAlign = 'center';
                         ctx.textBaseline = 'middle';
                         ctx.fillText('?', 0, midY + 1);
                     } else if (showSymbols) {
-                        const isLight = colorId === 'white' || colorId === 'yellow';
+                        const isLight = seg.colorId === 'white' || seg.colorId === 'yellow';
                         ctx.fillStyle = isLight ? 'rgba(15, 23, 42, 0.84)' : 'rgba(255, 255, 255, 0.92)';
-                        ctx.font = `700 ${Math.max(10, Math.min(15, unitH * 0.45))}px 'Segoe UI', sans-serif`;
+                        ctx.font = `700 ${Math.max(11, Math.min(17, unitH * 0.5))}px 'Segoe UI', sans-serif`;
                         ctx.textAlign = 'center';
                         ctx.textBaseline = 'middle';
                         ctx.fillText(colorMeta.symbol, 0, midY + 0.5);
@@ -479,14 +545,14 @@ const MagicSortUI = (() => {
             }
 
             // Gentle rising potion micro-bubbles inside filled liquid
-            const topSurfaceY = geom.liquidBottomY - totalLayersFloat * unitH;
-            const fillH = geom.liquidBottomY - topSurfaceY;
+            const topSurfaceY = innerGeom.liquidBottomY - totalLayersFloat * unitH;
+            const fillH = innerGeom.liquidBottomY - topSurfaceY;
             if (fillH > 18) {
                 const bubbleCount = bottle.kind === 'giant' ? 6 : 3;
                 for (let bIdx = 0; bIdx < bubbleCount; bIdx++) {
                     const seed = (bottle.id + 1) * 17.3 + bIdx * 31.7;
                     const cycle = ((now * 0.00022 + (seed % 1)) % 1);
-                    const by = geom.liquidBottomY - 6 - cycle * (fillH - 12);
+                    const by = innerGeom.liquidBottomY - 6 - cycle * (fillH - 12);
                     const bHW = getBottleHalfWidthAtY(w, h, bottle.kind, by) * 0.65;
                     const bx = Math.sin(seed + now * 0.0014) * bHW;
                     const br = Math.max(1.2, Math.min(2.8, w * 0.036)) * (0.7 + (bIdx % 2) * 0.4);
@@ -498,28 +564,27 @@ const MagicSortUI = (() => {
             }
 
             // Glossy 3D top meniscus ellipse on the liquid surface
-            const topColorId = visualLayers[Math.min(Math.max(0, drawCount - 1), visualLayers.length - 1)];
-            const topColorMeta = MagicSortEngine.COLOR_MAP.get(topColorId) || MagicSortEngine.COLORS[0];
-            const topIsHidden = (drawCount - 1) < (bottle.hiddenCount || 0);
+            const topSeg = segments[segments.length - 1];
+            const topColorMeta = MagicSortEngine.COLOR_MAP.get(topSeg.colorId) || MagicSortEngine.COLORS[0];
             const surfHW = getBottleHalfWidthAtY(w, h, bottle.kind, topSurfaceY);
             const menRY = Math.max(3, Math.min(8.5, surfHW * 0.25)) + Math.sin(ripplePhase) * rippleAmp;
 
             ctx.beginPath();
-            ctx.ellipse(0, topSurfaceY, Math.max(4, surfHW + 1), Math.max(2, menRY), 0, 0, Math.PI * 2);
-            ctx.fillStyle = topIsHidden ? '#4f46e5' : topColorMeta.top;
+            ctx.ellipse(0, topSurfaceY, Math.max(4, surfHW + 1.5), Math.max(2, menRY), 0, 0, Math.PI * 2);
+            ctx.fillStyle = topSeg.isHidden ? '#4f46e5' : topColorMeta.top;
             ctx.fill();
 
-            // Meniscus rim sheen
+            // Meniscus bright rim sheen
             ctx.beginPath();
             ctx.ellipse(0, topSurfaceY, Math.max(4, surfHW), Math.max(2, menRY), 0, 0, Math.PI * 2);
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.38)';
             ctx.lineWidth = 0.9;
             ctx.stroke();
 
             // Primary curved highlight spot on meniscus
             ctx.beginPath();
             ctx.ellipse(-surfHW * 0.26, topSurfaceY - menRY * 0.14, Math.max(2, surfHW * 0.34), Math.max(1.2, menRY * 0.34), -0.1, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
             ctx.fill();
 
             ctx.restore();
@@ -531,19 +596,19 @@ const MagicSortUI = (() => {
         ctx.clip();
 
         // Left soft vertical Fresnel reflection
-        const shineGrad = ctx.createLinearGradient(-w / 2, 0, -w * 0.18, 0);
-        shineGrad.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
-        shineGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.06)');
+        const shineGrad = ctx.createLinearGradient(-w / 2, 0, -w * 0.16, 0);
+        shineGrad.addColorStop(0, 'rgba(255, 255, 255, 0.24)');
+        shineGrad.addColorStop(0.42, 'rgba(255, 255, 255, 0.06)');
         shineGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
         ctx.fillStyle = shineGrad;
-        ctx.fillRect(-w / 2, geom.shoulderY - 8, w * 0.3, h);
+        ctx.fillRect(-w / 2, geom.shoulderY - 8, w * 0.32, h);
 
         // Crisp slender white specular streak along left side
         ctx.beginPath();
         ctx.moveTo(-w * 0.35, geom.shoulderY + 6);
         ctx.lineTo(-w * 0.35, h - 14);
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.26)';
-        ctx.lineWidth = Math.max(1.5, w * 0.045);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+        ctx.lineWidth = Math.max(1.4, w * 0.042);
         ctx.lineCap = 'round';
         ctx.stroke();
 
@@ -552,7 +617,7 @@ const MagicSortUI = (() => {
             ctx.beginPath();
             ctx.moveTo(-geom.neckHW * 0.85, geom.neckH + 2);
             ctx.quadraticCurveTo(-w * 0.38, geom.neckH + (geom.shoulderY - geom.neckH) * 0.45, -w * 0.35, geom.shoulderY + 2);
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.38)';
             ctx.lineWidth = Math.max(1.4, w * 0.038);
             ctx.lineCap = 'round';
             ctx.stroke();
@@ -561,31 +626,38 @@ const MagicSortUI = (() => {
         // Right thin rim reflection
         const rightShine = ctx.createLinearGradient(w * 0.28, 0, w / 2, 0);
         rightShine.addColorStop(0, 'rgba(255, 255, 255, 0)');
-        rightShine.addColorStop(0.7, 'rgba(255, 255, 255, 0.14)');
-        rightShine.addColorStop(1, 'rgba(255, 255, 255, 0.22)');
+        rightShine.addColorStop(0.68, 'rgba(255, 255, 255, 0.12)');
+        rightShine.addColorStop(1, 'rgba(255, 255, 255, 0.24)');
         ctx.fillStyle = rightShine;
         ctx.fillRect(w * 0.28, geom.shoulderY, w * 0.22, h);
 
         // Thick crystal glass bottom dome refraction
         ctx.beginPath();
-        ctx.ellipse(0, h - 5, w * 0.43, 4.5, 0, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+        ctx.ellipse(0, h - 4.5, w * 0.43, 4.2, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
+        ctx.lineWidth = 1.2;
         ctx.stroke();
         ctx.restore();
 
-        // Outer glass contour stroke
+        // Outer glass contour stroke (translucent 3D gradient rather than flat solid gray)
         traceBottlePath(ctx, w, h, bottle.kind);
-        ctx.strokeStyle = selected
-            ? 'rgba(125, 211, 252, 0.98)'
-            : hintRole === 'from'
-                ? 'rgba(251, 191, 36, 0.98)'
-                : hintRole === 'to'
-                    ? 'rgba(52, 211, 153, 0.98)'
-                    : 'rgba(241, 245, 249, 0.64)';
-        ctx.lineWidth = selected || hintRole ? 2.6 : 1.75;
+        if (selected || hintRole) {
+            ctx.strokeStyle = selected
+                ? 'rgba(125, 211, 252, 0.98)'
+                : hintRole === 'from'
+                    ? 'rgba(251, 191, 36, 0.98)'
+                    : 'rgba(52, 211, 153, 0.98)';
+            ctx.lineWidth = 2.6;
+        } else {
+            const contourGrad = ctx.createLinearGradient(-w / 2, 0, w / 2, h);
+            contourGrad.addColorStop(0, 'rgba(248, 250, 252, 0.72)');
+            contourGrad.addColorStop(0.5, 'rgba(203, 213, 225, 0.36)');
+            contourGrad.addColorStop(1, 'rgba(241, 245, 249, 0.62)');
+            ctx.strokeStyle = contourGrad;
+            ctx.lineWidth = 1.5;
+        }
         ctx.stroke();
 
         // Double-ring crystal lip collar at neck opening
