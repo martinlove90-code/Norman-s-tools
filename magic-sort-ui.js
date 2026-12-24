@@ -90,6 +90,10 @@ const MagicSortUI = (() => {
                 notes.forEach((n, idx) => {
                     tone(n, n, 0.26, 0.09, idx % 2 === 0 ? 'sine' : 'triangle', idx * 0.07);
                 });
+            },
+            playDeadlock() {
+                tone(330, 260, 0.16, 0.1, 'triangle', 0);
+                tone(240, 175, 0.24, 0.11, 'triangle', 0.15);
             }
         };
     }
@@ -745,7 +749,9 @@ const MagicSortUI = (() => {
         const ctx = canvas.getContext('2d');
 
         const modeTabs = Array.from(document.querySelectorAll('.sort-mode-tab'));
+        const diffBtns = Array.from(document.querySelectorAll('.sort-diff-btn'));
         const levelBadge = document.getElementById('levelBadge');
+        const difficultyBadge = document.getElementById('difficultyBadge');
         const movesBadge = document.getElementById('movesBadge');
         const levelStatusMsg = document.getElementById('levelStatusMsg');
         const undoBtn = document.getElementById('undoBtn');
@@ -754,6 +760,13 @@ const MagicSortUI = (() => {
         const restartBtn = document.getElementById('restartBtn');
         const soundBtn = document.getElementById('soundToggleBtn');
         const symbolBtn = document.getElementById('symbolToggleBtn');
+        const deadlockBanner = document.getElementById('deadlockBanner');
+        const deadlockTitle = document.getElementById('deadlockTitle');
+        const deadlockDesc = document.getElementById('deadlockDesc');
+        const deadlockUndoBtn = document.getElementById('deadlockUndoBtn');
+        const deadlockAddBtn = document.getElementById('deadlockAddBtn');
+        const deadlockRestartBtn = document.getElementById('deadlockRestartBtn');
+        const deadlockCloseBtn = document.getElementById('deadlockCloseBtn');
         const winModal = document.getElementById('winModal');
         const winTitle = document.getElementById('winTitle');
         const winStats = document.getElementById('winStats');
@@ -765,8 +778,10 @@ const MagicSortUI = (() => {
         const audio = createPotionAudio();
 
         const savedProgress = typeof toolStorage !== 'undefined' ? toolStorage.getJSON(PROGRESS_KEY) : null;
+        const validDiffPrefs = new Set(['auto', 'easy', 'normal', 'hard']);
         const progress = {
             mode: MagicSortEngine.MODES[savedProgress?.mode] ? savedProgress.mode : 'classic',
+            difficultyPref: validDiffPrefs.has(savedProgress?.difficultyPref) ? savedProgress.difficultyPref : 'auto',
             levels: {
                 classic: Math.max(1, Number(savedProgress?.levels?.classic) || 1),
                 giant: Math.max(1, Number(savedProgress?.levels?.giant) || 1),
@@ -785,6 +800,7 @@ const MagicSortUI = (() => {
         let selectedIdx = -1;
         let extraBottleUsed = false;
         let activeHint = null;
+        let isDeadlocked = false;
         let pourAnim = null;
         let shakeState = null;
         let corkAnims = new Map();
@@ -804,6 +820,50 @@ const MagicSortUI = (() => {
             if (!levelStatusMsg) return;
             levelStatusMsg.textContent = msg;
             levelStatusMsg.dataset.kind = kind;
+        }
+
+        function hideDeadlockAlert() {
+            isDeadlocked = false;
+            if (deadlockBanner) deadlockBanner.hidden = true;
+            if (undoBtn) undoBtn.classList.remove('is-pulse');
+            if (addBottleBtn) addBottleBtn.classList.remove('is-pulse');
+        }
+
+        function showDeadlockAlert(reason) {
+            isDeadlocked = true;
+            if (deadlockTitle) {
+                deadlockTitle.textContent = reason === 'no_moves'
+                    ? '⚠️ 死局提示：已無任何可倒的步數！'
+                    : '⚠️ 死局提示：目前盤面已無法過關！';
+            }
+            if (deadlockDesc) {
+                deadlockDesc.textContent = extraBottleUsed
+                    ? '已使用過臨時空瓶，建議點擊「復原一步」回到關鍵步驟或重新本關。'
+                    : '後續沒有任何組合能完成分類；可點擊「復原一步」或「+1 空瓶解圍」。';
+            }
+            if (deadlockUndoBtn) deadlockUndoBtn.disabled = undoStack.length === 0;
+            if (deadlockAddBtn) {
+                deadlockAddBtn.disabled = extraBottleUsed;
+                deadlockAddBtn.hidden = extraBottleUsed;
+            }
+            if (deadlockBanner) deadlockBanner.hidden = false;
+            if (undoBtn && undoStack.length > 0) undoBtn.classList.add('is-pulse');
+            if (addBottleBtn && !extraBottleUsed) addBottleBtn.classList.add('is-pulse');
+            setStatus('⚠️ 偵測到死局！建議「↩️ 復原」或使用「🧪 +1 空瓶」解圍。', 'warning');
+            audio.playDeadlock();
+        }
+
+        function checkDeadlockAfterChange() {
+            if (MagicSortEngine.isWinState(bottles)) {
+                hideDeadlockAlert();
+                return;
+            }
+            const status = MagicSortEngine.detectDeadlock(bottles);
+            if (status.deadlocked) {
+                showDeadlockAlert(status.reason);
+            } else {
+                hideDeadlockAlert();
+            }
         }
 
         function spawnSparkles(cx, cy, colorHex, count = 20) {
@@ -859,7 +919,13 @@ const MagicSortUI = (() => {
         function updateHUD() {
             const modeMeta = MagicSortEngine.MODES[progress.mode];
             const lv = progress.levels[progress.mode];
+            const diffId = currentLevelData?.difficulty || 'easy';
+            const diffMeta = MagicSortEngine.DIFFICULTIES[diffId] || MagicSortEngine.DIFFICULTIES.easy;
             if (levelBadge) levelBadge.textContent = `${modeMeta.icon} ${modeMeta.name} Lv.${lv}`;
+            if (difficultyBadge) {
+                difficultyBadge.textContent = `${diffMeta.icon} ${diffMeta.name}`;
+                difficultyBadge.className = `diff-badge diff-${diffMeta.id}`;
+            }
             if (movesBadge) movesBadge.textContent = `步數：${moves}`;
             if (undoBtn) {
                 undoBtn.disabled = undoStack.length === 0 || Boolean(pourAnim);
@@ -883,6 +949,11 @@ const MagicSortUI = (() => {
                 tab.classList.toggle('active', active);
                 tab.setAttribute('aria-pressed', String(active));
             }
+            for (const btn of diffBtns) {
+                const active = btn.dataset.difficulty === progress.difficultyPref;
+                btn.classList.toggle('active', active);
+                btn.setAttribute('aria-pressed', String(active));
+            }
         }
 
         function loadLevel(mode, level) {
@@ -890,7 +961,9 @@ const MagicSortUI = (() => {
             progress.levels[progress.mode] = Math.max(1, Number(level) || 1);
             persistProgress();
 
-            currentLevelData = MagicSortEngine.generateLevel(progress.mode, progress.levels[progress.mode]);
+            currentLevelData = MagicSortEngine.generateLevel(progress.mode, progress.levels[progress.mode], {
+                difficulty: progress.difficultyPref
+            });
             initialBottles = MagicSortEngine.cloneBottles(currentLevelData.bottles);
             bottles = MagicSortEngine.cloneBottles(currentLevelData.bottles);
             undoStack = [];
@@ -904,19 +977,21 @@ const MagicSortUI = (() => {
             particles = [];
             liftProgress = bottles.map(() => 0);
 
+            hideDeadlockAlert();
             if (winModal) winModal.hidden = true;
             resizeCanvas();
             updateHUD();
 
+            const diffMeta = MagicSortEngine.DIFFICULTIES[currentLevelData.difficulty] || MagicSortEngine.DIFFICULTIES.easy;
             if (currentLevelData.mysteryMode) {
-                setStatus('🔮 本關含「？」隱藏盲層：倒出上方液體即可揭曉底層顏色！');
+                setStatus(`${diffMeta.icon} ${diffMeta.name}關卡｜含「？」隱藏盲層，倒出上方液體即可揭曉底層顏色！`);
             } else if (progress.mode === 'giant') {
                 const giantColorMeta = MagicSortEngine.COLOR_MAP.get(currentLevelData.giantColor);
-                setStatus(`🍾 目標：將全部「${giantColorMeta?.name || '主色'}」匯集到左側巨瓶，並分類所有小瓶！`);
+                setStatus(`${diffMeta.icon} ${diffMeta.name}關卡｜目標：將全部「${giantColorMeta?.name || '主色'}」匯集到左側巨瓶！`);
             } else if (progress.mode === 'tall') {
-                setStatus(`📏 超高 ${currentLevelData.capacity} 層試管挑戰，善用空試管規劃步數！`);
+                setStatus(`${diffMeta.icon} ${diffMeta.name}關卡｜超高 ${currentLevelData.capacity} 層試管挑戰，善用空試管規劃步數！`);
             } else {
-                setStatus('點擊任一瓶子拿起，再點擊同色或空瓶即可倒水。');
+                setStatus(`${diffMeta.icon} ${diffMeta.name}關卡｜點擊任一瓶子拿起，再點擊同色或空瓶即可倒水。`);
             }
         }
 
@@ -945,6 +1020,7 @@ const MagicSortUI = (() => {
             updateHUD();
 
             if (MagicSortEngine.isWinState(bottles)) {
+                hideDeadlockAlert();
                 progress.totalClears++;
                 persistProgress();
                 audio.playWin();
@@ -952,16 +1028,17 @@ const MagicSortUI = (() => {
                 spawnSparkles(stageW * 0.7, stageH * 0.35, '#38bdf8', 28);
                 if (winModal) {
                     const modeMeta = MagicSortEngine.MODES[progress.mode];
+                    const diffMeta = MagicSortEngine.DIFFICULTIES[currentLevelData?.difficulty] || MagicSortEngine.DIFFICULTIES.easy;
                     const lv = progress.levels[progress.mode];
-                    winTitle.textContent = `🎉 恭喜通過 ${modeMeta.name} Lv.${lv}！`;
+                    winTitle.textContent = `🎉 恭喜通過 ${modeMeta.name} Lv.${lv}（${diffMeta.name}）！`;
                     const parNote = currentLevelData?.parMoves
                         ? `（AI 參考步數：${currentLevelData.parMoves} 步）`
                         : '';
                     winStats.textContent = `本關共使用 ${moves} 步${parNote}｜累積通關 ${progress.totalClears} 關`;
                     winModal.hidden = false;
                 }
-            } else if (MagicSortEngine.getValidMoves(bottles).length === 0) {
-                setStatus('⚠️ 目前已無合法步數！可點「↩️ 復原」或「🧪 +1 空瓶」解圍。', 'warning');
+            } else {
+                checkDeadlockAfterChange();
             }
         }
 
@@ -988,6 +1065,7 @@ const MagicSortUI = (() => {
             };
             selectedIdx = -1;
             activeHint = null;
+            hideDeadlockAlert();
             updateHUD();
             return true;
         }
@@ -1044,7 +1122,6 @@ const MagicSortUI = (() => {
             if (MagicSortEngine.canPour(bottles, selectedIdx, hit)) {
                 startPour(selectedIdx, hit);
             } else {
-                // If user tapped another non-empty unlocked bottle, smoothly switch selection if invalid pour
                 const target = bottles[hit];
                 shakeState = { index: hit, elapsed: 0, duration: 280 };
                 audio.playInvalid();
@@ -1071,7 +1148,16 @@ const MagicSortUI = (() => {
             });
         }
 
-        undoBtn.addEventListener('click', () => {
+        for (const btn of diffBtns) {
+            btn.addEventListener('click', () => {
+                const nextDiff = btn.dataset.difficulty;
+                if (!nextDiff || nextDiff === progress.difficultyPref) return;
+                progress.difficultyPref = nextDiff;
+                loadLevel(progress.mode, progress.levels[progress.mode] || 1);
+            });
+        }
+
+        function performUndo() {
             if (pourAnim || undoStack.length === 0) return;
             audio.unlock();
             bottles = undoStack.pop();
@@ -1082,26 +1168,11 @@ const MagicSortUI = (() => {
             liftProgress = bottles.map(() => 0);
             audio.playDeselect();
             updateHUD();
-            setStatus('已復原上一步。');
-        });
+            checkDeadlockAfterChange();
+            if (!isDeadlocked) setStatus('已復原上一步。');
+        }
 
-        hintBtn.addEventListener('click', () => {
-            if (pourAnim) return;
-            audio.unlock();
-            const hint = MagicSortEngine.findHint(bottles);
-            if (hint.move) {
-                activeHint = hint.move;
-                selectedIdx = hint.move.from;
-                audio.playSelect();
-                const stepsNote = hint.remainingSteps ? `（約剩 ${hint.remainingSteps} 步通關）` : '';
-                setStatus(`💡 建議把金色標記瓶倒入綠色標記瓶！${stepsNote}`);
-            } else {
-                setStatus('⚠️ 目前盤面似乎陷入死局，建議點「↩️ 復原」或「🧪 +1 空瓶」！', 'warning');
-                audio.playInvalid();
-            }
-        });
-
-        addBottleBtn.addEventListener('click', () => {
+        function performAddBottle() {
             if (pourAnim || extraBottleUsed) return;
             audio.unlock();
             undoStack.push(MagicSortEngine.cloneBottles(bottles));
@@ -1111,12 +1182,13 @@ const MagicSortUI = (() => {
             selectedIdx = -1;
             slots = computeLayout(bottles, progress.mode, stageW, stageH);
             liftProgress = bottles.map(() => 0);
+            hideDeadlockAlert();
             audio.playCork();
             updateHUD();
             setStatus('🧪 已新增 1 支臨時空瓶支援！');
-        });
+        }
 
-        restartBtn.addEventListener('click', () => {
+        function performRestart() {
             if (pourAnim) return;
             audio.unlock();
             bottles = MagicSortEngine.cloneBottles(initialBottles);
@@ -1126,11 +1198,41 @@ const MagicSortUI = (() => {
             extraBottleUsed = false;
             activeHint = null;
             corkAnims.clear();
+            hideDeadlockAlert();
             slots = computeLayout(bottles, progress.mode, stageW, stageH);
             liftProgress = bottles.map(() => 0);
             if (winModal) winModal.hidden = true;
             updateHUD();
             setStatus('🔄 已重新開始本關！');
+        }
+
+        undoBtn.addEventListener('click', performUndo);
+        addBottleBtn.addEventListener('click', performAddBottle);
+        restartBtn.addEventListener('click', performRestart);
+
+        if (deadlockUndoBtn) deadlockUndoBtn.addEventListener('click', performUndo);
+        if (deadlockAddBtn) deadlockAddBtn.addEventListener('click', performAddBottle);
+        if (deadlockRestartBtn) deadlockRestartBtn.addEventListener('click', performRestart);
+        if (deadlockCloseBtn) {
+            deadlockCloseBtn.addEventListener('click', () => {
+                if (deadlockBanner) deadlockBanner.hidden = true;
+            });
+        }
+
+        hintBtn.addEventListener('click', () => {
+            if (pourAnim) return;
+            audio.unlock();
+            const hint = MagicSortEngine.findHint(bottles);
+            if (hint.move) {
+                hideDeadlockAlert();
+                activeHint = hint.move;
+                selectedIdx = hint.move.from;
+                audio.playSelect();
+                const stepsNote = hint.remainingSteps ? `（約剩 ${hint.remainingSteps} 步通關）` : '';
+                setStatus(`💡 建議把金色標記瓶倒入綠色標記瓶！${stepsNote}`);
+            } else {
+                showDeadlockAlert('unsolvable');
+            }
         });
 
         if (prevLevelBtn) {

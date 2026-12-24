@@ -36,6 +36,25 @@ const MagicSortEngine = (() => {
         }
     };
 
+    const DIFFICULTIES = {
+        easy: { id: 'easy', name: '簡單', icon: '🟢', weight: 0.5 },
+        normal: { id: 'normal', name: '普通', icon: '🟡', weight: 0.3 },
+        hard: { id: 'hard', name: '困難', icon: '🔴', weight: 0.2 }
+    };
+
+    const DIFFICULTY_WEIGHTS = {
+        easy: DIFFICULTIES.easy.weight,
+        normal: DIFFICULTIES.normal.weight,
+        hard: DIFFICULTIES.hard.weight
+    };
+
+    function rollDifficulty(rng = Math.random) {
+        const r = typeof rng === 'function' ? rng() : Math.random();
+        if (r < DIFFICULTY_WEIGHTS.easy) return 'easy';
+        if (r < DIFFICULTY_WEIGHTS.easy + DIFFICULTY_WEIGHTS.normal) return 'normal';
+        return 'hard';
+    }
+
     function createRng(seed) {
         let state = (Number(seed) >>> 0) || 1;
         return () => {
@@ -264,24 +283,16 @@ const MagicSortEngine = (() => {
         return rawMoves;
     }
 
-    /**
-     * Fast best-first / greedy-beam solver used both to verify generated puzzles
-     * and to provide live AI hints when the player clicks "Hint".
-     */
-    function solvePuzzle(initialBottles, { maxExpansions = 2200, maxDepth = 90 } = {}) {
-        // Ignore hiddenCount during solver verification (solver sees true colors for solvability),
-        // or respect visible-only? For level verification & helpful hints, using true layers is ideal
-        // because hidden layers are deterministic once uncovered.
+    function solvePuzzleWithStatus(initialBottles, { maxExpansions = 2200, maxDepth = 90 } = {}) {
         const start = initialBottles.map((b) => ({
             ...b,
             layers: [...b.layers],
             hiddenCount: 0,
             corked: isBottleSolved(b)
         }));
-        if (isWinState(start)) return [];
+        if (isWinState(start)) return { status: 'solved', path: [], expansions: 0 };
 
         const visited = new Set([stateSignature(start)]);
-        // Min-heap-like bucketed priority queue using simple binary heap for speed
         const heap = [];
         const pushNode = (node) => {
             heap.push(node);
@@ -316,10 +327,14 @@ const MagicSortEngine = (() => {
         pushNode({ bottles: start, path: [], priority: evaluateState(start) });
 
         let expansions = 0;
+        let hitDepthLimit = false;
         while (heap.length > 0 && expansions < maxExpansions) {
             const current = popNode();
             expansions++;
-            if (current.path.length >= maxDepth) continue;
+            if (current.path.length >= maxDepth) {
+                hitDepthLimit = true;
+                continue;
+            }
 
             const moves = getPrunedMoves(current.bottles);
             for (const move of moves) {
@@ -327,7 +342,7 @@ const MagicSortEngine = (() => {
                 if (!res) continue;
                 const nextPath = [...current.path, { from: move.from, to: move.to }];
                 if (isWinState(res.bottles)) {
-                    return nextPath;
+                    return { status: 'solved', path: nextPath, expansions };
                 }
                 const sig = stateSignature(res.bottles);
                 if (visited.has(sig)) continue;
@@ -336,15 +351,61 @@ const MagicSortEngine = (() => {
                 pushNode({ bottles: res.bottles, path: nextPath, priority });
             }
         }
-        return null;
+        return {
+            status: heap.length === 0 && !hitDepthLimit ? 'exhausted' : 'limit',
+            path: null,
+            expansions
+        };
+    }
+
+    /**
+     * Fast best-first / greedy-beam solver used both to verify generated puzzles
+     * and to provide live AI hints when the player clicks "Hint".
+     */
+    function solvePuzzle(initialBottles, options = {}) {
+        const res = solvePuzzleWithStatus(initialBottles, options);
+        return res.status === 'solved' ? res.path : null;
+    }
+
+    /**
+     * Proven deadlock detector (zero false positives):
+     * Returns deadlocked: true when no legal pours remain, only trivial no-op moves remain,
+     * or the reachable state space is completely exhausted with no winning path.
+     */
+    function detectDeadlock(bottles, options = {}) {
+        if (isWinState(bottles)) {
+            return { deadlocked: false, reason: 'won' };
+        }
+        if (getValidMoves(bottles).length === 0) {
+            return { deadlocked: true, reason: 'no_moves' };
+        }
+        if (getPrunedMoves(bottles).length === 0) {
+            return { deadlocked: true, reason: 'no_useful_moves' };
+        }
+        const search = solvePuzzleWithStatus(bottles, {
+            maxExpansions: options.maxExpansions || 1800,
+            maxDepth: options.maxDepth || 95
+        });
+        if (search.status === 'solved') {
+            return { deadlocked: false, reason: 'solvable', remainingSteps: search.path.length };
+        }
+        if (search.status === 'exhausted') {
+            return { deadlocked: true, reason: 'unsolvable' };
+        }
+        return { deadlocked: false, reason: 'unknown' };
     }
 
     function findHint(bottles, options = {}) {
-        const solution = solvePuzzle(bottles, { maxExpansions: options.maxExpansions || 3200, maxDepth: 100 });
-        if (solution && solution.length > 0) {
-            return { move: solution[0], solvable: true, remainingSteps: solution.length };
+        const search = solvePuzzleWithStatus(bottles, {
+            maxExpansions: options.maxExpansions || 3200,
+            maxDepth: options.maxDepth || 100
+        });
+        if (search.status === 'solved' && search.path.length > 0) {
+            return { move: search.path[0], solvable: true, remainingSteps: search.path.length };
         }
-        // Fallback: return best legal heuristic move if solver hit node limit on huge board
+        if (search.status === 'exhausted') {
+            return { move: null, solvable: false, remainingSteps: 0 };
+        }
         const fallbackMoves = getPrunedMoves(bottles);
         if (fallbackMoves.length > 0) {
             return { move: { from: fallbackMoves[0].from, to: fallbackMoves[0].to }, solvable: null, remainingSteps: null };
@@ -360,45 +421,118 @@ const MagicSortEngine = (() => {
         return arr;
     }
 
-    function getLevelSpec(mode, level) {
+    function getLevelSpec(mode, level, difficultyPref = 'auto', diffRng = null) {
         const lv = Math.max(1, Math.floor(Number(level) || 1));
+        const difficulty = DIFFICULTIES[difficultyPref]
+            ? difficultyPref
+            : rollDifficulty(diffRng || createRng(hashSeed(`magic-sort-diff:${mode}:${lv}`)));
+        const variant = lv % 2;
+
         if (mode === 'giant') {
-            const giantCap = lv <= 3 ? 8 : 12;
-            const giantSeedLayers = lv <= 3 ? 2 : 3;
-            const stdColors = Math.min(9, 3 + Math.floor((lv + 1) / 2));
+            if (difficulty === 'easy') {
+                return {
+                    mode: 'giant',
+                    level: lv,
+                    difficulty,
+                    giantCap: 8,
+                    giantSeedLayers: 2,
+                    stdColors: variant === 0 ? 4 : 3,
+                    stdCap: 4,
+                    emptyBottles: 2,
+                    mysteryMode: false
+                };
+            }
+            if (difficulty === 'normal') {
+                return {
+                    mode: 'giant',
+                    level: lv,
+                    difficulty,
+                    giantCap: variant === 0 ? 12 : 8,
+                    giantSeedLayers: variant === 0 ? 3 : 2,
+                    stdColors: variant === 0 ? 6 : 5,
+                    stdCap: 4,
+                    emptyBottles: 2,
+                    mysteryMode: false
+                };
+            }
             return {
                 mode: 'giant',
                 level: lv,
-                giantCap,
-                giantSeedLayers,
-                stdColors,
+                difficulty: 'hard',
+                giantCap: 12,
+                giantSeedLayers: 3,
+                stdColors: Math.min(9, 7 + (lv % 3)),
                 stdCap: 4,
                 emptyBottles: 2,
-                mysteryMode: lv >= 5 && lv % 3 === 0
+                mysteryMode: true
             };
         }
+
         if (mode === 'tall') {
-            const capacity = lv <= 3 ? 8 : 10;
-            const colorCount = Math.min(6, 3 + Math.floor((lv + 1) / 2));
+            if (difficulty === 'easy') {
+                return {
+                    mode: 'tall',
+                    level: lv,
+                    difficulty,
+                    capacity: 8,
+                    colorCount: variant === 0 ? 4 : 3,
+                    emptyBottles: 2,
+                    mysteryMode: false
+                };
+            }
+            if (difficulty === 'normal') {
+                return {
+                    mode: 'tall',
+                    level: lv,
+                    difficulty,
+                    capacity: variant === 0 ? 10 : 8,
+                    colorCount: variant === 0 ? 5 : 4,
+                    emptyBottles: 2,
+                    mysteryMode: false
+                };
+            }
             return {
                 mode: 'tall',
                 level: lv,
-                capacity,
-                colorCount,
+                difficulty: 'hard',
+                capacity: 10,
+                colorCount: variant === 0 ? 6 : 5,
+                emptyBottles: 2,
+                mysteryMode: true
+            };
+        }
+
+        // Classic mode
+        if (difficulty === 'easy') {
+            return {
+                mode: 'classic',
+                level: lv,
+                difficulty,
+                capacity: 4,
+                colorCount: variant === 0 ? 5 : 4,
                 emptyBottles: 2,
                 mysteryMode: false
             };
         }
-        // Classic mode: welcoming ramp from 3 colors -> 11 colors
-        const colorProgression = [3, 4, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11];
-        const colorCount = colorProgression[Math.min(lv - 1, colorProgression.length - 1)];
+        if (difficulty === 'normal') {
+            return {
+                mode: 'classic',
+                level: lv,
+                difficulty,
+                capacity: 4,
+                colorCount: 6 + (lv % 3),
+                emptyBottles: 2,
+                mysteryMode: false
+            };
+        }
         return {
             mode: 'classic',
             level: lv,
+            difficulty: 'hard',
             capacity: 4,
-            colorCount,
+            colorCount: 9 + (lv % 3),
             emptyBottles: 2,
-            mysteryMode: lv >= 5 && lv % 3 === 0
+            mysteryMode: true
         };
     }
 
@@ -410,7 +544,7 @@ const MagicSortEngine = (() => {
             const giantColor = palette[0];
             const stdPalette = palette.slice(1, 1 + spec.stdColors);
 
-            // Giant flask at index 0 with a small starter base of giantColor (mirrors screenshot!)
+            // Giant flask at index 0 with a small starter base of giantColor
             bottles.push({
                 id: 0,
                 capacity: spec.giantCap,
@@ -479,6 +613,7 @@ const MagicSortEngine = (() => {
         shuffleInPlace(pool, rng);
 
         const kind = spec.mode === 'tall' ? 'tall' : 'standard';
+        const hiddenLayers = spec.mysteryMode ? (spec.mode === 'tall' ? 3 : 2) : 0;
         let nextId = 0;
         for (let b = 0; b < spec.colorCount; b++) {
             const layers = pool.slice(b * spec.capacity, (b + 1) * spec.capacity);
@@ -487,7 +622,7 @@ const MagicSortEngine = (() => {
                 capacity: spec.capacity,
                 kind,
                 layers,
-                hiddenCount: spec.mysteryMode ? Math.min(2, spec.capacity - 1) : 0,
+                hiddenCount: Math.min(hiddenLayers, spec.capacity - 1),
                 corked: false
             });
         }
@@ -508,9 +643,20 @@ const MagicSortEngine = (() => {
         return bottles.some((b) => isBottleSolved(b));
     }
 
-    function generateLevel(mode = 'classic', level = 1, customSeed = null) {
-        const spec = getLevelSpec(mode, level);
-        const baseSeed = customSeed !== null ? Number(customSeed) : hashSeed(`magic-sort:${spec.mode}:${spec.level}`);
+    function generateLevel(mode = 'classic', level = 1, optionsOrSeed = null) {
+        let customSeed = null;
+        let difficultyPref = 'auto';
+        if (typeof optionsOrSeed === 'number') {
+            customSeed = optionsOrSeed;
+        } else if (optionsOrSeed && typeof optionsOrSeed === 'object') {
+            if (optionsOrSeed.seed !== undefined && optionsOrSeed.seed !== null) customSeed = Number(optionsOrSeed.seed);
+            if (optionsOrSeed.difficulty) difficultyPref = optionsOrSeed.difficulty;
+        }
+
+        const spec = getLevelSpec(mode, level, difficultyPref);
+        const baseSeed = customSeed !== null
+            ? Number(customSeed)
+            : hashSeed(`magic-sort:${spec.mode}:${spec.level}:${spec.difficulty}`);
 
         let fallback = null;
         for (let attempt = 0; attempt < 28; attempt++) {
@@ -519,7 +665,7 @@ const MagicSortEngine = (() => {
             if (hasPreSolvedBottle(candidate.bottles)) continue;
             if (!fallback) fallback = candidate;
 
-            const solution = solvePuzzle(candidate.bottles, { maxExpansions: 1600, maxDepth: 95 });
+            const solution = solvePuzzle(candidate.bottles, { maxExpansions: 1800, maxDepth: 95 });
             if (solution && solution.length >= Math.min(4, spec.mode === 'giant' ? 4 : 3)) {
                 return {
                     ...spec,
@@ -561,6 +707,9 @@ const MagicSortEngine = (() => {
         COLORS,
         COLOR_MAP,
         MODES,
+        DIFFICULTIES,
+        DIFFICULTY_WEIGHTS,
+        rollDifficulty,
         createRng,
         cloneBottles,
         isBottleSolved,
@@ -571,7 +720,9 @@ const MagicSortEngine = (() => {
         applyPour,
         isWinState,
         getValidMoves,
+        solvePuzzleWithStatus,
         solvePuzzle,
+        detectDeadlock,
         findHint,
         getLevelSpec,
         generateLevel,

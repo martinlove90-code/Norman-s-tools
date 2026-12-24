@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>魔法倒水分類 Magic Sort・安姆工具箱</title>
     <link rel="stylesheet" href="theme.css">
-    <link rel="stylesheet" href="magic-sort.css?v=2">
+    <link rel="stylesheet" href="magic-sort.css?v=3">
     <meta name="theme-color" content="#0f172a">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -32,10 +32,18 @@
             <button type="button" class="sort-mode-tab" data-mode="tall" aria-pressed="false">📏 超高試管</button>
         </div>
 
+        <div class="sort-diff-bar" role="group" aria-label="選擇關卡難易度">
+            <button type="button" class="sort-diff-btn active" data-difficulty="auto" aria-pressed="true" title="預設機率：簡單 50%／普通 30%／困難 20%">🎲 隨機 50/30/20</button>
+            <button type="button" class="sort-diff-btn" data-difficulty="easy" aria-pressed="false">🟢 簡單</button>
+            <button type="button" class="sort-diff-btn" data-difficulty="normal" aria-pressed="false">🟡 普通</button>
+            <button type="button" class="sort-diff-btn" data-difficulty="hard" aria-pressed="false">🔴 困難</button>
+        </div>
+
         <div class="sort-hud-bar">
             <div class="sort-level-nav">
                 <button type="button" id="prevLevelBtn" class="level-nav-btn" aria-label="上一關" title="上一關">◀</button>
                 <span id="levelBadge" class="level-badge">🧪 經典關卡 Lv.1</span>
+                <span id="difficultyBadge" class="diff-badge diff-easy">🟢 簡單</span>
                 <button type="button" id="skipLevelBtn" class="level-nav-btn" aria-label="下一關" title="跳至下一關">▶</button>
             </div>
             <span id="movesBadge" class="moves-badge">步數：0</span>
@@ -43,6 +51,20 @@
 
         <div id="stageWrap" class="stage-wrap">
             <canvas id="sortCanvas" aria-label="魔法倒水分類遊戲畫布"></canvas>
+
+            <div id="deadlockBanner" class="deadlock-banner" role="alert" hidden>
+                <div class="deadlock-header">
+                    <strong id="deadlockTitle">⚠️ 偵測到死局！目前盤面已無法過關</strong>
+                    <button type="button" id="deadlockCloseBtn" class="deadlock-close-btn" aria-label="關閉死局提示">×</button>
+                </div>
+                <p id="deadlockDesc">可選擇復原上一步、新增 1 支臨時空瓶解圍，或重新開始本關。</p>
+                <div class="deadlock-actions">
+                    <button type="button" id="deadlockUndoBtn" class="deadlock-action-btn">↩️ 復原一步</button>
+                    <button type="button" id="deadlockAddBtn" class="deadlock-action-btn deadlock-action-accent">🧪 +1 空瓶解圍</button>
+                    <button type="button" id="deadlockRestartBtn" class="deadlock-action-btn">🔄 重來本關</button>
+                </div>
+            </div>
+
             <div id="winModal" class="win-modal" hidden>
                 <div class="win-card" role="dialog" aria-modal="true" aria-labelledby="winTitle">
                     <h2 id="winTitle">🎉 恭喜過關！</h2>
@@ -67,8 +89,8 @@
 
     <script src="storage.js"></script>
     <script src="list-io.js?v=1"></script>
-    <script src="magic-sort-engine.js?v=2"></script>
-    <script src="magic-sort-ui.js?v=4"></script>
+    <script src="magic-sort-engine.js?v=3"></script>
+    <script src="magic-sort-ui.js?v=5"></script>
     <script src="pwa-register.js?v=1" defer></script>
 </body>
 </html>
