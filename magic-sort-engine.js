@@ -194,8 +194,8 @@ const MagicSortEngine = (() => {
     }
 
     function stateSignature(bottles) {
-        // Canonical order-independent key grouped by capacity so symmetric empty bottles dedupe.
-        const parts = bottles.map((b) => `${b.capacity}:${b.layers.join(',')}`);
+        // Canonical order-independent key grouped by capacity and hiddenCount so symmetric empty bottles dedupe.
+        const parts = bottles.map((b) => `${b.capacity}:${b.hiddenCount || 0}:${b.layers.join(',')}`);
         parts.sort();
         return parts.join('|');
     }
@@ -204,11 +204,13 @@ const MagicSortEngine = (() => {
         let score = 0;
         for (const b of bottles) {
             const len = b.layers.length;
+            const hidden = b.hiddenCount || 0;
+            score -= hidden * 10;
             if (len === 0) {
                 score += 18;
                 continue;
             }
-            if (isBottleSolved(b)) {
+            if (isBottleSolved(b) && hidden === 0) {
                 score += b.capacity * 32;
                 continue;
             }
@@ -226,7 +228,7 @@ const MagicSortEngine = (() => {
                 }
             }
             score += sameAdjacent * 10 + bottomRun * 8 - transitions * 14;
-            if (b.kind === 'giant' && isBottleUniform(b)) {
+            if (b.kind === 'giant' && hidden === 0 && isBottleUniform(b)) {
                 score += len * 12;
             }
         }
@@ -240,8 +242,9 @@ const MagicSortEngine = (() => {
         for (let i = 0; i < bottles.length; i++) {
             const src = bottles[i];
             if (src.corked || src.layers.length === 0) continue;
-            const srcUniform = isBottleUniform(src);
-            const srcSolved = isBottleSolved(src);
+            const srcHidden = src.hiddenCount || 0;
+            const srcUniform = srcHidden === 0 && isBottleUniform(src);
+            const srcSolved = srcHidden === 0 && isBottleSolved(src);
             if (srcSolved) continue;
 
             seenEmptyDestByCap.clear();
@@ -252,18 +255,20 @@ const MagicSortEngine = (() => {
                 const dst = bottles[j];
                 if (!canPour(bottles, i, j)) continue;
 
-                // Never pour a uniform bottle into an empty bottle of the same or smaller capacity (pure no-op).
+                // Never pour a fully-visible uniform bottle into an empty bottle of the same or smaller capacity.
+                // Note: if srcHidden > 0, pouring into an empty bottle IS meaningful because it reveals '?' layers!
                 if (dst.layers.length === 0) {
                     if (srcUniform && dst.capacity <= src.capacity) continue;
                     if (seenEmptyDestByCap.has(dst.capacity)) continue;
                     seenEmptyDestByCap.add(dst.capacity);
                 }
 
-                // Prefer moves that pour the entire top run or complete a bottle.
                 const space = dst.capacity - dst.layers.length;
                 const pourCount = Math.min(topRun.count, space);
+                const dstHidden = dst.hiddenCount || 0;
+                const dstUniform = dstHidden === 0 && isBottleUniform(dst);
                 let moveScore = 0;
-                if (dst.layers.length > 0 && isBottleUniform(dst)) {
+                if (dst.layers.length > 0 && dstUniform) {
                     moveScore += 35 + dst.layers.length * 6;
                     if (dst.layers.length + pourCount === dst.capacity) moveScore += 90;
                 } else if (dst.layers.length > 0) {
@@ -272,8 +277,9 @@ const MagicSortEngine = (() => {
                     moveScore += 4;
                 }
                 if (pourCount === topRun.count) moveScore += 20;
+                if (srcHidden > 0 && src.layers.length - pourCount <= srcHidden) moveScore += 24; // reveals '?'
                 if (src.layers.length === pourCount) moveScore += 16; // frees an empty bottle
-                if (dst.kind === 'giant' && dst.layers.length > 0 && isBottleUniform(dst)) moveScore += 28;
+                if (dst.kind === 'giant' && dst.layers.length > 0 && dstUniform) moveScore += 28;
 
                 rawMoves.push({ from: i, to: j, moveScore });
             }
@@ -284,12 +290,15 @@ const MagicSortEngine = (() => {
     }
 
     function solvePuzzleWithStatus(initialBottles, { maxExpansions = 2200, maxDepth = 90 } = {}) {
-        const start = initialBottles.map((b) => ({
-            ...b,
-            layers: [...b.layers],
-            hiddenCount: 0,
-            corked: isBottleSolved(b)
-        }));
+        const start = initialBottles.map((b) => {
+            const hidden = b.hiddenCount || 0;
+            return {
+                ...b,
+                layers: [...b.layers],
+                hiddenCount: hidden,
+                corked: Boolean(b.corked) || (hidden === 0 && isBottleSolved(b))
+            };
+        });
         if (isWinState(start)) return { status: 'solved', path: [], expansions: 0 };
 
         const visited = new Set([stateSignature(start)]);

@@ -42,10 +42,10 @@ test('MagicSortEngine generates solver-verified levels across Classic, Giant, an
             assert.ok(level.bottles[0].capacity === 8 || level.bottles[0].capacity === 12);
         }
 
-        // Verify the solver's solution actually reaches isWinState step by step!
+        // Verify the solver's solution actually reaches isWinState step by step (including '?' reveals)!
         const solution = Engine.solvePuzzle(level.bottles, { maxExpansions: 2500 });
         assert.ok(Array.isArray(solution) && solution.length > 0, `solver must produce solution for ${mode} Lv.${lv}`);
-        let state = Engine.cloneBottles(level.bottles).map((b) => ({ ...b, hiddenCount: 0 }));
+        let state = Engine.cloneBottles(level.bottles);
         for (const step of solution) {
             const applied = Engine.applyPour(state, step.from, step.to);
             assert.ok(applied, `every move in solution must be legal (${mode} Lv.${lv})`);
@@ -155,5 +155,14 @@ test('MagicSortEngine detectDeadlock flags no-move and unsolvable boards without
     const r3 = Engine.detectDeadlock(solvable);
     assert.equal(r3.deadlocked, false);
     assert.equal(r3.reason, 'solvable');
+
+    // 4) Regression: bottle with hidden '?' layer underneath same-colored top + empty bottle next to it is NOT a deadlock!
+    const hiddenWithEmpty = [
+        { id: 0, capacity: 4, kind: 'standard', layers: ['pink', 'pink', 'pink', 'pink'], hiddenCount: 2, corked: false },
+        { id: 1, capacity: 4, kind: 'standard', layers: [], hiddenCount: 0, corked: false }
+    ];
+    const r4 = Engine.detectDeadlock(hiddenWithEmpty);
+    assert.equal(r4.deadlocked, false, 'bottle with hidden ? layers + empty bottle must NOT be flagged as deadlock');
+    assert.equal(r4.reason, 'solvable');
 });
 
