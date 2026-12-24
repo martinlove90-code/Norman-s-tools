@@ -1,17 +1,17 @@
 const MagicSortEngine = (() => {
     const COLORS = [
-        { id: 'pink',   name: '霓虹粉', hex: '#ec4899', top: '#f9a8d4', dark: '#be185d', symbol: '●' },
-        { id: 'green',  name: '萊姆綠', hex: '#76c417', top: '#bef264', dark: '#4d7c0f', symbol: '▲' },
-        { id: 'blue',   name: '天空藍', hex: '#1d8cf8', top: '#7dd3fc', dark: '#0369a1', symbol: '■' },
-        { id: 'dark',   name: '曜石黑', hex: '#334155', top: '#64748b', dark: '#0f172a', symbol: '◆' },
-        { id: 'white',  name: '珍珠白', hex: '#e2e8f0', top: '#ffffff', dark: '#94a3b8', symbol: '★' },
-        { id: 'yellow', name: '琥珀黃', hex: '#f59e0b', top: '#fde047', dark: '#b45309', symbol: '✦' },
-        { id: 'red',    name: '寶石紅', hex: '#ef4444', top: '#fca5a5', dark: '#b91c1c', symbol: '♥' },
-        { id: 'purple', name: '魔幻紫', hex: '#a855f7', top: '#d8b4fe', dark: '#6b21a8', symbol: '✚' },
+        { id: 'pink',   name: '霓虹粉', hex: '#ec4899', top: '#fbcfe8', dark: '#be185d', symbol: '●' },
+        { id: 'green',  name: '萊姆綠', hex: '#84cc16', top: '#d9f99d', dark: '#4d7c0f', symbol: '▲' },
+        { id: 'blue',   name: '天空藍', hex: '#38bdf8', top: '#bae6fd', dark: '#0284c7', symbol: '■' },
+        { id: 'dark',   name: '曜石黑', hex: '#0d1117', top: '#283244', dark: '#020408', symbol: '◆' },
+        { id: 'white',  name: '珍珠白', hex: '#f1f5f9', top: '#ffffff', dark: '#cbd5e1', symbol: '★' },
+        { id: 'yellow', name: '檸檬黃', hex: '#facc15', top: '#fef08a', dark: '#ca8a04', symbol: '✦' },
+        { id: 'red',    name: '寶石紅', hex: '#dc2626', top: '#f87171', dark: '#991b1b', symbol: '♥' },
+        { id: 'purple', name: '魔幻紫', hex: '#a855f7', top: '#e9d5ff', dark: '#6b21a8', symbol: '✚' },
         { id: 'orange', name: '烈焰橘', hex: '#f97316', top: '#fdba74', dark: '#c2410c', symbol: '⬟' },
-        { id: 'teal',   name: '翡翠青', hex: '#14b8a6', top: '#5eead4', dark: '#0f766e', symbol: '♣' },
-        { id: 'coral',  name: '珊瑚玫', hex: '#fb7185', top: '#fecdd3', dark: '#be123c', symbol: '♠' },
-        { id: 'indigo', name: '星夜靛', hex: '#6366f1', top: '#a5b4fc', dark: '#3730a3', symbol: '◉' }
+        { id: 'teal',   name: '翡翠綠', hex: '#059669', top: '#34d399', dark: '#065f46', symbol: '♣' },
+        { id: 'brown',  name: '焦糖棕', hex: '#854d27', top: '#c48a5a', dark: '#451a03', symbol: '♠' },
+        { id: 'indigo', name: '皇家藍', hex: '#2563eb', top: '#60a5fa', dark: '#1e3a8a', symbol: '◉' }
     ];
     const COLOR_MAP = new Map(COLORS.map((c) => [c.id, c]));
 

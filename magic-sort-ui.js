@@ -442,17 +442,17 @@ const MagicSortUI = (() => {
         traceBottlePath(ctx, w, h, bottle.kind);
         ctx.clip();
 
-        // Left glossy reflection strip
-        const shineGrad = ctx.createLinearGradient(-w / 2, 0, -w * 0.12, 0);
-        shineGrad.addColorStop(0, 'rgba(255, 255, 255, 0.26)');
-        shineGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0.08)');
+        // Left glossy reflection strip (crisp and subtle so dark liquids stay rich)
+        const shineGrad = ctx.createLinearGradient(-w / 2, 0, -w * 0.2, 0);
+        shineGrad.addColorStop(0, 'rgba(255, 255, 255, 0.18)');
+        shineGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0.05)');
         shineGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
         ctx.fillStyle = shineGrad;
-        ctx.fillRect(-w / 2, geom.shoulderY - 8, w * 0.36, h);
+        ctx.fillRect(-w / 2, geom.shoulderY - 8, w * 0.28, h);
 
         // Right thin rim reflection
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-        ctx.fillRect(w * 0.32, geom.shoulderY, w * 0.1, h);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+        ctx.fillRect(w * 0.34, geom.shoulderY, w * 0.08, h);
 
         // Bottom glass refraction ellipse
         ctx.beginPath();
