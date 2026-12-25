@@ -752,11 +752,15 @@ const MagicSortUI = (() => {
         const diffBtns = Array.from(document.querySelectorAll('.sort-diff-btn'));
         const levelBadge = document.getElementById('levelBadge');
         const difficultyBadge = document.getElementById('difficultyBadge');
+        const progressBadge = document.getElementById('progressBadge');
+        const progressFill = document.getElementById('progressFill');
         const movesBadge = document.getElementById('movesBadge');
         const levelStatusMsg = document.getElementById('levelStatusMsg');
         const undoBtn = document.getElementById('undoBtn');
+        const undoCountBadge = document.getElementById('undoCountBadge');
         const hintBtn = document.getElementById('hintBtn');
         const addBottleBtn = document.getElementById('addBottleBtn');
+        const addBottleBadge = document.getElementById('addBottleBadge');
         const restartBtn = document.getElementById('restartBtn');
         const soundBtn = document.getElementById('soundToggleBtn');
         const symbolBtn = document.getElementById('symbolToggleBtn');
@@ -903,10 +907,10 @@ const MagicSortUI = (() => {
             const dpr = Math.min(window.devicePixelRatio || 1, 2);
             stageW = Math.max(300, Math.floor(rect.width));
             const desiredH = progress.mode === 'giant'
-                ? Math.max(410, Math.min(540, Math.floor(window.innerHeight * 0.58)))
+                ? Math.max(300, Math.min(440, Math.floor(window.innerHeight * 0.44)))
                 : progress.mode === 'tall'
-                    ? Math.max(400, Math.min(520, Math.floor(window.innerHeight * 0.56)))
-                    : Math.max(370, Math.min(500, Math.floor(window.innerHeight * 0.54)));
+                    ? Math.max(290, Math.min(420, Math.floor(window.innerHeight * 0.42)))
+                    : Math.max(270, Math.min(400, Math.floor(window.innerHeight * 0.4)));
             stageH = desiredH;
             canvas.width = Math.floor(stageW * dpr);
             canvas.height = Math.floor(stageH * dpr);
@@ -917,23 +921,36 @@ const MagicSortUI = (() => {
         }
 
         function updateHUD() {
-            const modeMeta = MagicSortEngine.MODES[progress.mode];
             const lv = progress.levels[progress.mode];
             const diffId = currentLevelData?.difficulty || 'easy';
             const diffMeta = MagicSortEngine.DIFFICULTIES[diffId] || MagicSortEngine.DIFFICULTIES.easy;
-            if (levelBadge) levelBadge.textContent = `${modeMeta.icon} ${modeMeta.name} Lv.${lv}`;
+            const totalTargetColors = progress.mode === 'giant'
+                ? (currentLevelData?.stdColors || 3) + 1
+                : (currentLevelData?.colorCount || 4);
+            const solvedCount = bottles.filter((b) => MagicSortEngine.isBottleSolved(b) && (b.hiddenCount || 0) === 0).length;
+            const pct = totalTargetColors > 0 ? Math.min(100, Math.round((solvedCount / totalTargetColors) * 100)) : 0;
+
+            if (levelBadge) levelBadge.textContent = `Lv.${lv}`;
             if (difficultyBadge) {
                 difficultyBadge.textContent = `${diffMeta.icon} ${diffMeta.name}`;
                 difficultyBadge.className = `diff-badge diff-${diffMeta.id}`;
             }
-            if (movesBadge) movesBadge.textContent = `步數：${moves}`;
+            if (progressBadge) progressBadge.textContent = `🍾 ${solvedCount}/${totalTargetColors}`;
+            if (progressFill) progressFill.style.width = `${pct}%`;
+            if (movesBadge) movesBadge.textContent = `${moves} 步`;
+
             if (undoBtn) {
                 undoBtn.disabled = undoStack.length === 0 || Boolean(pourAnim);
-                undoBtn.textContent = undoStack.length > 0 ? `↩️ 復原 (${undoStack.length})` : '↩️ 復原';
+            }
+            if (undoCountBadge) {
+                undoCountBadge.hidden = undoStack.length === 0;
+                undoCountBadge.textContent = String(undoStack.length);
             }
             if (addBottleBtn) {
                 addBottleBtn.disabled = extraBottleUsed || Boolean(pourAnim);
-                addBottleBtn.textContent = extraBottleUsed ? '🧪 已加瓶' : '🧪 +1 空瓶';
+            }
+            if (addBottleBadge) {
+                addBottleBadge.textContent = extraBottleUsed ? '✓' : '+1';
             }
             if (prevLevelBtn) prevLevelBtn.disabled = lv <= 1;
             if (soundBtn) {

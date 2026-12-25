@@ -5,92 +5,119 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>魔法倒水分類 Magic Sort・安姆工具箱</title>
     <link rel="stylesheet" href="theme.css">
-    <link rel="stylesheet" href="magic-sort.css?v=3">
+    <link rel="stylesheet" href="magic-sort.css?v=4">
     <meta name="theme-color" content="#0f172a">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icon-192.png">
 </head>
-<body class="tool-page">
+<body class="tool-page magic-sort-page">
     <nav class="site-header" aria-label="網站導覽">
         <a href="index.html" class="site-brand"><span class="brand-mark" aria-hidden="true">✦</span>安姆工具箱</a>
         <a href="index.html" class="back-link">← 返回控制台</a>
     </nav>
 
     <main class="container sort-app">
-        <div class="sort-title-row">
-            <h1>🧪 魔法倒水分類</h1>
-            <div class="sort-quick-toggles">
-                <button type="button" id="symbolToggleBtn" class="sort-icon-btn" aria-pressed="false" title="顯示顏色幾何符號（色盲友善）">🔷 符號</button>
-                <button type="button" id="soundToggleBtn" class="sort-icon-btn" aria-pressed="true" aria-label="切換遊戲音效" title="切換音效">🔊</button>
-            </div>
-        </div>
-
-        <div class="sort-mode-tabs" role="group" aria-label="選擇遊戲模式">
-            <button type="button" class="sort-mode-tab active" data-mode="classic" aria-pressed="true">🧪 經典關卡</button>
-            <button type="button" class="sort-mode-tab" data-mode="giant" aria-pressed="false">🍾 巨瓶模式</button>
-            <button type="button" class="sort-mode-tab" data-mode="tall" aria-pressed="false">📏 超高試管</button>
-        </div>
-
-        <div class="sort-diff-bar" role="group" aria-label="選擇關卡難易度">
-            <button type="button" class="sort-diff-btn active" data-difficulty="auto" aria-pressed="true" title="預設機率：簡單 50%／普通 30%／困難 20%">🎲 隨機 50/30/20</button>
-            <button type="button" class="sort-diff-btn" data-difficulty="easy" aria-pressed="false">🟢 簡單</button>
-            <button type="button" class="sort-diff-btn" data-difficulty="normal" aria-pressed="false">🟡 普通</button>
-            <button type="button" class="sort-diff-btn" data-difficulty="hard" aria-pressed="false">🔴 困難</button>
-        </div>
-
-        <div class="sort-hud-bar">
-            <div class="sort-level-nav">
-                <button type="button" id="prevLevelBtn" class="level-nav-btn" aria-label="上一關" title="上一關">◀</button>
-                <span id="levelBadge" class="level-badge">🧪 經典關卡 Lv.1</span>
-                <span id="difficultyBadge" class="diff-badge diff-easy">🟢 簡單</span>
-                <button type="button" id="skipLevelBtn" class="level-nav-btn" aria-label="下一關" title="跳至下一關">▶</button>
-            </div>
-            <span id="movesBadge" class="moves-badge">步數：0</span>
-        </div>
-
-        <div id="stageWrap" class="stage-wrap">
-            <canvas id="sortCanvas" aria-label="魔法倒水分類遊戲畫布"></canvas>
-
-            <div id="deadlockBanner" class="deadlock-banner" role="alert" hidden>
-                <div class="deadlock-header">
-                    <strong id="deadlockTitle">⚠️ 偵測到死局！目前盤面已無法過關</strong>
-                    <button type="button" id="deadlockCloseBtn" class="deadlock-close-btn" aria-label="關閉死局提示">×</button>
-                </div>
-                <p id="deadlockDesc">可選擇復原上一步、新增 1 支臨時空瓶解圍，或重新開始本關。</p>
-                <div class="deadlock-actions">
-                    <button type="button" id="deadlockUndoBtn" class="deadlock-action-btn">↩️ 復原一步</button>
-                    <button type="button" id="deadlockAddBtn" class="deadlock-action-btn deadlock-action-accent">🧪 +1 空瓶解圍</button>
-                    <button type="button" id="deadlockRestartBtn" class="deadlock-action-btn">🔄 重來本關</button>
+        <header class="sort-top-bar">
+            <div class="sort-title-row">
+                <h1>🧪 魔法倒水分類</h1>
+                <div class="sort-quick-toggles">
+                    <button type="button" id="symbolToggleBtn" class="sort-icon-btn" aria-pressed="false" title="顯示顏色幾何符號（色盲友善）">🔷 符號</button>
+                    <button type="button" id="soundToggleBtn" class="sort-icon-btn" aria-pressed="true" aria-label="切換遊戲音效" title="切換音效">🔊</button>
                 </div>
             </div>
 
-            <div id="winModal" class="win-modal" hidden>
-                <div class="win-card" role="dialog" aria-modal="true" aria-labelledby="winTitle">
-                    <h2 id="winTitle">🎉 恭喜過關！</h2>
-                    <p id="winStats">本關共使用 0 步</p>
-                    <div class="win-actions">
-                        <button type="button" id="nextLevelBtn">✨ 進入下一關</button>
-                        <button type="button" id="shareWinBtn" class="btn-update">📋 複製通關戰績</button>
+            <div class="sort-control-strip">
+                <div class="sort-mode-tabs" role="group" aria-label="選擇遊戲模式">
+                    <button type="button" class="sort-mode-tab active" data-mode="classic" aria-pressed="true">🧪 經典關卡</button>
+                    <button type="button" class="sort-mode-tab" data-mode="giant" aria-pressed="false">🍾 巨瓶模式</button>
+                    <button type="button" class="sort-mode-tab" data-mode="tall" aria-pressed="false">📏 超高試管</button>
+                </div>
+
+                <div class="sort-diff-bar" role="group" aria-label="選擇關卡難易度">
+                    <button type="button" class="sort-diff-btn active" data-difficulty="auto" aria-pressed="true" title="預設機率：簡單 50%／普通 30%／困難 20%">🎲 隨機<span class="diff-ratio"> 50/30/20</span></button>
+                    <button type="button" class="sort-diff-btn" data-difficulty="easy" aria-pressed="false">🟢 簡單</button>
+                    <button type="button" class="sort-diff-btn" data-difficulty="normal" aria-pressed="false">🟡 普通</button>
+                    <button type="button" class="sort-diff-btn" data-difficulty="hard" aria-pressed="false">🔴 困難</button>
+                </div>
+            </div>
+        </header>
+
+        <section class="stage-shell" aria-label="遊戲舞台">
+            <div class="sort-hud-bar">
+                <div class="sort-level-nav">
+                    <button type="button" id="prevLevelBtn" class="level-nav-btn" aria-label="上一關" title="上一關">◀</button>
+                    <span id="levelBadge" class="level-badge">Lv.1</span>
+                    <span id="difficultyBadge" class="diff-badge diff-easy">🟢 簡單</span>
+                    <button type="button" id="skipLevelBtn" class="level-nav-btn" aria-label="下一關" title="跳至下一關">▶</button>
+                </div>
+                <div class="sort-hud-metrics">
+                    <span id="progressBadge" class="progress-badge" title="已完成瓶數">🍾 0/4</span>
+                    <span id="movesBadge" class="moves-badge">0 步</span>
+                </div>
+            </div>
+            <div class="stage-progress-track" aria-hidden="true">
+                <div id="progressFill" class="stage-progress-fill"></div>
+            </div>
+
+            <div id="stageWrap" class="stage-wrap">
+                <canvas id="sortCanvas" aria-label="魔法倒水分類遊戲畫布"></canvas>
+
+                <div id="deadlockBanner" class="deadlock-banner" role="alert" hidden>
+                    <div class="deadlock-header">
+                        <strong id="deadlockTitle">⚠️ 偵測到死局！目前盤面已無法過關</strong>
+                        <button type="button" id="deadlockCloseBtn" class="deadlock-close-btn" aria-label="關閉死局提示">×</button>
+                    </div>
+                    <p id="deadlockDesc">可選擇復原上一步、新增 1 支臨時空瓶解圍，或重新開始本關。</p>
+                    <div class="deadlock-actions">
+                        <button type="button" id="deadlockUndoBtn" class="deadlock-action-btn">↩️ 復原一步</button>
+                        <button type="button" id="deadlockAddBtn" class="deadlock-action-btn deadlock-action-accent">🧪 +1 空瓶解圍</button>
+                        <button type="button" id="deadlockRestartBtn" class="deadlock-action-btn">🔄 重來本關</button>
+                    </div>
+                </div>
+
+                <div id="winModal" class="win-modal" hidden>
+                    <div class="win-card" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+                        <div class="win-trophy" aria-hidden="true">🏆</div>
+                        <h2 id="winTitle">🎉 恭喜過關！</h2>
+                        <p id="winStats">本關共使用 0 步</p>
+                        <div class="win-actions">
+                            <button type="button" id="nextLevelBtn">✨ 進入下一關</button>
+                            <button type="button" id="shareWinBtn" class="btn-update">📋 複製通關戰績</button>
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
+        </section>
 
         <p id="levelStatusMsg" class="level-status-msg" role="status" aria-live="polite">點擊任一瓶子拿起，再點擊同色或空瓶即可倒水。</p>
 
         <div class="sort-dock" role="group" aria-label="遊戲操作道具">
-            <button type="button" id="undoBtn" class="dock-btn" disabled>↩️ 復原</button>
-            <button type="button" id="hintBtn" class="dock-btn dock-btn-hint">💡 AI 提示</button>
-            <button type="button" id="addBottleBtn" class="dock-btn">🧪 +1 空瓶</button>
-            <button type="button" id="restartBtn" class="dock-btn">🔄 重來</button>
+            <button type="button" id="undoBtn" class="dock-btn" disabled>
+                <span class="dock-icon" aria-hidden="true">↩️</span>
+                <span class="dock-label">復原</span>
+                <span id="undoCountBadge" class="dock-badge" hidden>0</span>
+            </button>
+            <button type="button" id="hintBtn" class="dock-btn dock-btn-hint">
+                <span class="dock-icon" aria-hidden="true">💡</span>
+                <span class="dock-label">AI 提示</span>
+            </button>
+            <button type="button" id="addBottleBtn" class="dock-btn">
+                <span class="dock-icon" aria-hidden="true">🧪</span>
+                <span class="dock-label">加空瓶</span>
+                <span id="addBottleBadge" class="dock-badge dock-badge-accent">+1</span>
+            </button>
+            <button type="button" id="restartBtn" class="dock-btn">
+                <span class="dock-icon" aria-hidden="true">🔄</span>
+                <span class="dock-label">重來</span>
+            </button>
         </div>
     </main>
 
     <script src="storage.js"></script>
     <script src="list-io.js?v=1"></script>
     <script src="magic-sort-engine.js?v=4"></script>
-    <script src="magic-sort-ui.js?v=5"></script>
+    <script src="magic-sort-ui.js?v=6"></script>
     <script src="pwa-register.js?v=1" defer></script>
 </body>
 </html>
