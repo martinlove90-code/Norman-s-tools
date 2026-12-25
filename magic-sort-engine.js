@@ -33,6 +33,12 @@ const MagicSortEngine = (() => {
             name: '超高試管',
             icon: '📏',
             description: '8～10 層超高玻璃試管深度排色挑戰'
+        },
+        mega: {
+            id: 'mega',
+            name: '巨陣挑戰',
+            icon: '👑',
+            description: '左側超巨型收集柱＋右側 5×6 共 30 支玻璃瓶的超大型策略關卡'
         }
     };
 
@@ -228,7 +234,7 @@ const MagicSortEngine = (() => {
                 }
             }
             score += sameAdjacent * 10 + bottomRun * 8 - transitions * 14;
-            if (b.kind === 'giant' && hidden === 0 && isBottleUniform(b)) {
+            if ((b.kind === 'giant' || b.kind === 'mega') && hidden === 0 && isBottleUniform(b)) {
                 score += len * 12;
             }
         }
@@ -237,7 +243,8 @@ const MagicSortEngine = (() => {
 
     function getPrunedMoves(bottles) {
         const rawMoves = [];
-        let seenEmptyDestByCap = new Set();
+        const seenSrcSig = new Set();
+        const seenDstSig = new Set();
 
         for (let i = 0; i < bottles.length; i++) {
             const src = bottles[i];
@@ -247,7 +254,12 @@ const MagicSortEngine = (() => {
             const srcSolved = srcHidden === 0 && isBottleSolved(src);
             if (srcSolved) continue;
 
-            seenEmptyDestByCap.clear();
+            // Lossless canonical symmetry pruning: skip duplicate source bottles with identical state.
+            const srcSig = `${src.capacity}:${src.kind}:${srcHidden}:${src.layers.join(',')}`;
+            if (seenSrcSig.has(srcSig)) continue;
+            seenSrcSig.add(srcSig);
+
+            seenDstSig.clear();
             const topRun = getTopRun(src);
 
             for (let j = 0; j < bottles.length; j++) {
@@ -259,13 +271,16 @@ const MagicSortEngine = (() => {
                 // Note: if srcHidden > 0, pouring into an empty bottle IS meaningful because it reveals '?' layers!
                 if (dst.layers.length === 0) {
                     if (srcUniform && dst.capacity <= src.capacity) continue;
-                    if (seenEmptyDestByCap.has(dst.capacity)) continue;
-                    seenEmptyDestByCap.add(dst.capacity);
                 }
+
+                // Lossless canonical symmetry pruning: skip duplicate destination bottles with identical state.
+                const dstHidden = dst.hiddenCount || 0;
+                const dstSig = `${dst.capacity}:${dst.kind}:${dstHidden}:${dst.layers.join(',')}`;
+                if (seenDstSig.has(dstSig)) continue;
+                seenDstSig.add(dstSig);
 
                 const space = dst.capacity - dst.layers.length;
                 const pourCount = Math.min(topRun.count, space);
-                const dstHidden = dst.hiddenCount || 0;
                 const dstUniform = dstHidden === 0 && isBottleUniform(dst);
                 let moveScore = 0;
                 if (dst.layers.length > 0 && dstUniform) {
@@ -279,7 +294,7 @@ const MagicSortEngine = (() => {
                 if (pourCount === topRun.count) moveScore += 20;
                 if (srcHidden > 0 && src.layers.length - pourCount <= srcHidden) moveScore += 24; // reveals '?'
                 if (src.layers.length === pourCount) moveScore += 16; // frees an empty bottle
-                if (dst.kind === 'giant' && dst.layers.length > 0 && dstUniform) moveScore += 28;
+                if ((dst.kind === 'giant' || dst.kind === 'mega') && dst.layers.length > 0 && dstUniform) moveScore += 32;
 
                 rawMoves.push({ from: i, to: j, moveScore });
             }
@@ -391,9 +406,10 @@ const MagicSortEngine = (() => {
         if (getPrunedMoves(bottles).length === 0) {
             return { deadlocked: true, reason: 'no_useful_moves' };
         }
+        const isLargeBoard = bottles.length > 16;
         const search = solvePuzzleWithStatus(bottles, {
-            maxExpansions: options.maxExpansions || 1800,
-            maxDepth: options.maxDepth || 95
+            maxExpansions: options.maxExpansions || (isLargeBoard ? 160 : 1800),
+            maxDepth: options.maxDepth || (isLargeBoard ? 140 : 95)
         });
         if (search.status === 'solved') {
             return { deadlocked: false, reason: 'solvable', remainingSteps: search.path.length };
@@ -405,9 +421,10 @@ const MagicSortEngine = (() => {
     }
 
     function findHint(bottles, options = {}) {
+        const isLargeBoard = bottles.length > 16;
         const search = solvePuzzleWithStatus(bottles, {
-            maxExpansions: options.maxExpansions || 3200,
-            maxDepth: options.maxDepth || 100
+            maxExpansions: options.maxExpansions || (isLargeBoard ? 650 : 3200),
+            maxDepth: options.maxDepth || (isLargeBoard ? 160 : 100)
         });
         if (search.status === 'solved' && search.path.length > 0) {
             return { move: search.path[0], solvable: true, remainingSteps: search.path.length };
@@ -436,6 +453,55 @@ const MagicSortEngine = (() => {
             ? difficultyPref
             : rollDifficulty(diffRng || createRng(hashSeed(`magic-sort-diff:${mode}:${lv}`)));
         const variant = lv % 2;
+
+        if (mode === 'mega') {
+            if (difficulty === 'easy') {
+                return {
+                    mode: 'mega',
+                    level: lv,
+                    difficulty,
+                    megaCap: 20,
+                    megaSeedLayers: 4,
+                    colorCount: 5,
+                    stdBottles: 30,
+                    solvedStdCount: 25,
+                    emptyStdCount: 5,
+                    stdCap: 4,
+                    shuffleSteps: 115,
+                    mysteryMode: false
+                };
+            }
+            if (difficulty === 'normal') {
+                return {
+                    mode: 'mega',
+                    level: lv,
+                    difficulty,
+                    megaCap: 20,
+                    megaSeedLayers: 2,
+                    colorCount: 5,
+                    stdBottles: 30,
+                    solvedStdCount: 25,
+                    emptyStdCount: 5,
+                    stdCap: 4,
+                    shuffleSteps: 165,
+                    mysteryMode: false
+                };
+            }
+            return {
+                mode: 'mega',
+                level: lv,
+                difficulty: 'hard',
+                megaCap: 24,
+                megaSeedLayers: 2,
+                colorCount: 6,
+                stdBottles: 30,
+                solvedStdCount: 24,
+                emptyStdCount: 6,
+                stdCap: 4,
+                shuffleSteps: 210,
+                mysteryMode: false
+            };
+        }
 
         if (mode === 'giant') {
             if (difficulty === 'easy') {
@@ -652,6 +718,250 @@ const MagicSortEngine = (() => {
         return bottles.some((b) => isBottleSolved(b));
     }
 
+    function canReversePour(bottles, srcIdx, dstIdx, k) {
+        if (srcIdx === dstIdx || k < 1) return false;
+        const src = bottles[srcIdx];
+        const dst = bottles[dstIdx];
+        if (!src || !dst) return false;
+        if (src.layers.length < k) return false;
+        if (dst.capacity - dst.layers.length < k) return false;
+
+        const color = src.layers[src.layers.length - 1];
+        for (let t = 1; t < k; t++) {
+            if (src.layers[src.layers.length - 1 - t] !== color) return false;
+        }
+        // In forward direction (dst -> src), src must either be empty or still have `color` on top.
+        const remaining = src.layers.length - k;
+        if (remaining > 0 && src.layers[remaining - 1] !== color) return false;
+        // Ensure forward topRun(dst) equals exactly k so applyPour(dst, src) is an exact inverse.
+        if (dst.layers.length > 0 && dst.layers[dst.layers.length - 1] === color) return false;
+        return true;
+    }
+
+    function applyReversePour(bottles, srcIdx, dstIdx, k) {
+        const src = bottles[srcIdx];
+        const dst = bottles[dstIdx];
+        for (let t = 0; t < k; t++) {
+            dst.layers.push(src.layers.pop());
+        }
+    }
+
+    function buildMegaLevel(spec, rng) {
+        // High-contrast 5-color signature palette (orange, green, dark, blue, white) + extra vibrant colors for hard/rotation
+        const signature = ['orange', 'green', 'dark', 'blue', 'white', 'pink', 'yellow', 'purple', 'red', 'teal'];
+        let usedColors;
+        if (spec.level === 1) {
+            usedColors = signature.slice(0, spec.colorCount);
+        } else {
+            const pool = [...signature];
+            shuffleInPlace(pool, rng);
+            usedColors = pool.slice(0, spec.colorCount);
+        }
+        const megaColor = usedColors[0];
+
+        // Start from the exact solved state S_win:
+        // bottles[0]: full mega collector (megaCap units of megaColor)
+        // bottles[1..emptyStdCount]: empty standard bottles
+        // bottles[emptyStdCount+1..30]: solvedStdCount full standard bottles
+        const bottles = [{
+            id: 0,
+            capacity: spec.megaCap,
+            kind: 'mega',
+            layers: Array(spec.megaCap).fill(megaColor),
+            hiddenCount: 0,
+            corked: false
+        }];
+
+        let nextId = 1;
+        for (let e = 0; e < spec.emptyStdCount; e++) {
+            bottles.push({
+                id: nextId++,
+                capacity: spec.stdCap,
+                kind: 'standard',
+                layers: [],
+                hiddenCount: 0,
+                corked: false
+            });
+        }
+        for (let b = 0; b < spec.solvedStdCount; b++) {
+            const color = usedColors[b % usedColors.length];
+            bottles.push({
+                id: nextId++,
+                capacity: spec.stdCap,
+                kind: 'standard',
+                layers: Array(spec.stdCap).fill(color),
+                hiddenCount: 0,
+                corked: false
+            });
+        }
+
+        // Recorded in reverse order; reversing gives a 100% legal forward solution.
+        const forwardMovesReversed = [];
+        let lastSrc = -1;
+        let lastDst = -1;
+
+        const pickStdReverseMove = (preferSolvedSrc) => {
+            const candidates = [];
+            for (let s = 1; s < bottles.length; s++) {
+                const src = bottles[s];
+                if (src.layers.length === 0) continue;
+                const srcSolved = isBottleSolved(src);
+                if (preferSolvedSrc && !srcSolved) continue;
+                const topRun = getTopRun(src);
+                const maxK = Math.min(2, topRun.count);
+                for (let d = 1; d < bottles.length; d++) {
+                    if (s === d) continue;
+                    if (s === lastDst && d === lastSrc) continue;
+                    const dst = bottles[d];
+                    const space = dst.capacity - dst.layers.length;
+                    if (space <= 0) continue;
+                    for (let k = Math.min(maxK, space); k >= 1; k--) {
+                        if (canReversePour(bottles, s, d, k)) {
+                            candidates.push({ s, d, k, weight: (srcSolved ? 5 : 1) + (dst.layers.length > 0 ? 2 : 1) });
+                            break;
+                        }
+                    }
+                }
+            }
+            if (candidates.length === 0) return false;
+            const totalW = candidates.reduce((acc, c) => acc + c.weight, 0);
+            let roll = rng() * totalW;
+            let chosen = candidates[candidates.length - 1];
+            for (const c of candidates) {
+                roll -= c.weight;
+                if (roll <= 0) {
+                    chosen = c;
+                    break;
+                }
+            }
+            applyReversePour(bottles, chosen.s, chosen.d, chosen.k);
+            forwardMovesReversed.push({ from: chosen.d, to: chosen.s });
+            lastSrc = chosen.s;
+            lastDst = chosen.d;
+            return true;
+        };
+
+        // Phase 1: Drain mega tube down to megaSeedLayers, interleaved with standard mixing
+        // so megaColor settles near the bottoms of many bottles across the grid.
+        let guard = 0;
+        while (bottles[0].layers.length > spec.megaSeedLayers && guard < 500) {
+            guard++;
+            const needDrain = bottles[0].layers.length - spec.megaSeedLayers;
+            const drainTargets = [];
+            for (let d = 1; d < bottles.length; d++) {
+                const dst = bottles[d];
+                const space = dst.capacity - dst.layers.length;
+                if (space <= 0) continue;
+                const maxK = Math.min(2, needDrain, space);
+                for (let k = maxK; k >= 1; k--) {
+                    if (canReversePour(bottles, 0, d, k)) {
+                        // Strongly prefer empty bottles first so megaColor anchors at the bottom
+                        drainTargets.push({ d, k, weight: dst.layers.length === 0 ? 8 : 2 });
+                        break;
+                    }
+                }
+            }
+            if (drainTargets.length > 0 && (guard % 3 !== 0 || drainTargets.some((t) => bottles[t.d].layers.length === 0))) {
+                const totalW = drainTargets.reduce((acc, c) => acc + c.weight, 0);
+                let roll = rng() * totalW;
+                let chosen = drainTargets[drainTargets.length - 1];
+                for (const c of drainTargets) {
+                    roll -= c.weight;
+                    if (roll <= 0) {
+                        chosen = c;
+                        break;
+                    }
+                }
+                applyReversePour(bottles, 0, chosen.d, chosen.k);
+                forwardMovesReversed.push({ from: chosen.d, to: 0 });
+                lastSrc = 0;
+                lastDst = chosen.d;
+            } else {
+                if (!pickStdReverseMove(true)) {
+                    if (!pickStdReverseMove(false)) break;
+                }
+            }
+        }
+
+        // Phase 2: Break up all remaining solved standard bottles and mix deeply.
+        let stepsDone = 0;
+        while (stepsDone < spec.shuffleSteps) {
+            const hasSolvedStd = bottles.slice(1).some((b) => isBottleSolved(b));
+            if (hasSolvedStd) {
+                if (!pickStdReverseMove(true) && !pickStdReverseMove(false)) break;
+            } else {
+                if (!pickStdReverseMove(false)) break;
+            }
+            stepsDone++;
+        }
+
+        // Extra pass if any standard bottle is still pre-solved
+        let cleanupGuard = 0;
+        while (bottles.slice(1).some((b) => isBottleSolved(b)) && cleanupGuard < 80) {
+            cleanupGuard++;
+            if (!pickStdReverseMove(true) && !pickStdReverseMove(false)) break;
+        }
+
+        // Phase 3: Visually arrange standard bottles 1..30 (pure slot permutation, preserves solvability):
+        // - Place the least-filled bottle (starter breathing room) at slot 1 (top-left)
+        // - Bias bottles with megaColor at the bottom toward the lower rows (rows 4 & 5)
+        const stdEntries = bottles.slice(1).map((bottle, idx) => ({
+            oldIndex: idx + 1,
+            bottle,
+            fill: bottle.layers.length,
+            hasMegaBottom: bottle.layers.length > 0 && bottle.layers[0] === megaColor ? 1 : 0,
+            tie: rng()
+        }));
+
+        // Pick the single least-filled bottle for top-left slot 1
+        stdEntries.sort((a, b) => (a.fill - b.fill) || (a.tie - b.tie));
+        const starterEntry = stdEntries.shift();
+        // Sort the remaining 29 so non-mega-bottom appear in upper rows and mega-bottom anchor lower rows
+        stdEntries.sort((a, b) => (a.hasMegaBottom - b.hasMegaBottom) || (a.tie - b.tie));
+        const orderedEntries = [starterEntry, ...stdEntries];
+
+        const indexMap = new Map([[0, 0]]);
+        const finalBottles = [bottles[0]];
+        orderedEntries.forEach((entry, idx) => {
+            const newIdx = idx + 1;
+            indexMap.set(entry.oldIndex, newIdx);
+            finalBottles.push({
+                ...entry.bottle,
+                id: newIdx,
+                corked: false
+            });
+        });
+
+        // Build & replay the exact forward solution to mathematically verify 100% solvability
+        const forwardSolution = [];
+        for (let i = forwardMovesReversed.length - 1; i >= 0; i--) {
+            const mv = forwardMovesReversed[i];
+            forwardSolution.push({
+                from: indexMap.get(mv.from),
+                to: indexMap.get(mv.to)
+            });
+        }
+
+        let sim = cloneBottles(finalBottles);
+        let replayValid = true;
+        for (const mv of forwardSolution) {
+            const res = applyPour(sim, mv.from, mv.to);
+            if (!res) {
+                replayValid = false;
+                break;
+            }
+            sim = res.bottles;
+        }
+        const verifiedSolvable = replayValid && isWinState(sim);
+
+        return {
+            bottles: finalBottles,
+            giantColor: megaColor,
+            verifiedSolvable,
+            parMoves: verifiedSolvable ? forwardSolution.length : null
+        };
+    }
+
     function generateLevel(mode = 'classic', level = 1, optionsOrSeed = null) {
         let customSeed = null;
         let difficultyPref = 'auto';
@@ -666,6 +976,31 @@ const MagicSortEngine = (() => {
         const baseSeed = customSeed !== null
             ? Number(customSeed)
             : hashSeed(`magic-sort:${spec.mode}:${spec.level}:${spec.difficulty}`);
+
+        if (spec.mode === 'mega') {
+            let best = null;
+            for (let attempt = 0; attempt < 8; attempt++) {
+                const rng = createRng(baseSeed + attempt * 7919);
+                const built = buildMegaLevel(spec, rng);
+                if (!best) best = built;
+                if (built.verifiedSolvable && !hasPreSolvedBottle(built.bottles)) {
+                    return {
+                        ...spec,
+                        bottles: built.bottles,
+                        giantColor: built.giantColor,
+                        verifiedSolvable: true,
+                        parMoves: built.parMoves
+                    };
+                }
+            }
+            return {
+                ...spec,
+                bottles: best.bottles,
+                giantColor: best.giantColor,
+                verifiedSolvable: best.verifiedSolvable,
+                parMoves: best.parMoves
+            };
+        }
 
         let fallback = null;
         for (let attempt = 0; attempt < 28; attempt++) {

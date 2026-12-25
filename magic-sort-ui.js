@@ -109,6 +109,74 @@ const MagicSortUI = (() => {
         const usableW = Math.max(120, width - padX * 2);
         const usableH = Math.max(160, height - padTop - padBottom);
 
+        if (mode === 'mega' && bottles.length > 0 && bottles[0].kind === 'mega') {
+            const megaPadX = Math.max(10, width * 0.025);
+            const megaPadTop = Math.max(30, height * 0.058);
+            const megaPadBottom = Math.max(14, height * 0.03);
+            const megaUsableW = Math.max(160, width - megaPadX * 2);
+            const megaUsableH = Math.max(260, height - megaPadTop - megaPadBottom);
+
+            const leftRatio = width < 460 ? 0.17 : 0.155;
+            const gapMid = Math.max(10, Math.min(24, width * 0.032));
+            const megaAreaW = megaUsableW * leftRatio;
+            const gridAreaX = megaPadX + megaAreaW + gapMid;
+            const gridAreaW = Math.max(140, megaUsableW - megaAreaW - gapMid);
+
+            const stdCount = bottles.length - 1;
+            const rows = 5;
+            const maxCols = Math.max(6, Math.ceil(stdCount / rows));
+            const gapX = Math.max(5, Math.min(14, gridAreaW * 0.024));
+            const gapY = Math.max(11, Math.min(18, megaUsableH * 0.028));
+
+            const cellW = (gridAreaW - gapX * (maxCols - 1)) / maxCols;
+            const cellH = (megaUsableH - gapY * (rows - 1)) / rows;
+            const bottleH = Math.min(cellH * 0.96, cellW * 2.55, 108);
+            const bottleW = Math.min(cellW * 0.92, bottleH * 0.44);
+
+            const totalGridH = rows * bottleH + (rows - 1) * gapY;
+            const startY = megaPadTop + (megaUsableH - totalGridH) / 2;
+
+            // Left super-tall collector column aligned from row 1 top to row 5 bottom
+            const megaH = totalGridH;
+            const megaW = Math.min(megaAreaW * 0.92, bottleW * 1.48, 62);
+            const megaX = megaPadX + (megaAreaW - megaW) / 2;
+            const megaY = startY;
+
+            slots.push({
+                index: 0,
+                x: megaX,
+                y: megaY,
+                w: megaW,
+                h: megaH,
+                cx: megaX + megaW / 2,
+                cy: megaY + megaH / 2
+            });
+
+            let idx = 1;
+            for (let r = 0; r < rows; r++) {
+                const remaining = stdCount - (idx - 1);
+                const rowsLeft = rows - r;
+                const colsInRow = Math.ceil(remaining / rowsLeft);
+                const rowW = colsInRow * bottleW + (colsInRow - 1) * gapX;
+                const rowStartX = gridAreaX + (gridAreaW - rowW) / 2;
+                const y = startY + r * (bottleH + gapY);
+
+                for (let c = 0; c < colsInRow && idx < bottles.length; c++, idx++) {
+                    const x = rowStartX + c * (bottleW + gapX);
+                    slots.push({
+                        index: idx,
+                        x,
+                        y,
+                        w: bottleW,
+                        h: bottleH,
+                        cx: x + bottleW / 2,
+                        cy: y + bottleH / 2
+                    });
+                }
+            }
+            return slots;
+        }
+
         if (mode === 'giant' && bottles.length > 0 && bottles[0].kind === 'giant') {
             const leftRatio = width < 480 ? 0.26 : 0.24;
             const gapMid = Math.max(12, width * 0.03);
@@ -255,9 +323,9 @@ const MagicSortUI = (() => {
      */
     function traceBottlePath(ctx, w, h, kind) {
         const hw = w / 2;
-        const neckH = kind === 'giant' ? h * 0.055 : kind === 'tall' ? h * 0.055 : h * 0.115;
-        const shoulderH = kind === 'giant' ? h * 0.035 : kind === 'tall' ? h * 0.035 : h * 0.085;
-        const neckHW = kind === 'giant' ? hw * 0.30 : kind === 'tall' ? hw * 0.66 : hw * 0.44;
+        const neckH = kind === 'mega' ? h * 0.022 : kind === 'giant' ? h * 0.055 : kind === 'tall' ? h * 0.055 : h * 0.115;
+        const shoulderH = kind === 'mega' ? h * 0.018 : kind === 'giant' ? h * 0.035 : kind === 'tall' ? h * 0.035 : h * 0.085;
+        const neckHW = kind === 'mega' ? hw * 0.66 : kind === 'giant' ? hw * 0.30 : kind === 'tall' ? hw * 0.66 : hw * 0.44;
         const baseR = Math.min(hw * 0.45, 16);
 
         ctx.beginPath();
@@ -298,9 +366,9 @@ const MagicSortUI = (() => {
         const wall = Math.max(2.2, Math.min(4.2, w * 0.052));
         const basePad = Math.max(4, Math.min(7, h * 0.032));
         const hw = Math.max(4, w / 2 - wall);
-        const neckH = kind === 'giant' ? h * 0.055 : kind === 'tall' ? h * 0.055 : h * 0.115;
-        const shoulderH = kind === 'giant' ? h * 0.035 : kind === 'tall' ? h * 0.035 : h * 0.085;
-        const neckHW = Math.max(3, (kind === 'giant' ? (w / 2) * 0.30 : kind === 'tall' ? (w / 2) * 0.66 : (w / 2) * 0.44) - wall * 0.7);
+        const neckH = kind === 'mega' ? h * 0.022 : kind === 'giant' ? h * 0.055 : kind === 'tall' ? h * 0.055 : h * 0.115;
+        const shoulderH = kind === 'mega' ? h * 0.018 : kind === 'giant' ? h * 0.035 : kind === 'tall' ? h * 0.035 : h * 0.085;
+        const neckHW = Math.max(3, (kind === 'mega' ? (w / 2) * 0.66 : kind === 'giant' ? (w / 2) * 0.30 : kind === 'tall' ? (w / 2) * 0.66 : (w / 2) * 0.44) - wall * 0.7);
         const baseR = Math.min(hw * 0.45, 13);
         const innerBottom = h - basePad;
 
@@ -552,7 +620,7 @@ const MagicSortUI = (() => {
             const topSurfaceY = innerGeom.liquidBottomY - totalLayersFloat * unitH;
             const fillH = innerGeom.liquidBottomY - topSurfaceY;
             if (fillH > 18) {
-                const bubbleCount = bottle.kind === 'giant' ? 6 : 3;
+                const bubbleCount = bottle.kind === 'mega' ? 8 : bottle.kind === 'giant' ? 6 : 3;
                 for (let bIdx = 0; bIdx < bubbleCount; bIdx++) {
                     const seed = (bottle.id + 1) * 17.3 + bIdx * 31.7;
                     const cycle = ((now * 0.00022 + (seed % 1)) % 1);
@@ -789,7 +857,8 @@ const MagicSortUI = (() => {
             levels: {
                 classic: Math.max(1, Number(savedProgress?.levels?.classic) || 1),
                 giant: Math.max(1, Number(savedProgress?.levels?.giant) || 1),
-                tall: Math.max(1, Number(savedProgress?.levels?.tall) || 1)
+                tall: Math.max(1, Number(savedProgress?.levels?.tall) || 1),
+                mega: Math.max(1, Number(savedProgress?.levels?.mega) || 1)
             },
             totalClears: Math.max(0, Number(savedProgress?.totalClears) || 0),
             showSymbols: Boolean(savedProgress?.showSymbols)
@@ -903,14 +972,17 @@ const MagicSortUI = (() => {
         }
 
         function resizeCanvas() {
+            canvas.style.width = '100%';
             const rect = stageWrap.getBoundingClientRect();
             const dpr = Math.min(window.devicePixelRatio || 1, 2);
-            stageW = Math.max(300, Math.floor(rect.width));
-            const desiredH = progress.mode === 'giant'
-                ? Math.max(300, Math.min(440, Math.floor(window.innerHeight * 0.44)))
-                : progress.mode === 'tall'
-                    ? Math.max(290, Math.min(420, Math.floor(window.innerHeight * 0.42)))
-                    : Math.max(270, Math.min(400, Math.floor(window.innerHeight * 0.4)));
+            stageW = Math.max(260, Math.floor(stageWrap.clientWidth || rect.width));
+            const desiredH = progress.mode === 'mega'
+                ? Math.max(460, Math.min(580, Math.floor(window.innerHeight * 0.62)))
+                : progress.mode === 'giant'
+                    ? Math.max(300, Math.min(440, Math.floor(window.innerHeight * 0.44)))
+                    : progress.mode === 'tall'
+                        ? Math.max(290, Math.min(420, Math.floor(window.innerHeight * 0.42)))
+                        : Math.max(270, Math.min(400, Math.floor(window.innerHeight * 0.4)));
             stageH = desiredH;
             canvas.width = Math.floor(stageW * dpr);
             canvas.height = Math.floor(stageH * dpr);
@@ -924,9 +996,11 @@ const MagicSortUI = (() => {
             const lv = progress.levels[progress.mode];
             const diffId = currentLevelData?.difficulty || 'easy';
             const diffMeta = MagicSortEngine.DIFFICULTIES[diffId] || MagicSortEngine.DIFFICULTIES.easy;
-            const totalTargetColors = progress.mode === 'giant'
-                ? (currentLevelData?.stdColors || 3) + 1
-                : (currentLevelData?.colorCount || 4);
+            const totalTargetColors = progress.mode === 'mega'
+                ? (currentLevelData?.solvedStdCount || 25) + 1
+                : progress.mode === 'giant'
+                    ? (currentLevelData?.stdColors || 3) + 1
+                    : (currentLevelData?.colorCount || 4);
             const solvedCount = bottles.filter((b) => MagicSortEngine.isBottleSolved(b) && (b.hiddenCount || 0) === 0).length;
             const pct = totalTargetColors > 0 ? Math.min(100, Math.round((solvedCount / totalTargetColors) * 100)) : 0;
 
@@ -1002,6 +1076,9 @@ const MagicSortUI = (() => {
             const diffMeta = MagicSortEngine.DIFFICULTIES[currentLevelData.difficulty] || MagicSortEngine.DIFFICULTIES.easy;
             if (currentLevelData.mysteryMode) {
                 setStatus(`${diffMeta.icon} ${diffMeta.name}關卡｜含「？」隱藏盲層，倒出上方液體即可揭曉底層顏色！`);
+            } else if (progress.mode === 'mega') {
+                const megaColorMeta = MagicSortEngine.COLOR_MAP.get(currentLevelData.giantColor);
+                setStatus(`${diffMeta.icon} ${diffMeta.name}巨陣｜左側超巨柱＋右側 30 瓶，將全部「${megaColorMeta?.name || '主色'}」匯集到左側巨柱！`);
             } else if (progress.mode === 'giant') {
                 const giantColorMeta = MagicSortEngine.COLOR_MAP.get(currentLevelData.giantColor);
                 setStatus(`${diffMeta.icon} ${diffMeta.name}關卡｜目標：將全部「${giantColorMeta?.name || '主色'}」匯集到左側巨瓶！`);
@@ -1088,10 +1165,11 @@ const MagicSortUI = (() => {
         }
 
         function findBottleAt(px, py) {
+            const pad = progress.mode === 'mega' ? 2 : 8;
+            const topPad = progress.mode === 'mega' ? 6 : 24;
             for (let i = 0; i < slots.length; i++) {
                 const s = slots[i];
-                const pad = 8;
-                if (px >= s.x - pad && px <= s.x + s.w + pad && py >= s.y - 24 && py <= s.y + s.h + pad) {
+                if (px >= s.x - pad && px <= s.x + s.w + pad && py >= s.y - topPad && py <= s.y + s.h + pad) {
                     return i;
                 }
             }

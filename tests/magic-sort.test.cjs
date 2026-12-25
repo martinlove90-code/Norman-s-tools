@@ -166,3 +166,28 @@ test('MagicSortEngine detectDeadlock flags no-move and unsolvable boards without
     assert.equal(r4.reason, 'solvable');
 });
 
+test('MagicSort mega mode generates 1 mega collector + 30 standard bottles with verified solvability and unit conservation', () => {
+    assert.ok(Engine.MODES.mega, 'mega mode should be registered in MODES');
+
+    for (const diff of ['easy', 'normal', 'hard']) {
+        const lv = Engine.generateLevel('mega', 1, { difficulty: diff });
+        assert.equal(lv.mode, 'mega');
+        assert.equal(lv.difficulty, diff);
+        assert.equal(lv.bottles.length, 31, `${diff} mega mode must have 1 mega + 30 standard bottles`);
+        assert.equal(lv.bottles[0].kind, 'mega');
+        assert.equal(lv.bottles[0].layers.length, lv.megaSeedLayers);
+        assert.equal(lv.verifiedSolvable, true, `${diff} mega mode must be verified solvable by forward replay`);
+        assert.equal(lv.bottles.some((b) => Engine.isBottleSolved(b)), false, `${diff} mega mode must have zero pre-solved bottles`);
+
+        const totalUnits = lv.bottles.reduce((sum, b) => sum + b.layers.length, 0);
+        assert.equal(totalUnits, 120, `${diff} mega mode must conserve exactly 120 liquid units`);
+
+        const hint = Engine.findHint(lv.bottles);
+        assert.ok(hint.move && Engine.canPour(lv.bottles, hint.move.from, hint.move.to), `${diff} mega hint must be a legal pour`);
+
+        const dl = Engine.detectDeadlock(lv.bottles);
+        assert.equal(dl.deadlocked, false, `${diff} mega opening board must not be flagged as deadlock`);
+    }
+});
+
+

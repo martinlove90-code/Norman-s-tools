@@ -87,7 +87,7 @@ body.tool-page button.sort-icon-btn.is-active {
 
 .sort-mode-tabs {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
     padding: 4px;
     border-radius: 14px;
@@ -97,14 +97,15 @@ body.tool-page button.sort-icon-btn.is-active {
 
 body.tool-page button.sort-mode-tab {
     min-height: 36px;
-    padding: 6px 8px;
-    font-size: 0.88rem;
+    padding: 6px 6px;
+    font-size: 0.85rem;
     font-weight: 700;
     border-radius: 10px;
     color: #94a3b8;
     background: transparent;
     border: 1px solid transparent;
     box-shadow: none;
+    white-space: nowrap;
 }
 
 body.tool-page button.sort-mode-tab:hover:not(:disabled) {
@@ -561,9 +562,12 @@ body.tool-page button.deadlock-action-btn.deadlock-action-accent {
         gap: 8px;
         border-radius: 18px;
     }
+    .tab-extra {
+        display: none;
+    }
     body.tool-page button.sort-mode-tab {
-        font-size: 0.8rem;
-        padding: 6px 4px;
+        font-size: 0.78rem;
+        padding: 6px 2px;
     }
     .sort-diff-bar {
         grid-template-columns: repeat(4, minmax(0, 1fr));

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>魔法倒水分類 Magic Sort・安姆工具箱</title>
     <link rel="stylesheet" href="theme.css">
-    <link rel="stylesheet" href="magic-sort.css?v=4">
+    <link rel="stylesheet" href="magic-sort.css?v=5">
     <meta name="theme-color" content="#0f172a">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -29,9 +29,10 @@
 
             <div class="sort-control-strip">
                 <div class="sort-mode-tabs" role="group" aria-label="選擇遊戲模式">
-                    <button type="button" class="sort-mode-tab active" data-mode="classic" aria-pressed="true">🧪 經典關卡</button>
-                    <button type="button" class="sort-mode-tab" data-mode="giant" aria-pressed="false">🍾 巨瓶模式</button>
-                    <button type="button" class="sort-mode-tab" data-mode="tall" aria-pressed="false">📏 超高試管</button>
+                    <button type="button" class="sort-mode-tab active" data-mode="classic" aria-pressed="true">🧪 經典<span class="tab-extra">關卡</span></button>
+                    <button type="button" class="sort-mode-tab" data-mode="giant" aria-pressed="false">🍾 巨瓶<span class="tab-extra">模式</span></button>
+                    <button type="button" class="sort-mode-tab" data-mode="tall" aria-pressed="false">📏 超高<span class="tab-extra">試管</span></button>
+                    <button type="button" class="sort-mode-tab" data-mode="mega" aria-pressed="false">👑 巨陣<span class="tab-extra">挑戰</span></button>
                 </div>
 
                 <div class="sort-diff-bar" role="group" aria-label="選擇關卡難易度">
@@ -116,8 +117,8 @@
 
     <script src="storage.js"></script>
     <script src="list-io.js?v=1"></script>
-    <script src="magic-sort-engine.js?v=4"></script>
-    <script src="magic-sort-ui.js?v=6"></script>
+    <script src="magic-sort-engine.js?v=5"></script>
+    <script src="magic-sort-ui.js?v=7"></script>
     <script src="pwa-register.js?v=1" defer></script>
 </body>
 </html>
