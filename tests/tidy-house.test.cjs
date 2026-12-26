@@ -1,0 +1,140 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const Engine = require('../tidy-house-engine.js');
+
+test('TidyHouse generates all 4 themed rooms with valid 3-box queue, items, and unblocked starter targets', () => {
+    assert.equal(Engine.ROOMS.length, 4);
+
+    for (const room of Engine.ROOMS) {
+        const state = Engine.createLevel(room.id, { seed: 42 });
+        assert.equal(state.roomId, room.id);
+        assert.equal(state.activeBoxes.length, Engine.ACTIVE_BOX_COUNT);
+        assert.equal(state.tray.length, 0);
+        assert.equal(state.status, 'playing');
+
+        const expectedCount = room.categories.reduce((sum, c) => sum + c.count, 0);
+        assert.equal(state.items.length, expectedCount, `${room.id} item count must match sum of categories`);
+        assert.equal(state.totalBoxes, room.categories.length);
+
+        const hint = Engine.findHint(state);
+        assert.ok(hint && hint.uid, `${room.id} should have an initial valid hint`);
+    }
+});
+
+test('TidyHouse box completion slides in next category and auto-vacuums matching items from the 7-slot tray', () => {
+    const state = {
+        roomId: 'living_room',
+        seed: 1,
+        items: [
+            { uid: 1, categoryId: 'snow_globe', name: '水晶球', variant: 0, x: 0.3, y: 0.3, r: 0.06, rot: 0, zIndex: 1, removed: false },
+            { uid: 2, categoryId: 'teddy', name: '泰迪熊', variant: 0, x: 0.6, y: 0.3, r: 0.06, rot: 0, zIndex: 2, removed: false },
+            { uid: 3, categoryId: 'teddy', name: '泰迪熊', variant: 1, x: 0.7, y: 0.6, r: 0.06, rot: 0, zIndex: 3, removed: false }
+        ],
+        activeBoxes: [
+            { categoryId: 'snow_globe', name: '水晶球', collected: 0, target: 1 },
+            { categoryId: 'stocking', name: '聖誕襪', collected: 0, target: 2 },
+            null
+        ],
+        boxQueue: [
+            { categoryId: 'teddy', name: '泰迪熊', collected: 0, target: 2 }
+        ],
+        tray: [],
+        moves: 0,
+        score: 0,
+        combo: 0,
+        completedCount: 0,
+        totalBoxes: 3,
+        magnetsLeft: 2,
+        hintsUsed: 0,
+        status: 'playing',
+        undoStack: []
+    };
+
+    // 1) Collect two teddy bears first — they go into the 7-slot holding tray
+    const r1 = Engine.collectItem(state, 2);
+    assert.equal(r1.ok, true);
+    assert.equal(r1.action, 'to_tray');
+    const r2 = Engine.collectItem(state, 3);
+    assert.equal(r2.ok, true);
+    assert.equal(r2.action, 'to_tray');
+    assert.equal(state.tray.length, 2);
+
+    // 2) Complete snow_globe box -> teddy box slides in -> BOTH teddy bears auto-vacuum from tray & complete teddy box!
+    const r3 = Engine.collectItem(state, 1);
+    assert.equal(r3.ok, true);
+    assert.equal(r3.action, 'to_box');
+    assert.equal(r3.vacuumed.length, 2, 'both tray teddy bears should auto-vacuum into the new teddy box');
+    assert.equal(state.tray.length, 0, 'tray should be empty after auto-vacuum');
+    assert.equal(r3.completedBoxes.length, 2, 'snow_globe completion should chain into teddy box completion');
+
+    // 3) Undo restores state cleanly
+    const u = Engine.undo(state);
+    assert.equal(u.ok, true);
+    assert.equal(state.tray.length, 2);
+    assert.equal(state.activeBoxes[0].categoryId, 'snow_globe');
+});
+
+test('TidyHouse detects blocked items, tray-full loss state, and magnet rescue', () => {
+    const state = {
+        roomId: 'poolside',
+        seed: 2,
+        items: [
+            { uid: 1, categoryId: 'swim_ring', name: '泳圈', variant: 0, x: 0.5, y: 0.5, r: 0.06, rot: 0, zIndex: 1, removed: false },
+            { uid: 2, categoryId: 'goggles', name: '蛙鏡', variant: 0, x: 0.51, y: 0.5, r: 0.06, rot: 0, zIndex: 2, removed: false }
+        ],
+        activeBoxes: [
+            { categoryId: 'swim_ring', name: '泳圈', collected: 0, target: 1 },
+            null,
+            null
+        ],
+        boxQueue: [],
+        tray: Array.from({ length: 6 }, (_, i) => ({ uid: 100 + i, categoryId: 'fruit', variant: 0, name: '熱帶水果' })),
+        moves: 0,
+        score: 0,
+        combo: 0,
+        completedCount: 0,
+        totalBoxes: 1,
+        magnetsLeft: 1,
+        hintsUsed: 0,
+        status: 'playing',
+        undoStack: []
+    };
+
+    // Item 1 is buried under item 2
+    assert.equal(Engine.isItemBlocked(state.items, 1), true);
+    const blockedRes = Engine.collectItem(state, 1);
+    assert.equal(blockedRes.ok, false);
+    assert.equal(blockedRes.reason, 'blocked');
+
+    // Smart hint tells player to uncover item 2
+    const hint = Engine.findHint(state);
+    assert.equal(hint.uid, 2);
+    assert.equal(hint.kind, 'uncover');
+
+    // Moving item 2 fills tray to 7/7, yet item 1 is now unblocked & matches active box -> still playing!
+    const move2 = Engine.collectItem(state, 2);
+    assert.equal(move2.ok, true);
+    assert.equal(state.tray.length, 7);
+    assert.equal(state.status, 'playing');
+
+    // Magnet pulls item 1 cleanly
+    const mag = Engine.useMagnet(state, 3);
+    assert.equal(mag.ok, true);
+    assert.equal(mag.pulled.length, 1);
+    assert.equal(state.magnetsLeft, 0);
+});
+
+test('TidyHouse.html DOM IDs match tidy-house-ui.js getElementById references', () => {
+    const root = path.resolve(__dirname, '..');
+    const html = fs.readFileSync(path.join(root, 'TidyHouse.html'), 'utf8');
+    const uiJs = fs.readFileSync(path.join(root, 'tidy-house-ui.js'), 'utf8');
+
+    const ids = [...uiJs.matchAll(/getElementById\(['"]([A-Za-z0-9_-]+)['"]\)/g)].map((m) => m[1]);
+    assert.ok(ids.length > 10, 'should check TidyHouse UI DOM IDs');
+    for (const id of ids) {
+        assert.ok(html.includes(`id="${id}"`), `TidyHouse.html is missing id="${id}"`);
+    }
+});

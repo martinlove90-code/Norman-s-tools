@@ -1,5 +1,5 @@
-/* Service Worker for 安姆的專屬控制台 (Norman's Tools) v3.2 */
-const CACHE_VERSION = 'norman-tools-v3.2';
+/* Service Worker for 安姆的專屬控制台 (Norman's Tools) v3.3 */
+const CACHE_VERSION = 'norman-tools-v3.3';
 const CORE_ASSETS = [
     './',
     './index.html',
@@ -23,6 +23,11 @@ const CORE_ASSETS = [
     './magic-sort.css',
     './magic-sort-engine.js',
     './magic-sort-ui.js',
+    './TidyHouse.html',
+    './tidy-house.css',
+    './tidy-house-engine.js',
+    './tidy-house-art.js',
+    './tidy-house-ui.js',
     './CurrencyConverter.html',
     './currency-converter.js',
     './SplitBill.html',

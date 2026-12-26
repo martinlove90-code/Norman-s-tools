@@ -1,0 +1,601 @@
+const TidyHouseEngine = (() => {
+    const TRAY_CAPACITY = 7;
+    const ACTIVE_BOX_COUNT = 3;
+
+    const ROOMS = [
+        {
+            id: 'living_room',
+            name: '溫馨客廳',
+            enName: 'Living Room',
+            icon: '🎄',
+            subtitle: '節慶派對後的暖冬客廳，把散落的水晶球、聖誕襪與禮物收整齊吧！',
+            categories: [
+                { id: 'snow_globe', name: '水晶球', count: 5, radius: 0.062 },
+                { id: 'stocking', name: '聖誕襪', count: 5, radius: 0.060 },
+                { id: 'gift_box', name: '禮物盒', count: 5, radius: 0.062 },
+                { id: 'teddy', name: '泰迪熊', count: 4, radius: 0.066 },
+                { id: 'mug', name: '熱可可杯', count: 4, radius: 0.056 },
+                { id: 'yarn', name: '毛線球', count: 4, radius: 0.056 }
+            ]
+        },
+        {
+            id: 'poolside',
+            name: '夏日泳池',
+            enName: 'Poolside',
+            icon: '🏖️',
+            subtitle: '陽光滿滿的泳池畔！把泳圈、泳裝、蛙鏡與熱帶水果通通歸位。',
+            categories: [
+                { id: 'swim_ring', name: '泳圈', count: 5, radius: 0.068 },
+                { id: 'swimwear', name: '泳裝', count: 4, radius: 0.064 },
+                { id: 'goggles', name: '蛙鏡', count: 5, radius: 0.058 },
+                { id: 'beach_ball', name: '沙灘球', count: 5, radius: 0.060 },
+                { id: 'fruit', name: '熱帶水果', count: 5, radius: 0.058 },
+                { id: 'cold_drink', name: '清涼冷飲', count: 4, radius: 0.056 }
+            ]
+        },
+        {
+            id: 'bedroom',
+            name: '雜亂房間',
+            enName: 'Messy Room',
+            icon: '🏠',
+            subtitle: '地板堆滿球類、手套、玩偶與飲料瓶，善用 7 格暫存槽清出空間！',
+            categories: [
+                { id: 'bottle', name: '飲料瓶', count: 5, radius: 0.058 },
+                { id: 'glove', name: '手套', count: 5, radius: 0.060 },
+                { id: 'sport_ball', name: '運動球', count: 5, radius: 0.062 },
+                { id: 'cap', name: '棒球帽', count: 4, radius: 0.060 },
+                { id: 'bunny', name: '兔兔玩偶', count: 5, radius: 0.064 },
+                { id: 'handbag', name: '手提包', count: 4, radius: 0.064 },
+                { id: 'sneaker', name: '球鞋', count: 4, radius: 0.062 }
+            ]
+        },
+        {
+            id: 'picnic',
+            name: '野餐派對',
+            enName: 'Picnic Party',
+            icon: '🍱',
+            subtitle: '派對結束後的野餐墊大整理！把便當、零食、餐具與保溫壺收乾淨。',
+            categories: [
+                { id: 'bento', name: '野餐便當', count: 5, radius: 0.064 },
+                { id: 'chips', name: '洋芋片', count: 5, radius: 0.060 },
+                { id: 'tableware', name: '餐具組', count: 5, radius: 0.058 },
+                { id: 'thermos', name: '保溫壺', count: 5, radius: 0.058 },
+                { id: 'fruit_slice', name: '水果切盤', count: 5, radius: 0.060 },
+                { id: 'jacket', name: '外套', count: 5, radius: 0.066 },
+                { id: 'juice', name: '果汁瓶', count: 4, radius: 0.056 }
+            ]
+        }
+    ];
+
+    const ROOM_MAP = new Map(ROOMS.map((r) => [r.id, r]));
+
+    function createRng(seed) {
+        let state = (Number(seed) >>> 0) || 1;
+        return () => {
+            state = (state + 0x6d2b79f5) >>> 0;
+            let t = state;
+            t = Math.imul(t ^ (t >>> 15), t | 1);
+            t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+
+    function hashSeed(str) {
+        let h = 2166136261;
+        for (let i = 0; i < str.length; i++) {
+            h ^= str.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+        }
+        return h >>> 0;
+    }
+
+    function shuffleInPlace(arr, rng) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    function getRoom(roomId) {
+        return ROOM_MAP.get(roomId) || ROOMS[0];
+    }
+
+    function cloneState(state) {
+        return {
+            roomId: state.roomId,
+            seed: state.seed,
+            items: state.items.map((it) => ({ ...it })),
+            activeBoxes: state.activeBoxes.map((b) => (b ? { ...b } : null)),
+            boxQueue: state.boxQueue.map((b) => ({ ...b })),
+            tray: state.tray.map((t) => ({ ...t })),
+            moves: state.moves,
+            score: state.score,
+            combo: state.combo,
+            completedCount: state.completedCount,
+            totalBoxes: state.totalBoxes,
+            magnetsLeft: state.magnetsLeft,
+            hintsUsed: state.hintsUsed,
+            status: state.status
+        };
+    }
+
+    /**
+     * Checks if a board item is buried under a higher-zIndex item.
+     * Light edge overlap is still clickable; covering close to the center blocks pickup.
+     */
+    function isItemBlocked(items, uid) {
+        const target = items.find((it) => it.uid === uid);
+        if (!target || target.removed) return false;
+        for (const other of items) {
+            if (other.removed || other.uid === target.uid) continue;
+            if (other.zIndex <= target.zIndex) continue;
+            const dx = other.x - target.x;
+            const dy = other.y - target.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < other.r * 0.72) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function getBlockingItems(items, uid) {
+        const target = items.find((it) => it.uid === uid);
+        if (!target || target.removed) return [];
+        return items
+            .filter((other) => {
+                if (other.removed || other.uid === target.uid || other.zIndex <= target.zIndex) return false;
+                const dist = Math.hypot(other.x - target.x, other.y - target.y);
+                return dist < other.r * 0.72;
+            })
+            .sort((a, b) => b.zIndex - a.zIndex);
+    }
+
+    function pickItemAt(items, nx, ny) {
+        let best = null;
+        for (const it of items) {
+            if (it.removed) continue;
+            const dist = Math.hypot(it.x - nx, it.y - ny);
+            if (dist <= it.r * 1.15) {
+                if (!best || it.zIndex > best.zIndex) {
+                    best = it;
+                }
+            }
+        }
+        return best;
+    }
+
+    function createLevel(roomId = 'living_room', options = {}) {
+        const room = getRoom(roomId);
+        const seed = options.seed !== undefined && options.seed !== null
+            ? Number(options.seed)
+            : hashSeed(`tidy-house:${room.id}:${options.round || 1}`);
+        const rng = createRng(seed);
+
+        const allBoxes = room.categories.map((cat) => ({
+            categoryId: cat.id,
+            name: cat.name,
+            collected: 0,
+            target: cat.count
+        }));
+
+        const activeBoxes = allBoxes.slice(0, ACTIVE_BOX_COUNT);
+        const boxQueue = allBoxes.slice(ACTIVE_BOX_COUNT);
+        const activeIds = new Set(activeBoxes.map((b) => b.categoryId));
+
+        // Build all item instances
+        const rawItems = [];
+        let uidCounter = 1;
+        for (const cat of room.categories) {
+            for (let k = 0; k < cat.count; k++) {
+                rawItems.push({
+                    uid: uidCounter++,
+                    categoryId: cat.id,
+                    name: cat.name,
+                    variant: k % 3,
+                    r: cat.radius,
+                    rot: (rng() - 0.5) * 0.65,
+                    removed: false
+                });
+            }
+        }
+        shuffleInPlace(rawItems, rng);
+
+        // Assign z-layers so a healthy mix of active-box items sit near the top (immediately clickable)
+        // while later-queue items and some active items create fun layered piles underneath.
+        const topLayer = [];
+        const midLayer = [];
+        const baseLayer = [];
+        const activePromoted = new Map();
+
+        for (const item of rawItems) {
+            const isActive = activeIds.has(item.categoryId);
+            const promotedCount = activePromoted.get(item.categoryId) || 0;
+            if (isActive && promotedCount < 2) {
+                topLayer.push(item);
+                activePromoted.set(item.categoryId, promotedCount + 1);
+            } else {
+                const roll = rng();
+                if (roll < 0.36) baseLayer.push(item);
+                else if (roll < 0.72) midLayer.push(item);
+                else topLayer.push(item);
+            }
+        }
+
+        const ordered = [...baseLayer, ...midLayer, ...topLayer];
+
+        // Distribute positions across cozy clutter zones (0.12..0.88 x 0.14..0.87)
+        // Base layer spreads wide; mid/top layers partially overlap base items for realistic messiness.
+        const placed = [];
+        const total = ordered.length;
+        const cols = 6;
+        const rows = Math.ceil(total / cols);
+
+        for (let i = 0; i < total; i++) {
+            const item = ordered[i];
+            const isUpper = i >= baseLayer.length;
+            let x = 0.5;
+            let y = 0.5;
+
+            if (!isUpper || placed.length === 0) {
+                // Spread base layer across soft grid cells with organic jitter
+                const cellIdx = i;
+                const c = cellIdx % cols;
+                const r = Math.floor(cellIdx / cols) % Math.max(1, rows);
+                const cellW = 0.74 / cols;
+                const cellH = 0.70 / Math.max(3, Math.ceil(baseLayer.length / cols));
+                x = 0.13 + (c + 0.5) * cellW + (rng() - 0.5) * cellW * 0.75;
+                y = 0.16 + (r + 0.5) * cellH + (rng() - 0.5) * cellH * 0.72;
+            } else {
+                // Upper layers: either cozy-overlap an earlier item (45%) or scatter freely (55%)
+                // while avoiding exact center-on-center stacking so items stay recognizable.
+                let bestX = 0.13 + rng() * 0.74;
+                let bestY = 0.15 + rng() * 0.72;
+                let bestScore = -Infinity;
+
+                for (let attempt = 0; attempt < 12; attempt++) {
+                    let cx;
+                    let cy;
+                    if (attempt < 5 && placed.length > 0) {
+                        const anchor = placed[Math.floor(rng() * placed.length)];
+                        const angle = rng() * Math.PI * 2;
+                        const dist = anchor.r * (0.52 + rng() * 0.55);
+                        cx = anchor.x + Math.cos(angle) * dist;
+                        cy = anchor.y + Math.sin(angle) * dist;
+                    } else {
+                        cx = 0.13 + rng() * 0.74;
+                        cy = 0.15 + rng() * 0.72;
+                    }
+                    cx = Math.max(0.11, Math.min(0.89, cx));
+                    cy = Math.max(0.14, Math.min(0.87, cy));
+
+                    // Penalize exact center collisions with same-layer or very close items
+                    let minDist = Infinity;
+                    for (const p of placed) {
+                        const d = Math.hypot(p.x - cx, p.y - cy);
+                        if (d < minDist) minDist = d;
+                    }
+                    // Ideal distance: close enough to look piled, far enough to stay distinct
+                    const score = minDist < 0.042 ? -100 + minDist * 100 : (minDist > 0.16 ? 0.16 - minDist : minDist);
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestX = cx;
+                        bestY = cy;
+                    }
+                }
+                x = bestX;
+                y = bestY;
+            }
+
+            placed.push({
+                ...item,
+                x: Math.max(0.10, Math.min(0.90, x)),
+                y: Math.max(0.13, Math.min(0.88, y)),
+                zIndex: i + 1
+            });
+        }
+
+        const state = {
+            roomId: room.id,
+            seed,
+            items: placed,
+            activeBoxes,
+            boxQueue,
+            tray: [],
+            moves: 0,
+            score: 0,
+            combo: 0,
+            completedCount: 0,
+            totalBoxes: allBoxes.length,
+            magnetsLeft: 2,
+            hintsUsed: 0,
+            status: 'playing',
+            undoStack: []
+        };
+
+        return state;
+    }
+
+    function findMatchingBoxIndex(activeBoxes, categoryId) {
+        return activeBoxes.findIndex((b) => b && b.categoryId === categoryId && b.collected < b.target);
+    }
+
+    function resolveCompletedBoxesAndVacuum(state) {
+        const completedBoxes = [];
+        const vacuumed = [];
+
+        let changed = true;
+        while (changed) {
+            changed = false;
+
+            // 1) Check any completed active boxes and slide in the next box from queue
+            for (let i = 0; i < state.activeBoxes.length; i++) {
+                const box = state.activeBoxes[i];
+                if (box && box.collected >= box.target) {
+                    completedBoxes.push({ boxIndex: i, categoryId: box.categoryId, name: box.name });
+                    state.completedCount++;
+                    state.score += 120;
+                    state.activeBoxes[i] = state.boxQueue.length > 0 ? state.boxQueue.shift() : null;
+                    changed = true;
+                }
+            }
+
+            // 2) Auto-vacuum matching items from the 7-slot holding tray into active boxes
+            for (let t = 0; t < state.tray.length; t++) {
+                const trayItem = state.tray[t];
+                const matchIdx = findMatchingBoxIndex(state.activeBoxes, trayItem.categoryId);
+                if (matchIdx >= 0) {
+                    state.tray.splice(t, 1);
+                    state.activeBoxes[matchIdx].collected++;
+                    state.score += 30;
+                    vacuumed.push({
+                        item: { ...trayItem },
+                        fromTrayIndex: t,
+                        toBoxIndex: matchIdx
+                    });
+                    t--; // re-check shifted slot
+                    changed = true;
+                }
+            }
+        }
+
+        return { completedBoxes, vacuumed };
+    }
+
+    function evaluateGameStatus(state) {
+        const allBoxesCleared = state.boxQueue.length === 0 && state.activeBoxes.every((b) => b === null);
+        const remainingItems = state.items.filter((it) => !it.removed);
+        if (allBoxesCleared && remainingItems.length === 0 && state.tray.length === 0) {
+            state.status = 'won';
+            return state.status;
+        }
+
+        if (state.tray.length >= TRAY_CAPACITY) {
+            // Player can still survive ONLY if there is an unblocked item on the board matching an active box
+            const hasDirectMatch = remainingItems.some((it) => {
+                if (isItemBlocked(state.items, it.uid)) return false;
+                return findMatchingBoxIndex(state.activeBoxes, it.categoryId) >= 0;
+            });
+            if (!hasDirectMatch) {
+                state.status = 'lost';
+                return state.status;
+            }
+        }
+
+        state.status = 'playing';
+        return state.status;
+    }
+
+    function pushUndoSnapshot(state) {
+        if (!Array.isArray(state.undoStack)) state.undoStack = [];
+        state.undoStack.push(cloneState(state));
+        if (state.undoStack.length > 40) state.undoStack.shift();
+    }
+
+    function collectItem(state, uid) {
+        if (state.status !== 'playing') {
+            return { ok: false, reason: 'not_playing' };
+        }
+        const item = state.items.find((it) => it.uid === uid && !it.removed);
+        if (!item) {
+            return { ok: false, reason: 'not_found' };
+        }
+        if (isItemBlocked(state.items, uid)) {
+            return { ok: false, reason: 'blocked', item };
+        }
+
+        const boxIndex = findMatchingBoxIndex(state.activeBoxes, item.categoryId);
+        if (boxIndex < 0 && state.tray.length >= TRAY_CAPACITY) {
+            return { ok: false, reason: 'tray_full', item };
+        }
+
+        pushUndoSnapshot(state);
+        item.removed = true;
+        state.moves++;
+
+        if (boxIndex >= 0) {
+            state.activeBoxes[boxIndex].collected++;
+            state.combo++;
+            state.score += 25 + Math.min(25, (state.combo - 1) * 5);
+            const { completedBoxes, vacuumed } = resolveCompletedBoxesAndVacuum(state);
+            const status = evaluateGameStatus(state);
+            return {
+                ok: true,
+                action: 'to_box',
+                item: { ...item },
+                boxIndex,
+                completedBoxes,
+                vacuumed,
+                status
+            };
+        }
+
+        // Move blocking / non-matching item to the 7-slot temporary tray
+        state.combo = 0;
+        const trayEntry = {
+            uid: item.uid,
+            categoryId: item.categoryId,
+            variant: item.variant,
+            name: item.name
+        };
+        state.tray.push(trayEntry);
+        const trayIndex = state.tray.length - 1;
+        const status = evaluateGameStatus(state);
+        return {
+            ok: true,
+            action: 'to_tray',
+            item: { ...item },
+            trayIndex,
+            completedBoxes: [],
+            vacuumed: [],
+            status
+        };
+    }
+
+    function undo(state) {
+        if (!state.undoStack || state.undoStack.length === 0) {
+            return { ok: false, reason: 'empty_undo' };
+        }
+        const prev = state.undoStack.pop();
+        Object.assign(state, prev);
+        return { ok: true, state };
+    }
+
+    function findHint(state) {
+        if (state.status !== 'playing') return null;
+        const remaining = state.items.filter((it) => !it.removed);
+
+        // 1) Prefer an unblocked item matching one of the 3 active boxes (prioritize boxes closest to completion)
+        const boxPriority = state.activeBoxes
+            .map((b, idx) => (b ? { idx, categoryId: b.categoryId, remainingNeed: b.target - b.collected } : null))
+            .filter(Boolean)
+            .sort((a, b) => a.remainingNeed - b.remainingNeed);
+
+        for (const bp of boxPriority) {
+            const match = remaining
+                .filter((it) => it.categoryId === bp.categoryId && !isItemBlocked(state.items, it.uid))
+                .sort((a, b) => b.zIndex - a.zIndex)[0];
+            if (match) {
+                return {
+                    uid: match.uid,
+                    kind: 'collect',
+                    boxIndex: bp.idx,
+                    categoryName: match.name
+                };
+            }
+        }
+
+        // 2) If all active-box items are buried, highlight the topmost unblocked blocker sitting on top of one
+        for (const bp of boxPriority) {
+            const buried = remaining.find((it) => it.categoryId === bp.categoryId);
+            if (!buried) continue;
+            let current = buried;
+            for (let depth = 0; depth < 8; depth++) {
+                const blockers = getBlockingItems(state.items, current.uid);
+                if (blockers.length === 0) break;
+                const unblockedBlocker = blockers.find((b) => !isItemBlocked(state.items, b.uid));
+                if (unblockedBlocker) {
+                    return {
+                        uid: unblockedBlocker.uid,
+                        kind: 'uncover',
+                        boxIndex: bp.idx,
+                        categoryName: unblockedBlocker.name,
+                        uncoversName: buried.name
+                    };
+                }
+                current = blockers[0];
+            }
+        }
+
+        return null;
+    }
+
+    function useMagnet(state, maxPull = 3) {
+        if (state.status !== 'playing' && state.status !== 'lost') {
+            return { ok: false, reason: 'not_playing' };
+        }
+        if (state.magnetsLeft <= 0) {
+            return { ok: false, reason: 'no_magnets' };
+        }
+
+        const pulled = [];
+        const remaining = state.items.filter((it) => !it.removed);
+        const candidates = [];
+
+        // Prioritize active boxes closest to completion
+        const sortedBoxes = state.activeBoxes
+            .map((b, idx) => (b ? { idx, box: b } : null))
+            .filter(Boolean)
+            .sort((a, b) => (a.box.target - a.box.collected) - (b.box.target - b.box.collected));
+
+        for (const entry of sortedBoxes) {
+            const need = entry.box.target - entry.box.collected;
+            const matches = remaining
+                .filter((it) => it.categoryId === entry.box.categoryId)
+                .sort((a, b) => b.zIndex - a.zIndex);
+            for (const m of matches) {
+                if (candidates.length < maxPull && candidates.filter((c) => c.boxIndex === entry.idx).length < need) {
+                    candidates.push({ item: m, boxIndex: entry.idx });
+                }
+            }
+        }
+
+        if (candidates.length === 0) {
+            return { ok: false, reason: 'no_targets' };
+        }
+
+        pushUndoSnapshot(state);
+        state.magnetsLeft--;
+        state.moves++;
+
+        for (const c of candidates) {
+            const realItem = state.items.find((it) => it.uid === c.item.uid);
+            if (!realItem || realItem.removed) continue;
+            realItem.removed = true;
+            state.activeBoxes[c.boxIndex].collected++;
+            state.score += 20;
+            pulled.push({ item: { ...realItem }, boxIndex: c.boxIndex });
+        }
+
+        const { completedBoxes, vacuumed } = resolveCompletedBoxesAndVacuum(state);
+        const status = evaluateGameStatus(state);
+
+        return {
+            ok: true,
+            pulled,
+            completedBoxes,
+            vacuumed,
+            status
+        };
+    }
+
+    function getCleanlinessPercent(state) {
+        const total = state.items.length;
+        if (total === 0) return 100;
+        const collectedOnBoard = state.items.filter((it) => it.removed).length;
+        const cleared = Math.max(0, collectedOnBoard - state.tray.length);
+        return Math.min(100, Math.round((cleared / total) * 100));
+    }
+
+    return {
+        TRAY_CAPACITY,
+        ACTIVE_BOX_COUNT,
+        ROOMS,
+        ROOM_MAP,
+        getRoom,
+        createRng,
+        createLevel,
+        cloneState,
+        isItemBlocked,
+        getBlockingItems,
+        pickItemAt,
+        collectItem,
+        undo,
+        findHint,
+        useMagnet,
+        getCleanlinessPercent
+    };
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = TidyHouseEngine;

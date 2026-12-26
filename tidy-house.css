@@ -1,0 +1,506 @@
+/* Tidy House — 尋物收納屋 (Cozy Hand-Drawn Organizer UI) */
+body.tool-page.tidy-house-page {
+    padding: 12px 14px 24px;
+}
+
+body.tool-page.tidy-house-page .site-header {
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    min-height: 38px;
+}
+
+body.tool-page.tidy-house-page .container.tidy-app {
+    width: 100%;
+    max-width: 680px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 14px 14px;
+    background: linear-gradient(170deg, rgba(30, 41, 59, 0.94), rgba(15, 23, 42, 0.96));
+    border: 1px solid rgba(251, 191, 36, 0.28);
+    border-radius: 22px;
+    box-shadow: 0 22px 50px rgba(2, 6, 23, 0.55);
+}
+
+.tidy-top-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.tidy-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.tidy-title-row h1 {
+    margin: 0;
+    font-size: clamp(1.18rem, 3.2vw, 1.55rem);
+    text-align: left;
+    background: linear-gradient(120deg, #fef3c7 10%, #fbbf24 60%, #fb923c 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.tidy-quick-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.clean-badge {
+    font-size: 0.8rem;
+    font-weight: 800;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.18);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    color: #a7f3d0;
+    font-variant-numeric: tabular-nums;
+}
+
+body.tool-page button.tidy-icon-btn {
+    min-height: 32px;
+    padding: 4px 10px;
+    width: auto;
+    font-size: 0.85rem;
+    border-radius: 999px;
+    color: var(--text-main);
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    box-shadow: none;
+}
+
+.tidy-room-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border-radius: 14px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+body.tool-page button.tidy-room-tab {
+    min-height: 34px;
+    padding: 5px 4px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    border-radius: 10px;
+    color: #94a3b8;
+    background: transparent;
+    border: 1px solid transparent;
+    box-shadow: none;
+    white-space: nowrap;
+}
+
+body.tool-page button.tidy-room-tab.active {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.44), rgba(251, 146, 60, 0.36));
+    border-color: rgba(253, 224, 71, 0.65);
+    color: #fffbeb;
+    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.26);
+}
+
+/* Cozy illustrated board shell */
+.tidy-board-shell {
+    width: 100%;
+    border-radius: 20px;
+    overflow: hidden;
+    border: 2px solid #d97706;
+    background: #fef3c7;
+    box-shadow: 0 16px 36px rgba(2, 6, 23, 0.52);
+}
+
+.tidy-organizer-header {
+    background: linear-gradient(180deg, #fcd34d 0%, #fbbf24 100%);
+    padding: 10px 10px 11px;
+    border-bottom: 2px solid #b45309;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+/* 3 Active Storage Boxes */
+.tidy-boxes-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.storage-box {
+    position: relative;
+    background: linear-gradient(180deg, #fffbeb 0%, #f5ebd6 100%);
+    border: 2.5px solid #3b2a22;
+    border-radius: 14px;
+    padding: 7px 6px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    box-shadow: 0 4px 0 rgba(59, 42, 34, 0.22), inset 0 5px 0 #e7d7bd;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.storage-box.is-pop {
+    transform: scale(1.06);
+}
+
+.storage-box.is-cleared {
+    opacity: 0.55;
+    background: #e2e8f0;
+    border-style: dashed;
+}
+
+.storage-box-top {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: 100%;
+}
+
+.storage-box-icon {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+.storage-box-name {
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: #3b2a22;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.storage-box-count {
+    font-size: 0.78rem;
+    font-weight: 900;
+    padding: 1px 10px;
+    border-radius: 8px;
+    background: #5eead4;
+    color: #134e4a;
+    border: 1.8px solid #3b2a22;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 7-Slot Holding Tray */
+.tidy-tray-wrap {
+    position: relative;
+}
+
+.tidy-tray-row {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 5px;
+    padding: 6px;
+    border-radius: 13px;
+    background: #e5d5be;
+    border: 2.2px solid #3b2a22;
+    box-shadow: inset 0 2px 5px rgba(59, 42, 34, 0.22);
+}
+
+.tidy-tray-row.is-danger {
+    background: #fecaca;
+    border-color: #dc2626;
+}
+
+.tray-slot {
+    aspect-ratio: 1 / 1;
+    border-radius: 8px;
+    background: #fffbeb;
+    border: 1.8px solid rgba(59, 42, 34, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: default;
+    padding: 2px;
+    position: relative;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.tray-slot.has-item {
+    cursor: pointer;
+    border-color: #3b2a22;
+    background: #ffffff;
+    box-shadow: 0 2px 0 rgba(59, 42, 34, 0.18);
+}
+
+.tray-slot.has-item:hover {
+    transform: translateY(-2px);
+}
+
+.tray-slot img {
+    width: 88%;
+    height: 88%;
+    object-fit: contain;
+    pointer-events: none;
+}
+
+.tray-tooltip {
+    position: absolute;
+    left: 50%;
+    bottom: -30px;
+    transform: translateX(-50%);
+    z-index: 12;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #fffbeb;
+    color: #3b2a22;
+    border: 2px solid #3b2a22;
+    font-size: 0.76rem;
+    font-weight: 800;
+    white-space: nowrap;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+    pointer-events: none;
+}
+
+.tray-tooltip[hidden] {
+    display: none;
+}
+
+/* Progress track */
+.tidy-progress-track {
+    width: 100%;
+    height: 4px;
+    background: rgba(180, 83, 9, 0.25);
+}
+
+.tidy-progress-fill {
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, #10b981, #34d399, #fde047);
+    transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Canvas stage */
+.tidy-stage-wrap {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    touch-action: manipulation;
+    user-select: none;
+    background: #f5e1c0;
+}
+
+#tidyCanvas {
+    display: block;
+    width: 100%;
+    cursor: pointer;
+}
+
+/* Status message */
+.tidy-status-msg {
+    margin: 0;
+    min-height: 22px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.62);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    font-size: 0.82rem;
+    color: #cbd5e1;
+    text-align: center;
+    line-height: 1.4;
+}
+
+.tidy-status-msg[data-kind="success"] {
+    color: #86efac;
+    border-color: rgba(74, 222, 128, 0.38);
+}
+
+.tidy-status-msg[data-kind="warning"] {
+    color: #fde68a;
+    border-color: rgba(251, 191, 36, 0.45);
+}
+
+/* 4-column tactile dock */
+.tidy-dock {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+
+body.tool-page button.dock-btn {
+    position: relative;
+    min-height: 56px;
+    padding: 8px 6px 7px;
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    background: linear-gradient(180deg, rgba(51, 65, 85, 0.88), rgba(30, 41, 59, 0.94));
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    color: #f8fafc;
+    box-shadow: 0 5px 14px rgba(2, 6, 23, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+body.tool-page button.dock-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    border-color: rgba(251, 191, 36, 0.72);
+}
+
+body.tool-page button.dock-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+}
+
+.dock-icon {
+    font-size: 1.2rem;
+    line-height: 1;
+}
+
+.dock-label {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #cbd5e1;
+}
+
+.dock-badge {
+    position: absolute;
+    top: 5px;
+    right: 6px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 800;
+    background: rgba(56, 189, 248, 0.28);
+    border: 1px solid rgba(125, 211, 252, 0.6);
+    color: #e0f2fe;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+}
+
+.dock-badge[hidden] {
+    display: none;
+}
+
+.dock-badge-accent {
+    background: rgba(244, 63, 94, 0.34);
+    border-color: rgba(251, 113, 133, 0.7);
+    color: #ffe4e6;
+}
+
+body.tool-page button.dock-btn-hint {
+    background: linear-gradient(180deg, rgba(251, 191, 36, 0.28), rgba(217, 119, 6, 0.24));
+    border-color: rgba(251, 191, 36, 0.58);
+}
+
+body.tool-page button.dock-btn-hint .dock-label {
+    color: #fef08a;
+}
+
+body.tool-page button.dock-btn-magnet {
+    background: linear-gradient(180deg, rgba(244, 63, 94, 0.26), rgba(190, 18, 60, 0.24));
+    border-color: rgba(251, 113, 133, 0.55);
+}
+
+body.tool-page button.dock-btn-magnet .dock-label {
+    color: #fecdd3;
+}
+
+/* Modals */
+.tidy-modal {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    background: rgba(15, 23, 42, 0.74);
+    backdrop-filter: blur(8px);
+}
+
+.tidy-modal[hidden] {
+    display: none;
+}
+
+.tidy-modal-card {
+    width: 100%;
+    max-width: 340px;
+    padding: 22px 20px;
+    border-radius: 22px;
+    background: linear-gradient(160deg, #fffbeb, #fef3c7);
+    border: 3px solid #3b2a22;
+    color: #3b2a22;
+    text-align: center;
+    box-shadow: 0 22px 48px rgba(2, 6, 23, 0.65);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.modal-emoji {
+    font-size: 2.4rem;
+    line-height: 1;
+}
+
+.tidy-modal-card h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    color: #3b2a22;
+}
+
+.tidy-modal-card p {
+    margin: 0;
+    font-size: 0.88rem;
+    color: #574136;
+}
+
+.modal-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+@media (max-width: 540px) {
+    body.tool-page.tidy-house-page {
+        padding: 8px 8px 18px;
+    }
+    body.tool-page.tidy-house-page .container.tidy-app {
+        padding: 11px 10px 10px;
+        gap: 8px;
+        border-radius: 18px;
+    }
+    body.tool-page button.tidy-room-tab {
+        font-size: 0.76rem;
+        padding: 5px 2px;
+    }
+    .storage-box {
+        padding: 5px 4px 5px;
+    }
+    .storage-box-icon {
+        width: 20px;
+        height: 20px;
+    }
+    .storage-box-name {
+        font-size: 0.74rem;
+    }
+    .storage-box-count {
+        font-size: 0.72rem;
+        padding: 1px 7px;
+    }
+    .tidy-tray-row {
+        gap: 4px;
+        padding: 5px;
+    }
+    .tidy-dock {
+        gap: 6px;
+    }
+    body.tool-page button.dock-btn {
+        min-height: 52px;
+        padding: 6px 4px;
+    }
+}

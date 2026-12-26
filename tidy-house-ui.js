@@ -1,0 +1,594 @@
+(() => {
+    const PROGRESS_KEY = 'tidy_house_progress_v1';
+
+    function createCozyAudio() {
+        let ctx = null;
+        let enabled = true;
+
+        function ensureCtx() {
+            if (!enabled) return null;
+            if (!ctx && typeof window !== 'undefined') {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) ctx = new AudioCtx();
+            }
+            if (ctx && ctx.state === 'suspended') {
+                ctx.resume().catch(() => undefined);
+            }
+            return ctx;
+        }
+
+        function tone(freq, duration, type = 'triangle', gainVal = 0.08, delay = 0) {
+            const c = ensureCtx();
+            if (!c) return;
+            const now = c.currentTime + delay;
+            const osc = c.createOscillator();
+            const g = c.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(gainVal, now + 0.012);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+            osc.connect(g);
+            g.connect(c.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+        }
+
+        return {
+            unlock: () => ensureCtx(),
+            isEnabled: () => enabled,
+            setEnabled: (v) => { enabled = Boolean(v); },
+            playCollect: (combo = 1) => {
+                const base = 520 + Math.min(8, combo - 1) * 45;
+                tone(base, 0.11, 'sine', 0.09, 0);
+                tone(base * 1.25, 0.14, 'triangle', 0.07, 0.05);
+            },
+            playToTray: () => {
+                tone(340, 0.09, 'triangle', 0.07, 0);
+            },
+            playBlocked: () => {
+                tone(180, 0.11, 'sawtooth', 0.04, 0);
+            },
+            playBoxComplete: () => {
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+                    tone(f, 0.16, 'triangle', 0.08, idx * 0.055);
+                });
+            },
+            playWin: () => {
+                [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
+                    tone(f, 0.22, 'triangle', 0.09, idx * 0.075);
+                });
+            },
+            playFail: () => {
+                tone(280, 0.18, 'sawtooth', 0.05, 0);
+                tone(210, 0.26, 'sawtooth', 0.05, 0.14);
+            }
+        };
+    }
+
+    function initTidyHouse() {
+        const canvas = document.getElementById('tidyCanvas');
+        const stageWrap = document.getElementById('stageWrap');
+        if (!canvas || !stageWrap || typeof TidyHouseEngine === 'undefined' || typeof TidyHouseArt === 'undefined') return;
+
+        const ctx = canvas.getContext('2d');
+        const boxesRow = document.getElementById('boxesRow');
+        const trayRow = document.getElementById('trayRow');
+        const trayTooltip = document.getElementById('trayTooltip');
+        const cleanBadge = document.getElementById('cleanBadge');
+        const cleanProgressFill = document.getElementById('cleanProgressFill');
+        const tidyStatusMsg = document.getElementById('tidyStatusMsg');
+        const soundToggleBtn = document.getElementById('soundToggleBtn');
+        const undoBtn = document.getElementById('undoBtn');
+        const undoCountBadge = document.getElementById('undoCountBadge');
+        const hintBtn = document.getElementById('hintBtn');
+        const magnetBtn = document.getElementById('magnetBtn');
+        const magnetBadge = document.getElementById('magnetBadge');
+        const restartBtn = document.getElementById('restartBtn');
+        const winModal = document.getElementById('winModal');
+        const winTitle = document.getElementById('winTitle');
+        const winStats = document.getElementById('winStats');
+        const nextRoomBtn = document.getElementById('nextRoomBtn');
+        const shareWinBtn = document.getElementById('shareWinBtn');
+        const failModal = document.getElementById('failModal');
+        const failDesc = document.getElementById('failDesc');
+        const failUndoBtn = document.getElementById('failUndoBtn');
+        const failMagnetBtn = document.getElementById('failMagnetBtn');
+        const failRestartBtn = document.getElementById('failRestartBtn');
+        const roomTabs = Array.from(document.querySelectorAll('.tidy-room-tab'));
+
+        const audio = createCozyAudio();
+
+        let saved = null;
+        try {
+            if (typeof toolStorage !== 'undefined') {
+                const raw = toolStorage.get(PROGRESS_KEY);
+                if (raw) saved = JSON.parse(raw);
+            }
+        } catch (_) {
+            saved = null;
+        }
+
+        const progress = {
+            roomId: TidyHouseEngine.ROOM_MAP.has(saved?.roomId) ? saved.roomId : 'living_room',
+            clearedRooms: Array.isArray(saved?.clearedRooms) ? saved.clearedRooms : [],
+            round: Math.max(1, Number(saved?.round) || 1)
+        };
+
+        let state = null;
+        let stageW = 500;
+        let stageH = 440;
+        let activeHintUid = null;
+        let shakeUid = null;
+        let shakeUntil = 0;
+        let flyingItems = [];
+        let particles = [];
+        let tooltipTimer = null;
+        let poppedBoxes = new Set();
+
+        function persistProgress() {
+            if (typeof toolStorage !== 'undefined') {
+                toolStorage.set(PROGRESS_KEY, JSON.stringify(progress));
+            }
+        }
+
+        function setStatus(msg, kind = '') {
+            if (!tidyStatusMsg) return;
+            tidyStatusMsg.textContent = msg;
+            tidyStatusMsg.dataset.kind = kind;
+        }
+
+        function hideTrayTooltip() {
+            if (trayTooltip) trayTooltip.hidden = true;
+            if (tooltipTimer) {
+                clearTimeout(tooltipTimer);
+                tooltipTimer = null;
+            }
+        }
+
+        function showTrayTooltip(text) {
+            if (!trayTooltip) return;
+            trayTooltip.textContent = text;
+            trayTooltip.hidden = false;
+            if (tooltipTimer) clearTimeout(tooltipTimer);
+            tooltipTimer = setTimeout(() => {
+                trayTooltip.hidden = true;
+            }, 1800);
+        }
+
+        function spawnSparkles(x, y, color = '#fbbf24', count = 14) {
+            for (let i = 0; i < count; i++) {
+                const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+                const spd = 45 + Math.random() * 95;
+                particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd - 35,
+                    size: 2.5 + Math.random() * 3.5,
+                    color: i % 3 === 0 ? '#ffffff' : color,
+                    life: 1,
+                    decay: 1.5 + Math.random() * 0.8
+                });
+            }
+        }
+
+        function spawnFlyAnimation(item, targetType, targetIndex) {
+            const startX = item.x * stageW;
+            const startY = item.y * stageH;
+            let endX = stageW * 0.5;
+            let endY = -24;
+
+            if (targetType === 'box') {
+                endX = stageW * ((targetIndex + 0.5) / 3);
+                endY = -28;
+            } else if (targetType === 'tray') {
+                endX = stageW * ((targetIndex + 0.5) / 7);
+                endY = -12;
+            }
+
+            flyingItems.push({
+                item,
+                startX,
+                startY,
+                endX,
+                endY,
+                elapsed: 0,
+                duration: 280
+            });
+        }
+
+        function triggerBoxPop(boxIndex) {
+            poppedBoxes.add(boxIndex);
+            setTimeout(() => {
+                poppedBoxes.delete(boxIndex);
+                renderBoxes();
+            }, 240);
+        }
+
+        function renderBoxes() {
+            if (!boxesRow || !state) return;
+            boxesRow.innerHTML = '';
+            state.activeBoxes.forEach((box, idx) => {
+                const el = document.createElement('div');
+                el.className = 'storage-box';
+                if (poppedBoxes.has(idx)) el.classList.add('is-pop');
+                if (!box) {
+                    el.classList.add('is-cleared');
+                    el.innerHTML = `
+                        <div class="storage-box-top">
+                            <span class="storage-box-name">✅ 已完成</span>
+                        </div>
+                        <span class="storage-box-count">OK</span>
+                    `;
+                } else {
+                    const iconUrl = TidyHouseArt.renderItemIconDataUrl(box.categoryId, 0, 48);
+                    el.innerHTML = `
+                        <div class="storage-box-top">
+                            ${iconUrl ? `<img class="storage-box-icon" src="${iconUrl}" alt="">` : ''}
+                            <span class="storage-box-name">${box.name}</span>
+                        </div>
+                        <span class="storage-box-count">${box.collected}/${box.target}</span>
+                    `;
+                }
+                boxesRow.appendChild(el);
+            });
+        }
+
+        function renderTray() {
+            if (!trayRow || !state) return;
+            trayRow.innerHTML = '';
+            trayRow.classList.toggle('is-danger', state.tray.length >= TidyHouseEngine.TRAY_CAPACITY - 1);
+
+            for (let i = 0; i < TidyHouseEngine.TRAY_CAPACITY; i++) {
+                const slot = document.createElement('div');
+                slot.className = 'tray-slot';
+                slot.setAttribute('role', 'listitem');
+                const entry = state.tray[i];
+                if (entry) {
+                    slot.classList.add('has-item');
+                    slot.title = entry.name;
+                    const iconUrl = TidyHouseArt.renderItemIconDataUrl(entry.categoryId, entry.variant || 0, 48);
+                    const img = document.createElement('img');
+                    img.src = iconUrl;
+                    img.alt = entry.name;
+                    slot.appendChild(img);
+                    slot.addEventListener('click', () => {
+                        showTrayTooltip(entry.name);
+                    });
+                }
+                trayRow.appendChild(slot);
+            }
+        }
+
+        function updateHUD() {
+            if (!state) return;
+            const pct = TidyHouseEngine.getCleanlinessPercent(state);
+            if (cleanBadge) cleanBadge.textContent = `✨ 整理度 ${pct}%`;
+            if (cleanProgressFill) cleanProgressFill.style.width = `${pct}%`;
+
+            if (undoBtn) undoBtn.disabled = state.undoStack.length === 0;
+            if (undoCountBadge) {
+                undoCountBadge.hidden = state.undoStack.length === 0;
+                undoCountBadge.textContent = String(state.undoStack.length);
+            }
+            if (magnetBtn) magnetBtn.disabled = state.magnetsLeft <= 0 || state.status === 'won';
+            if (magnetBadge) magnetBadge.textContent = String(state.magnetsLeft);
+
+            if (soundToggleBtn) {
+                soundToggleBtn.textContent = audio.isEnabled() ? '🔊' : '🔇';
+                soundToggleBtn.setAttribute('aria-pressed', String(audio.isEnabled()));
+            }
+
+            for (const tab of roomTabs) {
+                const active = tab.dataset.room === progress.roomId;
+                tab.classList.toggle('active', active);
+                tab.setAttribute('aria-pressed', String(active));
+            }
+
+            renderBoxes();
+            renderTray();
+        }
+
+        function resizeCanvas() {
+            canvas.style.width = '100%';
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            stageW = Math.max(260, Math.floor(stageWrap.clientWidth || 340));
+            stageH = Math.max(320, Math.min(460, Math.floor(window.innerHeight * 0.48)));
+            canvas.width = Math.floor(stageW * dpr);
+            canvas.height = Math.floor(stageH * dpr);
+            canvas.style.width = `${stageW}px`;
+            canvas.style.height = `${stageH}px`;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        function showWinOverlay() {
+            const room = TidyHouseEngine.getRoom(progress.roomId);
+            if (!progress.clearedRooms.includes(room.id)) {
+                progress.clearedRooms.push(room.id);
+                persistProgress();
+            }
+            if (winTitle) winTitle.textContent = `${room.icon} ${room.name}整理完成！`;
+            if (winStats) winStats.textContent = `共使用 ${state.moves} 步・獲得 ${state.score} 分・乾淨度 100%`;
+            if (winModal) winModal.hidden = false;
+            spawnSparkles(stageW * 0.3, stageH * 0.35, '#fbbf24', 20);
+            spawnSparkles(stageW * 0.7, stageH * 0.4, '#34d399', 20);
+            audio.playWin();
+            setStatus(`🎉 太療癒了！「${room.name}」已經 100% 收納完畢！`, 'success');
+        }
+
+        function showFailOverlay() {
+            if (failDesc) {
+                failDesc.textContent = state.magnetsLeft > 0
+                    ? '7 格暫存槽已滿！可復原上一步，或使用「🧲 磁鐵救援」自動清出一批物品。'
+                    : '7 格暫存槽已滿！建議點擊「↩️ 復原上一步」或重新整理本房間。';
+            }
+            if (failUndoBtn) failUndoBtn.disabled = state.undoStack.length === 0;
+            if (failMagnetBtn) {
+                failMagnetBtn.hidden = state.magnetsLeft <= 0;
+                failMagnetBtn.disabled = state.magnetsLeft <= 0;
+            }
+            if (failModal) failModal.hidden = false;
+            audio.playFail();
+            setStatus('⚠️ 暫存槽已滿！可復原上一步或使用磁鐵救援。', 'warning');
+        }
+
+        function loadRoom(roomId, roundOverride = null) {
+            progress.roomId = TidyHouseEngine.ROOM_MAP.has(roomId) ? roomId : 'living_room';
+            if (roundOverride !== null) progress.round = roundOverride;
+            persistProgress();
+
+            state = TidyHouseEngine.createLevel(progress.roomId, { round: progress.round });
+            activeHintUid = null;
+            shakeUid = null;
+            flyingItems = [];
+            particles = [];
+            hideTrayTooltip();
+            if (winModal) winModal.hidden = true;
+            if (failModal) failModal.hidden = true;
+
+            resizeCanvas();
+            updateHUD();
+            const room = TidyHouseEngine.getRoom(progress.roomId);
+            setStatus(`${room.icon} ${room.name}｜${room.subtitle}`);
+        }
+
+        function handleCanvasTap(px, py) {
+            audio.unlock();
+            if (!state || state.status !== 'playing') return;
+            hideTrayTooltip();
+
+            const nx = px / stageW;
+            const ny = py / stageH;
+            const picked = TidyHouseEngine.pickItemAt(state.items, nx, ny);
+            if (!picked) return;
+
+            const result = TidyHouseEngine.collectItem(state, picked.uid);
+            if (!result.ok) {
+                if (result.reason === 'blocked') {
+                    shakeUid = picked.uid;
+                    shakeUntil = performance.now() + 260;
+                    audio.playBlocked();
+                    setStatus(`「${picked.name}」被上方雜物壓住了！請先移開壓在上面的物品。`, 'warning');
+                } else if (result.reason === 'tray_full') {
+                    shakeUid = picked.uid;
+                    shakeUntil = performance.now() + 260;
+                    audio.playBlocked();
+                    setStatus('暫存槽已滿（7/7），只能收集符合上方 3 個收納箱的物品！', 'warning');
+                }
+                return;
+            }
+
+            activeHintUid = null;
+            if (result.action === 'to_box') {
+                spawnFlyAnimation(result.item, 'box', result.boxIndex);
+                spawnSparkles(result.item.x * stageW, result.item.y * stageH, '#34d399', 10);
+                triggerBoxPop(result.boxIndex);
+                if (result.completedBoxes.length > 0) {
+                    audio.playBoxComplete();
+                    const names = result.completedBoxes.map((b) => b.name).join('、');
+                    const vacText = result.vacuumed.length > 0 ? `，並從暫存槽自動吸入 ${result.vacuumed.length} 件物品！` : '！';
+                    setStatus(`📦 「${names}」整箱收滿${vacText}`, 'success');
+                } else {
+                    audio.playCollect(state.combo);
+                    setStatus(`✅ 收納了「${result.item.name}」！${state.combo >= 3 ? `（連擊 ×${state.combo}）` : ''}`);
+                }
+            } else {
+                spawnFlyAnimation(result.item, 'tray', result.trayIndex);
+                audio.playToTray();
+                setStatus(`📥 已將「${result.item.name}」放入暫存槽（${state.tray.length}/${TidyHouseEngine.TRAY_CAPACITY}）。`);
+            }
+
+            updateHUD();
+            if (result.status === 'won') {
+                setTimeout(showWinOverlay, 240);
+            } else if (result.status === 'lost') {
+                setTimeout(showFailOverlay, 260);
+            }
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            handleCanvasTap(e.clientX - rect.left, e.clientY - rect.top);
+        });
+
+        for (const tab of roomTabs) {
+            tab.addEventListener('click', () => {
+                audio.unlock();
+                loadRoom(tab.dataset.room, 1);
+            });
+        }
+
+        if (soundToggleBtn) {
+            soundToggleBtn.addEventListener('click', () => {
+                audio.setEnabled(!audio.isEnabled());
+                updateHUD();
+            });
+        }
+
+        function performUndo() {
+            audio.unlock();
+            const res = TidyHouseEngine.undo(state);
+            if (!res.ok) return;
+            activeHintUid = null;
+            if (failModal) failModal.hidden = true;
+            if (winModal) winModal.hidden = true;
+            updateHUD();
+            setStatus('已復原上一步。');
+        }
+
+        function performMagnet() {
+            audio.unlock();
+            const res = TidyHouseEngine.useMagnet(state, 3);
+            if (!res.ok) return;
+            activeHintUid = null;
+            if (failModal) failModal.hidden = true;
+            for (const p of res.pulled) {
+                spawnFlyAnimation(p.item, 'box', p.boxIndex);
+                spawnSparkles(p.item.x * stageW, p.item.y * stageH, '#fb7185', 10);
+                triggerBoxPop(p.boxIndex);
+            }
+            audio.playBoxComplete();
+            updateHUD();
+            setStatus(`🧲 磁鐵吸取了 ${res.pulled.length} 件目標物品！${res.vacuumed.length > 0 ? `暫存槽再自動歸位 ${res.vacuumed.length} 件！` : ''}`, 'success');
+            if (res.status === 'won') {
+                setTimeout(showWinOverlay, 260);
+            }
+        }
+
+        if (undoBtn) undoBtn.addEventListener('click', performUndo);
+        if (failUndoBtn) failUndoBtn.addEventListener('click', performUndo);
+        if (magnetBtn) magnetBtn.addEventListener('click', performMagnet);
+        if (failMagnetBtn) failMagnetBtn.addEventListener('click', performMagnet);
+
+        if (hintBtn) {
+            hintBtn.addEventListener('click', () => {
+                audio.unlock();
+                const hint = TidyHouseEngine.findHint(state);
+                if (!hint) return;
+                activeHintUid = hint.uid;
+                if (hint.kind === 'collect') {
+                    setStatus(`🔍 提示：點選發光的「${hint.categoryName}」直接收入收納箱！`, 'success');
+                } else {
+                    setStatus(`🔍 提示：先移開壓在上面的「${hint.categoryName}」，就能拿到底下的「${hint.uncoversName}」！`, 'warning');
+                }
+            });
+        }
+
+        if (restartBtn) {
+            restartBtn.addEventListener('click', () => {
+                audio.unlock();
+                loadRoom(progress.roomId, progress.round + 1);
+            });
+        }
+        if (failRestartBtn) {
+            failRestartBtn.addEventListener('click', () => {
+                audio.unlock();
+                loadRoom(progress.roomId, progress.round + 1);
+            });
+        }
+
+        if (nextRoomBtn) {
+            nextRoomBtn.addEventListener('click', () => {
+                audio.unlock();
+                const idx = TidyHouseEngine.ROOMS.findIndex((r) => r.id === progress.roomId);
+                const nextRoom = TidyHouseEngine.ROOMS[(idx + 1) % TidyHouseEngine.ROOMS.length];
+                loadRoom(nextRoom.id, 1);
+            });
+        }
+
+        if (shareWinBtn) {
+            shareWinBtn.addEventListener('click', () => {
+                const room = TidyHouseEngine.getRoom(progress.roomId);
+                const text = `🧹 我在安姆工具箱《尋物收納屋》把「${room.name}」100% 整理乾淨了！（${state.moves} 步・${state.score} 分）`;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).then(() => {
+                        setStatus('📋 已複製整理戰績，快分享給朋友！', 'success');
+                    }).catch(() => {
+                        setStatus(text, 'success');
+                    });
+                } else {
+                    setStatus(text, 'success');
+                }
+            });
+        }
+
+        let lastTime = performance.now();
+        function renderLoop(now) {
+            const dt = Math.min(50, now - lastTime);
+            lastTime = now;
+
+            if (state) {
+                TidyHouseArt.drawRoomBackground(ctx, state.roomId, stageW, stageH);
+
+                // Draw board items in ascending zIndex order
+                const baseScale = Math.min(stageW, stageH);
+                const sorted = state.items.filter((it) => !it.removed).sort((a, b) => a.zIndex - b.zIndex);
+                for (const it of sorted) {
+                    const blocked = TidyHouseEngine.isItemBlocked(state.items, it.uid);
+                    const pixelR = Math.max(20, Math.min(38, it.r * baseScale * 1.18));
+                    let cx = it.x * stageW;
+                    const cy = it.y * stageH;
+                    if (shakeUid === it.uid && now < shakeUntil) {
+                        cx += Math.sin((shakeUntil - now) * 0.06) * 5;
+                    }
+                    TidyHouseArt.drawItem(ctx, it, cx, cy, pixelR, {
+                        blocked,
+                        highlighted: activeHintUid === it.uid,
+                        now
+                    });
+                }
+
+                // Update & draw flying items
+                for (let i = flyingItems.length - 1; i >= 0; i--) {
+                    const f = flyingItems[i];
+                    f.elapsed += dt;
+                    const t = Math.min(1, f.elapsed / f.duration);
+                    const ease = 1 - Math.pow(1 - t, 3);
+                    const cx = f.startX + (f.endX - f.startX) * ease;
+                    const cy = f.startY + (f.endY - f.startY) * ease - Math.sin(t * Math.PI) * 42;
+                    const pixelR = Math.max(18, Math.min(34, f.item.r * baseScale * 1.1));
+                    TidyHouseArt.drawItem(ctx, f.item, cx, cy, pixelR, {
+                        scale: 1 - t * 0.35,
+                        alpha: 1 - t * 0.2,
+                        now
+                    });
+                    if (t >= 1) flyingItems.splice(i, 1);
+                }
+
+                // Update & draw sparkles
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    const sec = dt / 1000;
+                    p.x += p.vx * sec;
+                    p.y += p.vy * sec;
+                    p.vy += 120 * sec;
+                    p.life -= p.decay * sec;
+                    if (p.life <= 0) {
+                        particles.splice(i, 1);
+                        continue;
+                    }
+                    ctx.save();
+                    ctx.globalAlpha = p.life;
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            requestAnimationFrame(renderLoop);
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        loadRoom(progress.roomId);
+        requestAnimationFrame(renderLoop);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initTidyHouse);
+    } else {
+        initTidyHouse();
+    }
+})();

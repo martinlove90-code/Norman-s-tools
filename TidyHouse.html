@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>尋物收納屋 Tidy House・安姆工具箱</title>
+    <link rel="stylesheet" href="theme.css">
+    <link rel="stylesheet" href="tidy-house.css?v=1">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body class="tool-page tidy-house-page">
+    <nav class="site-header" aria-label="網站導覽">
+        <a href="index.html" class="site-brand"><span class="brand-mark" aria-hidden="true">✦</span>安姆工具箱</a>
+        <a href="index.html" class="back-link">← 返回控制台</a>
+    </nav>
+
+    <main class="container tidy-app">
+        <header class="tidy-top-bar">
+            <div class="tidy-title-row">
+                <h1>🧹 尋物收納屋</h1>
+                <div class="tidy-quick-meta">
+                    <span id="cleanBadge" class="clean-badge">✨ 整理度 0%</span>
+                    <button type="button" id="soundToggleBtn" class="tidy-icon-btn" aria-pressed="true" aria-label="切換遊戲音效" title="切換音效">🔊</button>
+                </div>
+            </div>
+
+            <div class="tidy-room-tabs" role="group" aria-label="選擇房間場景">
+                <button type="button" class="tidy-room-tab active" data-room="living_room" aria-pressed="true">🎄 客廳</button>
+                <button type="button" class="tidy-room-tab" data-room="poolside" aria-pressed="false">🏖️ 泳池</button>
+                <button type="button" class="tidy-room-tab" data-room="bedroom" aria-pressed="false">🏠 房間</button>
+                <button type="button" class="tidy-room-tab" data-room="picnic" aria-pressed="false">🍱 野餐</button>
+            </div>
+        </header>
+
+        <section class="tidy-board-shell" aria-label="尋物收納舞台">
+            <div class="tidy-organizer-header">
+                <div id="boxesRow" class="tidy-boxes-row" aria-label="目標收納箱"></div>
+
+                <div class="tidy-tray-wrap">
+                    <div id="trayRow" class="tidy-tray-row" role="list" aria-label="7 格暫存槽"></div>
+                    <div id="trayTooltip" class="tray-tooltip" hidden></div>
+                </div>
+            </div>
+
+            <div class="tidy-progress-track" aria-hidden="true">
+                <div id="cleanProgressFill" class="tidy-progress-fill"></div>
+            </div>
+
+            <div id="stageWrap" class="tidy-stage-wrap">
+                <canvas id="tidyCanvas" aria-label="尋物收納房間畫布"></canvas>
+
+                <div id="winModal" class="tidy-modal" hidden>
+                    <div class="tidy-modal-card tidy-modal-win" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+                        <div class="modal-emoji" aria-hidden="true">🏡✨</div>
+                        <h2 id="winTitle">整理完成！房間煥然一新！</h2>
+                        <p id="winStats">共使用 0 步・獲得 0 分</p>
+                        <div class="modal-actions">
+                            <button type="button" id="nextRoomBtn">✨ 整理下一間房間</button>
+                            <button type="button" id="shareWinBtn" class="btn-update">📋 複製整理戰績</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="failModal" class="tidy-modal" hidden>
+                    <div class="tidy-modal-card tidy-modal-fail" role="dialog" aria-modal="true" aria-labelledby="failTitle">
+                        <div class="modal-emoji" aria-hidden="true">📦💦</div>
+                        <h2 id="failTitle">暫存槽已滿！</h2>
+                        <p id="failDesc">7 格暫存槽都放滿了，目前沒有可直接收入收納箱的物品。</p>
+                        <div class="modal-actions">
+                            <button type="button" id="failUndoBtn">↩️ 復原上一步</button>
+                            <button type="button" id="failMagnetBtn" class="btn-update">🧲 磁鐵救援</button>
+                            <button type="button" id="failRestartBtn" class="btn-secondary">🔄 重新整理</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <p id="tidyStatusMsg" class="tidy-status-msg" role="status" aria-live="polite">點擊與上方收納箱相符的物品即可歸位；擋路物品可先暫存於 7 格槽中。</p>
+
+        <div class="tidy-dock" role="group" aria-label="整理道具">
+            <button type="button" id="undoBtn" class="dock-btn" disabled>
+                <span class="dock-icon" aria-hidden="true">↩️</span>
+                <span class="dock-label">復原</span>
+                <span id="undoCountBadge" class="dock-badge" hidden>0</span>
+            </button>
+            <button type="button" id="hintBtn" class="dock-btn dock-btn-hint">
+                <span class="dock-icon" aria-hidden="true">🔍</span>
+                <span class="dock-label">提示</span>
+            </button>
+            <button type="button" id="magnetBtn" class="dock-btn dock-btn-magnet">
+                <span class="dock-icon" aria-hidden="true">🧲</span>
+                <span class="dock-label">磁鐵</span>
+                <span id="magnetBadge" class="dock-badge dock-badge-accent">2</span>
+            </button>
+            <button type="button" id="restartBtn" class="dock-btn">
+                <span class="dock-icon" aria-hidden="true">🔄</span>
+                <span class="dock-label">重來</span>
+            </button>
+        </div>
+    </main>
+
+    <script src="storage.js"></script>
+    <script src="tidy-house-engine.js?v=1"></script>
+    <script src="tidy-house-art.js?v=1"></script>
+    <script src="tidy-house-ui.js?v=1"></script>
+    <script src="pwa-register.js?v=1" defer></script>
+</body>
+</html>
