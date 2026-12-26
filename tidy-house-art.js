@@ -17,13 +17,13 @@ const TidyHouseArt = (() => {
         ctx.closePath();
     }
 
-    function drawRoomBackground(ctx, roomId, w, h) {
+    function drawRoomBackground(ctx, roomId, w, h, now = 0) {
         ctx.save();
         if (roomId === 'poolside') {
             // Stone pool deck tiles
             ctx.fillStyle = '#efe5d2';
             ctx.fillRect(0, 0, w, h);
-            ctx.strokeStyle = 'rgba(139, 114, 88, 0.22)';
+            ctx.strokeStyle = 'rgba(139, 114, 88, 0.2)';
             ctx.lineWidth = 1.5;
             const tile = Math.max(36, Math.round(w / 9));
             for (let x = 0; x <= w; x += tile) {
@@ -41,50 +41,72 @@ const TidyHouseArt = (() => {
 
             // Sparkling turquoise pool corner (bottom-left)
             ctx.beginPath();
-            ctx.moveTo(0, h * 0.66);
-            ctx.lineTo(w * 0.34, h * 0.78);
-            ctx.lineTo(w * 0.44, h);
+            ctx.moveTo(0, h * 0.65);
+            ctx.lineTo(w * 0.35, h * 0.77);
+            ctx.lineTo(w * 0.46, h);
             ctx.lineTo(0, h);
             ctx.closePath();
-            ctx.fillStyle = '#5eead4';
+            const poolGrad = ctx.createLinearGradient(0, h * 0.65, w * 0.45, h);
+            poolGrad.addColorStop(0, '#67e8f9');
+            poolGrad.addColorStop(1, '#2dd4bf');
+            ctx.fillStyle = poolGrad;
             ctx.fill();
             ctx.strokeStyle = '#d6c6ad';
             ctx.lineWidth = 10;
             ctx.stroke();
 
-            // Pool ripples
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-            ctx.lineWidth = 2.5;
+            // Animated gentle pool ripples
+            const waveShift = Math.sin(now * 0.0022) * 3;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.62)';
+            ctx.lineWidth = 2.4;
             for (let i = 0; i < 3; i++) {
                 ctx.beginPath();
-                ctx.arc(w * (0.1 + i * 0.08), h * (0.86 + (i % 2) * 0.06), 16, 0.2, 1.8);
+                ctx.arc(w * (0.09 + i * 0.09) + waveShift, h * (0.85 + (i % 2) * 0.06), 15, 0.2, 1.85);
                 ctx.stroke();
             }
 
-            // Wooden sun lounger in center
+            // Wooden sun lounger in center with slats & striped towel
             ctx.save();
-            ctx.translate(w * 0.54, h * 0.48);
-            ctx.rotate(-0.18);
-            roundRect(ctx, -w * 0.24, -h * 0.14, w * 0.48, h * 0.28, 14);
+            ctx.translate(w * 0.54, h * 0.49);
+            ctx.rotate(-0.15);
+            roundRect(ctx, -w * 0.25, -h * 0.14, w * 0.50, h * 0.28, 14);
             ctx.fillStyle = '#e6c59c';
             ctx.fill();
-            ctx.strokeStyle = 'rgba(120, 86, 52, 0.45)';
+            ctx.strokeStyle = 'rgba(120, 86, 52, 0.48)';
             ctx.lineWidth = 2.5;
             ctx.stroke();
+            // Slats
+            ctx.strokeStyle = 'rgba(120, 86, 52, 0.2)';
+            ctx.lineWidth = 1.4;
+            for (let s = -3; s <= 3; s++) {
+                ctx.beginPath();
+                ctx.moveTo(s * w * 0.065, -h * 0.13);
+                ctx.lineTo(s * w * 0.065, h * 0.13);
+                ctx.stroke();
+            }
             // Towel on lounger
-            roundRect(ctx, -w * 0.19, -h * 0.10, w * 0.38, h * 0.20, 10);
+            roundRect(ctx, -w * 0.18, -h * 0.10, w * 0.36, h * 0.20, 10);
             ctx.fillStyle = '#fef3c7';
             ctx.fill();
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+            ctx.fillRect(-w * 0.18, -h * 0.03, w * 0.36, h * 0.06);
             ctx.restore();
 
             // Striped beach umbrella corner (top-right)
             ctx.save();
-            ctx.translate(w * 0.88, h * 0.10);
+            ctx.translate(w * 0.90, h * 0.08);
+            const ur = Math.min(w, h) * 0.23;
+            for (let seg = 0; seg < 8; seg++) {
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.arc(0, 0, ur, (seg * Math.PI) / 4, ((seg + 1) * Math.PI) / 4);
+                ctx.closePath();
+                ctx.fillStyle = seg % 2 === 0 ? '#fde68a' : '#fca5a5';
+                ctx.fill();
+            }
             ctx.beginPath();
-            ctx.arc(0, 0, Math.min(w, h) * 0.22, 0, Math.PI * 2);
-            ctx.fillStyle = '#fde68a';
-            ctx.fill();
-            ctx.strokeStyle = 'rgba(180, 118, 48, 0.45)';
+            ctx.arc(0, 0, ur, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(180, 118, 48, 0.42)';
             ctx.lineWidth = 2;
             ctx.stroke();
             ctx.restore();
@@ -97,7 +119,7 @@ const TidyHouseArt = (() => {
             ctx.fillStyle = '#f3e5cf';
             ctx.fillRect(0, 0, w, h);
             const plankH = Math.max(24, Math.round(h / 16));
-            ctx.strokeStyle = 'rgba(156, 122, 86, 0.22)';
+            ctx.strokeStyle = 'rgba(156, 122, 86, 0.2)';
             ctx.lineWidth = 1.4;
             for (let y = 0; y <= h; y += plankH) {
                 ctx.beginPath();
@@ -108,26 +130,37 @@ const TidyHouseArt = (() => {
 
             // Soft window sunlight beams (top-left)
             const sunGrad = ctx.createLinearGradient(0, 0, w * 0.65, h * 0.55);
-            sunGrad.addColorStop(0, 'rgba(255, 251, 235, 0.62)');
+            sunGrad.addColorStop(0, 'rgba(255, 251, 235, 0.68)');
             sunGrad.addColorStop(1, 'rgba(255, 251, 235, 0)');
             ctx.fillStyle = sunGrad;
             ctx.beginPath();
             ctx.moveTo(0, 0);
-            ctx.lineTo(w * 0.45, 0);
-            ctx.lineTo(w * 0.72, h * 0.55);
+            ctx.lineTo(w * 0.46, 0);
+            ctx.lineTo(w * 0.74, h * 0.55);
             ctx.lineTo(0, h * 0.45);
             ctx.closePath();
             ctx.fill();
 
             // Cozy woven mint rug
             roundRect(ctx, w * 0.14, h * 0.20, w * 0.72, h * 0.62, 24);
-            ctx.fillStyle = 'rgba(167, 243, 208, 0.34)';
+            ctx.fillStyle = 'rgba(167, 243, 208, 0.36)';
             ctx.fill();
-            ctx.strokeStyle = 'rgba(52, 211, 153, 0.36)';
+            ctx.strokeStyle = 'rgba(52, 211, 153, 0.38)';
             ctx.lineWidth = 3;
             ctx.setLineDash([8, 6]);
             ctx.stroke();
             ctx.setLineDash([]);
+
+            // Cozy bed corner + pillow (bottom-right)
+            roundRect(ctx, w * 0.70, h * 0.72, w * 0.34, h * 0.32, 16);
+            ctx.fillStyle = 'rgba(147, 197, 253, 0.55)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(59, 130, 246, 0.35)';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+            roundRect(ctx, w * 0.75, h * 0.77, w * 0.16, h * 0.11, 10);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            ctx.fill();
             ctx.restore();
             return;
         }
@@ -136,7 +169,7 @@ const TidyHouseArt = (() => {
             // Soft sunny meadow grass
             ctx.fillStyle = '#bbf7d0';
             ctx.fillRect(0, 0, w, h);
-            // Subtle grass blades
+            // Grass blades & tiny daisies around perimeter
             ctx.strokeStyle = 'rgba(34, 197, 94, 0.28)';
             ctx.lineWidth = 2;
             for (let i = 0; i < 24; i++) {
@@ -148,6 +181,17 @@ const TidyHouseArt = (() => {
                 ctx.moveTo(gx, gy);
                 ctx.lineTo(gx + 3, gy - 7);
                 ctx.stroke();
+            }
+            const daisies = [[0.04, 0.18], [0.95, 0.22], [0.05, 0.82], [0.94, 0.78]];
+            for (const [dx, dy] of daisies) {
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(w * dx, h * dy, 5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath();
+                ctx.arc(w * dx, h * dy, 2.2, 0, Math.PI * 2);
+                ctx.fill();
             }
 
             // Big warm cream & coral gingham picnic blanket
@@ -179,7 +223,7 @@ const TidyHouseArt = (() => {
             return;
         }
 
-        // Default: Living Room (warm honey wood + cozy holiday rug + coffee table)
+        // Default: Living Room (warm honey wood + cozy sofa + holiday rug + coffee table + glowing Christmas tree)
         ctx.fillStyle = '#f5e1c0';
         ctx.fillRect(0, 0, w, h);
         const plankH = Math.max(24, Math.round(h / 15));
@@ -192,9 +236,17 @@ const TidyHouseArt = (() => {
             ctx.stroke();
         }
 
+        // Cozy sofa edge (top-left)
+        roundRect(ctx, -w * 0.04, -h * 0.04, w * 0.36, h * 0.22, 18);
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.34)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(180, 83, 9, 0.28)';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
         // Cozy warm crimson-cream rug in center
         roundRect(ctx, w * 0.10, h * 0.14, w * 0.80, h * 0.72, 22);
-        ctx.fillStyle = 'rgba(254, 215, 170, 0.55)';
+        ctx.fillStyle = 'rgba(254, 215, 170, 0.56)';
         ctx.fill();
         ctx.strokeStyle = 'rgba(217, 119, 6, 0.34)';
         ctx.lineWidth = 4;
@@ -208,11 +260,27 @@ const TidyHouseArt = (() => {
         ctx.lineWidth = 2.5;
         ctx.stroke();
 
-        // Holiday pine bough corner (top-right)
-        ctx.fillStyle = 'rgba(34, 197, 94, 0.35)';
+        // Holiday pine bough corner with twinkling fairy ornaments (top-right)
+        const tr = Math.min(w, h) * 0.17;
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.42)';
         ctx.beginPath();
-        ctx.arc(w * 0.94, h * 0.08, Math.min(w, h) * 0.16, 0, Math.PI * 2);
+        ctx.arc(w * 0.94, h * 0.08, tr, 0, Math.PI * 2);
         ctx.fill();
+        const twinkle = 0.65 + Math.sin(now * 0.005) * 0.35;
+        const ornaments = [
+            { x: w * 0.86, y: h * 0.07, col: '#ef4444' },
+            { x: w * 0.91, y: h * 0.15, col: '#facc15' },
+            { x: w * 0.95, y: h * 0.04, col: '#38bdf8' }
+        ];
+        for (const o of ornaments) {
+            ctx.save();
+            ctx.globalAlpha = twinkle;
+            ctx.fillStyle = o.col;
+            ctx.beginPath();
+            ctx.arc(o.x, o.y, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
         ctx.restore();
     }
 
@@ -819,33 +887,56 @@ const TidyHouseArt = (() => {
     }
 
     function drawItem(ctx, item, cx, cy, pixelR, opts = {}) {
-        const { blocked = false, highlighted = false, scale = 1, alpha = 1, now = 0 } = opts;
+        const { blocked = false, highlighted = false, warnBlocker = false, hovered = false, scale = 1, alpha = 1, now = 0 } = opts;
+        const effectiveScale = scale * (hovered && !blocked ? 1.09 : 1);
         ctx.save();
-        ctx.translate(cx, cy);
-        ctx.scale(scale, scale);
+        ctx.translate(cx, cy - (hovered && !blocked ? 3 : 0));
+        ctx.scale(effectiveScale, effectiveScale);
         ctx.rotate(item.rot || 0);
         ctx.globalAlpha = alpha;
 
-        // Soft warm contact shadow
+        // Soft warm contact shadow (deeper when lifted on hover)
         ctx.save();
-        ctx.translate(2, 4);
-        ctx.fillStyle = 'rgba(59, 42, 34, 0.22)';
+        ctx.translate(2, hovered && !blocked ? 7 : 4);
+        ctx.fillStyle = blocked ? 'rgba(59, 42, 34, 0.14)' : 'rgba(59, 42, 34, 0.24)';
         ctx.beginPath();
-        ctx.ellipse(0, pixelR * 0.18, pixelR * 0.72, pixelR * 0.52, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, pixelR * 0.18, pixelR * 0.74, pixelR * 0.54, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
+
+        // Soft cozy white sticker aura on clickable (unblocked) items so they pop off the floor
+        if (!blocked) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(0, 0, pixelR * 0.80, 0, Math.PI * 2);
+            ctx.fillStyle = hovered ? 'rgba(255, 255, 255, 0.58)' : 'rgba(255, 251, 235, 0.30)';
+            ctx.fill();
+            ctx.restore();
+        }
 
         // Highlight halo if hinted
         if (highlighted) {
             const pulse = 1 + Math.sin(now * 0.008) * 0.12;
             ctx.save();
             ctx.beginPath();
-            ctx.arc(0, 0, pixelR * 0.94 * pulse, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(250, 204, 21, 0.34)';
+            ctx.arc(0, 0, pixelR * 0.96 * pulse, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.36)';
             ctx.fill();
             ctx.strokeStyle = '#f59e0b';
             ctx.lineWidth = 3;
             ctx.stroke();
+            ctx.restore();
+        } else if (warnBlocker) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(0, 0, pixelR * 0.92, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(251, 146, 60, 0.26)';
+            ctx.fill();
+            ctx.strokeStyle = '#ea580c';
+            ctx.lineWidth = 2.6;
+            ctx.setLineDash([5, 4]);
+            ctx.stroke();
+            ctx.setLineDash([]);
             ctx.restore();
         }
 
@@ -856,7 +947,7 @@ const TidyHouseArt = (() => {
             ctx.save();
             ctx.beginPath();
             ctx.arc(0, 0, pixelR * 0.80, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(30, 27, 40, 0.22)';
+            ctx.fillStyle = 'rgba(30, 27, 40, 0.24)';
             ctx.fill();
             ctx.restore();
         }
