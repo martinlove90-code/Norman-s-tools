@@ -46,6 +46,11 @@
             playToTray: () => {
                 tone(340, 0.09, 'triangle', 0.07, 0);
             },
+            playUnseal: () => {
+                tone(440, 0.08, 'triangle', 0.08, 0);
+                tone(660, 0.12, 'sine', 0.09, 0.05);
+                tone(880, 0.14, 'triangle', 0.08, 0.10);
+            },
             playBlocked: () => {
                 tone(180, 0.11, 'sawtooth', 0.04, 0);
             },
@@ -86,10 +91,19 @@
         const magnetBtn = document.getElementById('magnetBtn');
         const magnetBadge = document.getElementById('magnetBadge');
         const restartBtn = document.getElementById('restartBtn');
+        const zoomOutBtn = document.getElementById('zoomOutBtn');
+        const zoomResetBtn = document.getElementById('zoomResetBtn');
+        const zoomInBtn = document.getElementById('zoomInBtn');
         const winModal = document.getElementById('winModal');
         const winStars = document.getElementById('winStars');
         const winTitle = document.getElementById('winTitle');
         const winStats = document.getElementById('winStats');
+        const compareWrap = document.getElementById('compareWrap');
+        const compareBeforeImg = document.getElementById('compareBeforeImg');
+        const compareAfterImg = document.getElementById('compareAfterImg');
+        const compareBeforeClip = document.getElementById('compareBeforeClip');
+        const compareDivider = document.getElementById('compareDivider');
+        const compareSlider = document.getElementById('compareSlider');
         const nextRoomBtn = document.getElementById('nextRoomBtn');
         const shareWinBtn = document.getElementById('shareWinBtn');
         const failModal = document.getElementById('failModal');
@@ -119,7 +133,7 @@
 
         let state = null;
         let stageW = 500;
-        let stageH = 380;
+        let stageH = 340;
         let activeHintUid = null;
         let hoveredUid = null;
         let shakeUid = null;
@@ -133,6 +147,21 @@
         let poppedBoxes = new Set();
         let enteringBoxes = new Set();
 
+        // Zoom & Pan Camera (1.0x .. 2.2x)
+        const cam = { scale: 1, x: 0, y: 0 };
+        const activePointers = new Map();
+        let dragStart = null;
+        let dragMoved = 0;
+        let pinchStartDist = 0;
+        let pinchStartScale = 1;
+        let wasPinching = false;
+
+        // Before / After snapshots & golden cleanliness sweep
+        let beforeSnapshotUrl = '';
+        let afterSnapshotUrl = '';
+        let winSweepStart = 0;
+        const WIN_SWEEP_DURATION = 880;
+
         function persistProgress() {
             if (typeof toolStorage !== 'undefined') {
                 toolStorage.set(PROGRESS_KEY, JSON.stringify(progress));
@@ -143,6 +172,81 @@
             if (!tidyStatusMsg) return;
             tidyStatusMsg.textContent = msg;
             tidyStatusMsg.dataset.kind = kind;
+        }
+
+        function updateZoomLabel() {
+            if (zoomResetBtn) {
+                zoomResetBtn.textContent = `${cam.scale.toFixed(1)}×`;
+            }
+            if (zoomOutBtn) zoomOutBtn.disabled = cam.scale <= 1.01;
+            if (zoomInBtn) zoomInBtn.disabled = cam.scale >= 2.19;
+        }
+
+        function clampCamera() {
+            cam.scale = Math.max(1, Math.min(2.2, cam.scale));
+            const minX = stageW * (1 - cam.scale);
+            const minY = stageH * (1 - cam.scale);
+            cam.x = Math.max(minX, Math.min(0, cam.x));
+            cam.y = Math.max(minY, Math.min(0, cam.y));
+            updateZoomLabel();
+        }
+
+        function resetCamera() {
+            cam.scale = 1;
+            cam.x = 0;
+            cam.y = 0;
+            clampCamera();
+        }
+
+        function zoomAround(nextScale, focalX = stageW / 2, focalY = stageH / 2) {
+            const clampedScale = Math.max(1, Math.min(2.2, nextScale));
+            const worldX = (focalX - cam.x) / cam.scale;
+            const worldY = (focalY - cam.y) / cam.scale;
+            cam.scale = clampedScale;
+            cam.x = focalX - worldX * cam.scale;
+            cam.y = focalY - worldY * cam.scale;
+            clampCamera();
+        }
+
+        function screenToWorld(px, py) {
+            return {
+                wx: (px - cam.x) / cam.scale,
+                wy: (py - cam.y) / cam.scale
+            };
+        }
+
+        function worldToScreen(wx, wy) {
+            return {
+                sx: cam.x + wx * cam.scale,
+                sy: cam.y + wy * cam.scale
+            };
+        }
+
+        function captureRoomSnapshot(includeItems) {
+            if (!state) return '';
+            const off = document.createElement('canvas');
+            const snapW = 480;
+            const snapH = 300;
+            off.width = snapW;
+            off.height = snapH;
+            const c = off.getContext('2d');
+            TidyHouseArt.drawRoomBackground(c, state.roomId, snapW, snapH, 0);
+            if (includeItems) {
+                const baseScale = Math.min(snapW, snapH);
+                const sorted = state.items.filter((it) => !it.removed).sort((a, b) => a.zIndex - b.zIndex);
+                for (const it of sorted) {
+                    const blocked = TidyHouseEngine.isItemBlocked(state.items, it.uid);
+                    const pixelR = Math.max(16, Math.min(32, it.r * baseScale * 1.18));
+                    TidyHouseArt.drawItem(c, it, it.x * snapW, it.y * snapH, pixelR, { blocked, now: 0 });
+                }
+            }
+            return off.toDataURL('image/png');
+        }
+
+        function updateCompareSlider(val) {
+            const pct = Math.max(0, Math.min(100, Number(val)));
+            if (compareBeforeClip) compareBeforeClip.style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
+            if (compareDivider) compareDivider.style.left = `${pct}%`;
         }
 
         function hideTrayTooltip() {
@@ -192,8 +296,7 @@
         }
 
         function spawnFlyAnimation(item, targetType, targetIndex) {
-            const startX = item.x * stageW;
-            const startY = item.y * stageH;
+            const { sx, sy } = worldToScreen(item.x * stageW, item.y * stageH);
             let endX = stageW * 0.5;
             let endY = -24;
 
@@ -207,13 +310,24 @@
 
             flyingItems.push({
                 item,
-                startX,
-                startY,
+                startX: sx,
+                startY: sy,
                 endX,
                 endY,
                 elapsed: 0,
                 duration: 270
             });
+        }
+
+        function handleUnsealedEffects(unsealedItems) {
+            if (!unsealedItems || unsealedItems.length === 0) return;
+            audio.playUnseal();
+            for (const u of unsealedItems) {
+                const { sx, sy } = worldToScreen(u.x * stageW, u.y * stageH);
+                spawnSparkles(sx, sy, '#d4a373', 14);
+                spawnSparkles(sx, sy, '#fde047', 8);
+                spawnFloatingText(sx, sy - 12, '📦 拆箱啦!', '#b45309');
+            }
         }
 
         function triggerBoxPop(boxIndex, isEntering = false) {
@@ -323,6 +437,7 @@
             canvas.style.width = `${stageW}px`;
             canvas.style.height = `${stageH}px`;
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            clampCamera();
         }
 
         function computeStarRating() {
@@ -330,6 +445,21 @@
             if (state.hintsUsed === 0 && state.magnetsLeft >= 1) return '⭐⭐⭐';
             if (state.hintsUsed <= 2) return '⭐⭐☆';
             return '⭐☆☆';
+        }
+
+        function triggerWinSequence() {
+            resetCamera();
+            afterSnapshotUrl = captureRoomSnapshot(false);
+            winSweepStart = performance.now();
+            spawnSparkles(stageW * 0.25, stageH * 0.45, '#fde047', 18);
+            spawnSparkles(stageW * 0.75, stageH * 0.45, '#34d399', 18);
+            audio.playWin();
+            setStatus('✨ 閃亮掃光！看看房間變得多乾淨！', 'success');
+
+            setTimeout(() => {
+                if (!state || state.status !== 'won') return;
+                showWinOverlay();
+            }, WIN_SWEEP_DURATION);
         }
 
         function showWinOverlay() {
@@ -342,10 +472,18 @@
             if (winStars) winStars.textContent = stars;
             if (winTitle) winTitle.textContent = `${room.icon} ${room.name}整理完成！`;
             if (winStats) winStats.textContent = `共使用 ${state.moves} 步・獲得 ${state.score} 分・乾淨度 100%`;
+
+            if (compareWrap && compareBeforeImg && compareAfterImg && beforeSnapshotUrl && afterSnapshotUrl) {
+                compareBeforeImg.src = beforeSnapshotUrl;
+                compareAfterImg.src = afterSnapshotUrl;
+                if (compareSlider) compareSlider.value = '50';
+                updateCompareSlider(50);
+                compareWrap.hidden = false;
+            } else if (compareWrap) {
+                compareWrap.hidden = true;
+            }
+
             if (winModal) winModal.hidden = false;
-            spawnSparkles(stageW * 0.3, stageH * 0.35, '#fbbf24', 22);
-            spawnSparkles(stageW * 0.7, stageH * 0.4, '#34d399', 22);
-            audio.playWin();
             updateHUD();
             setStatus(`🎉 太療癒了！「${room.name}」已經 100% 收納完畢（${stars}）！`, 'success');
         }
@@ -379,14 +517,20 @@
             flyingItems = [];
             particles = [];
             floatingTexts = [];
+            winSweepStart = 0;
+            resetCamera();
             hideTrayTooltip();
             if (winModal) winModal.hidden = true;
             if (failModal) failModal.hidden = true;
 
             resizeCanvas();
+            beforeSnapshotUrl = captureRoomSnapshot(true);
+            afterSnapshotUrl = '';
             updateHUD();
             const room = TidyHouseEngine.getRoom(progress.roomId);
-            setStatus(`${room.icon} ${room.name}｜${room.subtitle}`);
+            const sealedCount = state.items.filter((it) => it.sealed).length;
+            const sealHint = sealedCount > 0 ? `（含 ${sealedCount} 個封箱紙箱，收納目標物即可自動拆箱）` : '';
+            setStatus(`${room.icon} ${room.name}｜${room.subtitle}${sealHint}`);
         }
 
         function handleCanvasTap(px, py) {
@@ -394,21 +538,27 @@
             if (!state || state.status !== 'playing') return;
             hideTrayTooltip();
 
-            const nx = px / stageW;
-            const ny = py / stageH;
+            const { wx, wy } = screenToWorld(px, py);
+            const nx = wx / stageW;
+            const ny = wy / stageH;
             const picked = TidyHouseEngine.pickItemAt(state.items, nx, ny);
             if (!picked) return;
 
             const result = TidyHouseEngine.collectItem(state, picked.uid);
             if (!result.ok) {
-                if (result.reason === 'blocked') {
+                if (result.reason === 'sealed') {
+                    shakeUid = picked.uid;
+                    shakeUntil = performance.now() + 280;
+                    audio.playBlocked();
+                    setStatus(`📦 封箱紙箱！再收納 ${result.sealRemaining} 件目標物即可自動拆箱！`, 'warning');
+                } else if (result.reason === 'blocked') {
                     shakeUid = picked.uid;
                     shakeUntil = performance.now() + 280;
                     const blockers = TidyHouseEngine.getBlockingItems(state.items, picked.uid);
                     warnBlockerUids = new Set(blockers.map((b) => b.uid));
                     warnBlockerUntil = performance.now() + 750;
                     audio.playBlocked();
-                    const topBlockerName = blockers[0]?.name || '上方雜物';
+                    const topBlockerName = blockers[0]?.sealed ? '封箱紙箱' : (blockers[0]?.name || '上方雜物');
                     setStatus(`「${picked.name}」被「${topBlockerName}」壓住了！先點開橘框標記的物品。`, 'warning');
                 } else if (result.reason === 'tray_full') {
                     shakeUid = picked.uid;
@@ -421,8 +571,7 @@
 
             activeHintUid = null;
             warnBlockerUids.clear();
-            const itemPx = result.item.x * stageW;
-            const itemPy = result.item.y * stageH;
+            const { sx: itemPx, sy: itemPy } = worldToScreen(result.item.x * stageW, result.item.y * stageH);
 
             if (result.action === 'to_box') {
                 spawnFlyAnimation(result.item, 'box', result.boxIndex);
@@ -432,6 +581,7 @@
                 } else {
                     spawnFloatingText(itemPx, itemPy - 10, '+25', '#15803d');
                 }
+                handleUnsealedEffects(result.unsealedItems);
 
                 if (result.completedBoxes.length > 0) {
                     result.completedBoxes.forEach((cb) => triggerBoxPop(cb.boxIndex, true));
@@ -442,6 +592,9 @@
                         spawnFloatingText(stageW * 0.5, 34, `✨ 自動歸位 +${result.vacuumed.length}`, '#0f766e');
                     }
                     setStatus(`📦 「${names}」整箱收滿${vacText}`, 'success');
+                } else if (result.unsealedItems && result.unsealedItems.length > 0) {
+                    triggerBoxPop(result.boxIndex, false);
+                    setStatus(`📦 拆開了 ${result.unsealedItems.length} 個封箱紙箱！裡面物品已可點選。`, 'success');
                 } else {
                     triggerBoxPop(result.boxIndex, false);
                     audio.playCollect(state.combo);
@@ -456,27 +609,115 @@
 
             updateHUD();
             if (result.status === 'won') {
-                setTimeout(showWinOverlay, 240);
+                setTimeout(triggerWinSequence, 240);
             } else if (result.status === 'lost') {
                 setTimeout(showFailOverlay, 260);
             }
         }
 
+        // Pointer handling: tap, 1-finger drag-pan when zoomed, 2-finger pinch-zoom
         canvas.addEventListener('pointerdown', (e) => {
+            canvas.setPointerCapture(e.pointerId);
             const rect = canvas.getBoundingClientRect();
-            handleCanvasTap(e.clientX - rect.left, e.clientY - rect.top);
+            const px = e.clientX - rect.left;
+            const py = e.clientY - rect.top;
+            activePointers.set(e.pointerId, { x: px, y: py });
+
+            if (activePointers.size === 1) {
+                wasPinching = false;
+                dragStart = { x: px, y: py, camX: cam.x, camY: cam.y };
+                dragMoved = 0;
+            } else if (activePointers.size === 2) {
+                wasPinching = true;
+                const pts = Array.from(activePointers.values());
+                pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+                pinchStartScale = cam.scale;
+            }
         });
 
         canvas.addEventListener('pointermove', (e) => {
-            if (!state || state.status !== 'playing' || e.pointerType === 'touch') return;
             const rect = canvas.getBoundingClientRect();
-            const picked = TidyHouseEngine.pickItemAt(state.items, (e.clientX - rect.left) / stageW, (e.clientY - rect.top) / stageH);
+            const px = e.clientX - rect.left;
+            const py = e.clientY - rect.top;
+
+            if (activePointers.has(e.pointerId)) {
+                activePointers.set(e.pointerId, { x: px, y: py });
+                if (activePointers.size === 2) {
+                    const pts = Array.from(activePointers.values());
+                    const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+                    const midX = (pts[0].x + pts[1].x) / 2;
+                    const midY = (pts[0].y + pts[1].y) / 2;
+                    zoomAround(pinchStartScale * (dist / pinchStartDist), midX, midY);
+                    return;
+                }
+                if (activePointers.size === 1 && dragStart && cam.scale > 1.02) {
+                    const dx = px - dragStart.x;
+                    const dy = py - dragStart.y;
+                    dragMoved = Math.max(dragMoved, Math.hypot(dx, dy));
+                    if (dragMoved >= 6) {
+                        cam.x = dragStart.camX + dx;
+                        cam.y = dragStart.camY + dy;
+                        clampCamera();
+                    }
+                    return;
+                }
+            }
+
+            if (!state || state.status !== 'playing' || e.pointerType === 'touch') return;
+            const { wx, wy } = screenToWorld(px, py);
+            const picked = TidyHouseEngine.pickItemAt(state.items, wx / stageW, wy / stageH);
             hoveredUid = picked ? picked.uid : null;
+        });
+
+        function handlePointerEnd(e) {
+            const rect = canvas.getBoundingClientRect();
+            const px = e.clientX - rect.left;
+            const py = e.clientY - rect.top;
+            const wasActive = activePointers.has(e.pointerId);
+            activePointers.delete(e.pointerId);
+
+            if (wasActive && activePointers.size === 0) {
+                if (!wasPinching && dragMoved < 9) {
+                    handleCanvasTap(px, py);
+                }
+                dragStart = null;
+                dragMoved = 0;
+                wasPinching = false;
+            }
+        }
+
+        canvas.addEventListener('pointerup', handlePointerEnd);
+        canvas.addEventListener('pointercancel', (e) => {
+            activePointers.delete(e.pointerId);
+            if (activePointers.size === 0) {
+                dragStart = null;
+                dragMoved = 0;
+                wasPinching = false;
+            }
         });
 
         canvas.addEventListener('pointerleave', () => {
             hoveredUid = null;
         });
+
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const px = e.clientX - rect.left;
+            const py = e.clientY - rect.top;
+            const delta = e.deltaY < 0 ? 0.22 : -0.22;
+            zoomAround(cam.scale + delta, px, py);
+        }, { passive: false });
+
+        if (zoomInBtn) zoomInBtn.addEventListener('click', () => zoomAround(cam.scale + 0.35));
+        if (zoomOutBtn) zoomOutBtn.addEventListener('click', () => zoomAround(cam.scale - 0.35));
+        if (zoomResetBtn) zoomResetBtn.addEventListener('click', resetCamera);
+
+        if (compareSlider) {
+            compareSlider.addEventListener('input', (e) => {
+                updateCompareSlider(e.target.value);
+            });
+        }
 
         for (const tab of roomTabs) {
             tab.addEventListener('click', () => {
@@ -498,6 +739,7 @@
             if (!res.ok) return;
             activeHintUid = null;
             warnBlockerUids.clear();
+            winSweepStart = 0;
             if (failModal) failModal.hidden = true;
             if (winModal) winModal.hidden = true;
             updateHUD();
@@ -512,18 +754,18 @@
             warnBlockerUids.clear();
             if (failModal) failModal.hidden = true;
             for (const p of res.pulled) {
-                const px = p.item.x * stageW;
-                const py = p.item.y * stageH;
+                const { sx, sy } = worldToScreen(p.item.x * stageW, p.item.y * stageH);
                 spawnFlyAnimation(p.item, 'box', p.boxIndex);
-                spawnSparkles(px, py, '#fb7185', 10);
-                spawnFloatingText(px, py - 10, '🧲 +20', '#be123c');
+                spawnSparkles(sx, sy, '#fb7185', 10);
+                spawnFloatingText(sx, sy - 10, '🧲 +20', '#be123c');
                 triggerBoxPop(p.boxIndex, res.completedBoxes.some((cb) => cb.boxIndex === p.boxIndex));
             }
+            handleUnsealedEffects(res.unsealedItems);
             audio.playBoxComplete();
             updateHUD();
             setStatus(`🧲 磁鐵吸取了 ${res.pulled.length} 件目標物品！${res.vacuumed.length > 0 ? `暫存槽再自動歸位 ${res.vacuumed.length} 件！` : ''}`, 'success');
             if (res.status === 'won') {
-                setTimeout(showWinOverlay, 260);
+                setTimeout(triggerWinSequence, 260);
             }
         }
 
@@ -585,7 +827,7 @@
             });
         }
 
-        // Desktop keyboard shortcuts (Z: Undo, H: Hint, M: Magnet, R: Restart)
+        // Desktop keyboard shortcuts (Z: Undo, H: Hint, M: Magnet, R: Restart, +/-: Zoom, 0: Reset zoom)
         window.addEventListener('keydown', (e) => {
             if (e.metaKey || e.ctrlKey || e.altKey) return;
             const key = e.key.toLowerCase();
@@ -593,6 +835,9 @@
             else if (key === 'h') triggerHint();
             else if (key === 'm') performMagnet();
             else if (key === 'r') loadRoom(progress.roomId, progress.round + 1);
+            else if (key === '=' || key === '+') zoomAround(cam.scale + 0.35);
+            else if (key === '-') zoomAround(cam.scale - 0.35);
+            else if (key === '0') resetCamera();
         });
 
         let lastTime = performance.now();
@@ -601,6 +846,13 @@
             lastTime = now;
 
             if (state) {
+                ctx.clearRect(0, 0, stageW, stageH);
+
+                // World-space camera transform for zoom & pan
+                ctx.save();
+                ctx.translate(cam.x, cam.y);
+                ctx.scale(cam.scale, cam.scale);
+
                 TidyHouseArt.drawRoomBackground(ctx, state.roomId, stageW, stageH, now);
 
                 const showBlockerWarn = now < warnBlockerUntil;
@@ -623,7 +875,27 @@
                     });
                 }
 
-                // Update & draw flying items
+                ctx.restore();
+
+                // Golden diagonal cleanliness sweep right before Win Modal opens
+                if (winSweepStart > 0) {
+                    const sweepT = (now - winSweepStart) / WIN_SWEEP_DURATION;
+                    if (sweepT <= 1.05) {
+                        const bandX = (sweepT * 1.5 - 0.25) * stageW;
+                        ctx.save();
+                        const grad = ctx.createLinearGradient(bandX - 70, 0, bandX + 70, stageH);
+                        grad.addColorStop(0, 'rgba(255, 251, 235, 0)');
+                        grad.addColorStop(0.5, 'rgba(255, 251, 235, 0.72)');
+                        grad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+                        ctx.fillStyle = grad;
+                        ctx.fillRect(0, 0, stageW, stageH);
+                        ctx.restore();
+                    } else {
+                        winSweepStart = 0;
+                    }
+                }
+
+                // Screen-space flying items
                 for (let i = flyingItems.length - 1; i >= 0; i--) {
                     const f = flyingItems[i];
                     f.elapsed += dt;
@@ -631,7 +903,7 @@
                     const ease = 1 - Math.pow(1 - t, 3);
                     const cx = f.startX + (f.endX - f.startX) * ease;
                     const cy = f.startY + (f.endY - f.startY) * ease - Math.sin(t * Math.PI) * 42;
-                    const pixelR = Math.max(18, Math.min(34, f.item.r * baseScale * 1.1));
+                    const pixelR = Math.max(18, Math.min(34, f.item.r * Math.min(stageW, stageH) * 1.1));
                     TidyHouseArt.drawItem(ctx, f.item, cx, cy, pixelR, {
                         scale: 1 - t * 0.35,
                         alpha: 1 - t * 0.2,
@@ -640,7 +912,7 @@
                     if (t >= 1) flyingItems.splice(i, 1);
                 }
 
-                // Update & draw sparkles
+                // Screen-space sparkles
                 for (let i = particles.length - 1; i >= 0; i--) {
                     const p = particles[i];
                     const sec = dt / 1000;
@@ -661,7 +933,7 @@
                     ctx.restore();
                 }
 
-                // Update & draw floating score/combo text popups
+                // Screen-space floating score/combo popups
                 for (let i = floatingTexts.length - 1; i >= 0; i--) {
                     const ft = floatingTexts[i];
                     const sec = dt / 1000;

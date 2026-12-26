@@ -138,3 +138,28 @@ test('TidyHouse.html DOM IDs match tidy-house-ui.js getElementById references', 
         assert.ok(html.includes(`id="${id}"`), `TidyHouse.html is missing id="${id}"`);
     }
 });
+
+test('TidyHouse sealed cartons block direct pickup and automatically unseal after collecting target items', () => {
+    const state = Engine.createLevel('poolside', { seed: 99 });
+    const sealed = state.items.filter((it) => it.sealed);
+    assert.equal(sealed.length, 2, 'poolside should start with 2 sealed cardboard cartons');
+
+    // Direct pickup on a sealed carton is rejected with reason 'sealed'
+    const sealedAttempt = Engine.collectItem(state, sealed[0].uid);
+    assert.equal(sealedAttempt.ok, false);
+    assert.equal(sealedAttempt.reason, 'sealed');
+    assert.ok(sealedAttempt.sealRemaining >= 2);
+
+    // Hint must never recommend tapping a sealed carton
+    const hint = Engine.findHint(state);
+    assert.ok(hint);
+    const hintedItem = state.items.find((it) => it.uid === hint.uid);
+    assert.equal(hintedItem.sealed, false);
+
+    // Using magnet pulls 3 target items and automatically unseals cartons whose sealRemaining <= 3
+    const mag = Engine.useMagnet(state, 3);
+    assert.equal(mag.ok, true);
+    assert.ok(mag.unsealedItems.length >= 2, 'magnet collecting 3 items should unseal 2-count cartons');
+    assert.equal(state.items.filter((it) => it.sealed).length, 0);
+});
+

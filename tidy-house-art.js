@@ -886,26 +886,65 @@ const TidyHouseArt = (() => {
         }
     }
 
+    function drawSealedCarton(ctx, r, sealRemaining) {
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = Math.max(1.8, r * 0.09);
+
+        // Kraft cardboard box body
+        roundRect(ctx, -r * 0.68, -r * 0.56, r * 1.36, r * 1.14, r * 0.14);
+        ctx.fillStyle = '#d4a373';
+        ctx.fill();
+        ctx.stroke();
+
+        // Subtle side shading
+        roundRect(ctx, -r * 0.66, r * 0.06, r * 1.32, r * 0.50, r * 0.10);
+        ctx.fillStyle = 'rgba(133, 77, 39, 0.22)';
+        ctx.fill();
+
+        // Top box flap crease + packing tape
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(-r * 0.66, -r * 0.14, r * 1.32, r * 0.24);
+        ctx.strokeRect(-r * 0.66, -r * 0.14, r * 1.32, r * 0.24);
+        ctx.fillStyle = '#fde68a';
+        ctx.fillRect(-r * 0.16, -r * 0.54, r * 0.32, r * 1.08);
+        ctx.strokeRect(-r * 0.16, -r * 0.54, r * 0.32, r * 1.08);
+
+        // Crisp circular countdown lock badge
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2);
+        ctx.fillStyle = '#ef4444';
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `900 ${Math.max(10, Math.round(r * 0.42))}px "Segoe UI", system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(sealRemaining || 1), 0, 1);
+    }
+
     function drawItem(ctx, item, cx, cy, pixelR, opts = {}) {
         const { blocked = false, highlighted = false, warnBlocker = false, hovered = false, scale = 1, alpha = 1, now = 0 } = opts;
-        const effectiveScale = scale * (hovered && !blocked ? 1.09 : 1);
+        const effectiveScale = scale * (hovered && !blocked && !item.sealed ? 1.09 : 1);
         ctx.save();
-        ctx.translate(cx, cy - (hovered && !blocked ? 3 : 0));
+        ctx.translate(cx, cy - (hovered && !blocked && !item.sealed ? 3 : 0));
         ctx.scale(effectiveScale, effectiveScale);
-        ctx.rotate(item.rot || 0);
+        ctx.rotate(item.sealed ? (item.rot || 0) * 0.3 : (item.rot || 0));
         ctx.globalAlpha = alpha;
 
         // Soft warm contact shadow (deeper when lifted on hover)
         ctx.save();
-        ctx.translate(2, hovered && !blocked ? 7 : 4);
+        ctx.translate(2, hovered && !blocked && !item.sealed ? 7 : 4);
         ctx.fillStyle = blocked ? 'rgba(59, 42, 34, 0.14)' : 'rgba(59, 42, 34, 0.24)';
         ctx.beginPath();
         ctx.ellipse(0, pixelR * 0.18, pixelR * 0.74, pixelR * 0.54, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
 
-        // Soft cozy white sticker aura on clickable (unblocked) items so they pop off the floor
-        if (!blocked) {
+        // Soft cozy white sticker aura on clickable (unblocked, unsealed) items
+        if (!blocked && !item.sealed) {
             ctx.save();
             ctx.beginPath();
             ctx.arc(0, 0, pixelR * 0.80, 0, Math.PI * 2);
@@ -940,7 +979,11 @@ const TidyHouseArt = (() => {
             ctx.restore();
         }
 
-        drawCategoryGlyph(ctx, item.categoryId, item.variant || 0, pixelR);
+        if (item.sealed) {
+            drawSealedCarton(ctx, pixelR, item.sealRemaining);
+        } else {
+            drawCategoryGlyph(ctx, item.categoryId, item.variant || 0, pixelR);
+        }
 
         // Subtle cool-shadow glaze when buried underneath another item
         if (blocked) {

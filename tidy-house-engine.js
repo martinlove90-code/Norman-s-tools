@@ -8,6 +8,7 @@ const TidyHouseEngine = (() => {
             name: '溫馨客廳',
             enName: 'Living Room',
             icon: '🎄',
+            sealedCount: 1,
             subtitle: '節慶派對後的暖冬客廳，把散落的水晶球、聖誕襪與禮物收整齊吧！',
             categories: [
                 { id: 'snow_globe', name: '水晶球', count: 5, radius: 0.062 },
@@ -23,6 +24,7 @@ const TidyHouseEngine = (() => {
             name: '夏日泳池',
             enName: 'Poolside',
             icon: '🏖️',
+            sealedCount: 2,
             subtitle: '陽光滿滿的泳池畔！把泳圈、泳裝、蛙鏡與熱帶水果通通歸位。',
             categories: [
                 { id: 'swim_ring', name: '泳圈', count: 5, radius: 0.068 },
@@ -38,6 +40,7 @@ const TidyHouseEngine = (() => {
             name: '雜亂房間',
             enName: 'Messy Room',
             icon: '🏠',
+            sealedCount: 3,
             subtitle: '地板堆滿球類、手套、玩偶與飲料瓶，善用 7 格暫存槽清出空間！',
             categories: [
                 { id: 'bottle', name: '飲料瓶', count: 5, radius: 0.058 },
@@ -54,6 +57,7 @@ const TidyHouseEngine = (() => {
             name: '野餐派對',
             enName: 'Picnic Party',
             icon: '🍱',
+            sealedCount: 4,
             subtitle: '派對結束後的野餐墊大整理！把便當、零食、餐具與保溫壺收乾淨。',
             categories: [
                 { id: 'bento', name: '野餐便當', count: 5, radius: 0.064 },
@@ -292,7 +296,21 @@ const TidyHouseEngine = (() => {
                 ...item,
                 x: Math.max(0.10, Math.min(0.90, x)),
                 y: Math.max(0.13, Math.min(0.88, y)),
-                zIndex: i + 1
+                zIndex: i + 1,
+                sealed: false,
+                sealRemaining: 0
+            });
+        }
+
+        // Seal a subset of mid/later-category items into taped cardboard cartons (unlock by collecting target items)
+        const targetSealCount = Math.max(0, Number(room.sealedCount) || 0);
+        if (targetSealCount > 0) {
+            const sealCandidates = placed.filter((it) => !activeIds.has(it.categoryId));
+            shuffleInPlace(sealCandidates, rng);
+            const chosenToSeal = sealCandidates.slice(0, targetSealCount);
+            chosenToSeal.forEach((it, idx) => {
+                it.sealed = true;
+                it.sealRemaining = idx >= 2 ? 3 : 2;
             });
         }
 
@@ -315,6 +333,21 @@ const TidyHouseEngine = (() => {
         };
 
         return state;
+    }
+
+    function decrementSeals(state, amount = 1) {
+        const unsealed = [];
+        if (amount <= 0) return unsealed;
+        for (const it of state.items) {
+            if (it.removed || !it.sealed) continue;
+            it.sealRemaining = Math.max(0, (it.sealRemaining || 1) - amount);
+            if (it.sealRemaining <= 0) {
+                it.sealed = false;
+                it.sealRemaining = 0;
+                unsealed.push({ ...it });
+            }
+        }
+        return unsealed;
     }
 
     function findMatchingBoxIndex(activeBoxes, categoryId) {
@@ -372,9 +405,9 @@ const TidyHouseEngine = (() => {
         }
 
         if (state.tray.length >= TRAY_CAPACITY) {
-            // Player can still survive ONLY if there is an unblocked item on the board matching an active box
+            // Player can still survive ONLY if there is an unblocked, unsealed item matching an active box
             const hasDirectMatch = remainingItems.some((it) => {
-                if (isItemBlocked(state.items, it.uid)) return false;
+                if (it.sealed || isItemBlocked(state.items, it.uid)) return false;
                 return findMatchingBoxIndex(state.activeBoxes, it.categoryId) >= 0;
             });
             if (!hasDirectMatch) {
@@ -401,6 +434,9 @@ const TidyHouseEngine = (() => {
         if (!item) {
             return { ok: false, reason: 'not_found' };
         }
+        if (item.sealed) {
+            return { ok: false, reason: 'sealed', item, sealRemaining: item.sealRemaining };
+        }
         if (isItemBlocked(state.items, uid)) {
             return { ok: false, reason: 'blocked', item };
         }
@@ -418,6 +454,7 @@ const TidyHouseEngine = (() => {
             state.activeBoxes[boxIndex].collected++;
             state.combo++;
             state.score += 25 + Math.min(25, (state.combo - 1) * 5);
+            const unsealedItems = decrementSeals(state, 1);
             const { completedBoxes, vacuumed } = resolveCompletedBoxesAndVacuum(state);
             const status = evaluateGameStatus(state);
             return {
@@ -427,6 +464,7 @@ const TidyHouseEngine = (() => {
                 boxIndex,
                 completedBoxes,
                 vacuumed,
+                unsealedItems,
                 status
             };
         }
@@ -449,6 +487,7 @@ const TidyHouseEngine = (() => {
             trayIndex,
             completedBoxes: [],
             vacuumed: [],
+            unsealedItems: [],
             status
         };
     }
@@ -466,7 +505,7 @@ const TidyHouseEngine = (() => {
         if (state.status !== 'playing') return null;
         const remaining = state.items.filter((it) => !it.removed);
 
-        // 1) Prefer an unblocked item matching one of the 3 active boxes (prioritize boxes closest to completion)
+        // 1) Prefer an unblocked, unsealed item matching one of the 3 active boxes
         const boxPriority = state.activeBoxes
             .map((b, idx) => (b ? { idx, categoryId: b.categoryId, remainingNeed: b.target - b.collected } : null))
             .filter(Boolean)
@@ -474,7 +513,7 @@ const TidyHouseEngine = (() => {
 
         for (const bp of boxPriority) {
             const match = remaining
-                .filter((it) => it.categoryId === bp.categoryId && !isItemBlocked(state.items, it.uid))
+                .filter((it) => !it.sealed && it.categoryId === bp.categoryId && !isItemBlocked(state.items, it.uid))
                 .sort((a, b) => b.zIndex - a.zIndex)[0];
             if (match) {
                 return {
@@ -486,15 +525,15 @@ const TidyHouseEngine = (() => {
             }
         }
 
-        // 2) If all active-box items are buried, highlight the topmost unblocked blocker sitting on top of one
+        // 2) If all active-box items are buried, highlight the topmost unblocked & unsealed blocker
         for (const bp of boxPriority) {
-            const buried = remaining.find((it) => it.categoryId === bp.categoryId);
+            const buried = remaining.find((it) => !it.sealed && it.categoryId === bp.categoryId);
             if (!buried) continue;
             let current = buried;
             for (let depth = 0; depth < 8; depth++) {
                 const blockers = getBlockingItems(state.items, current.uid);
                 if (blockers.length === 0) break;
-                const unblockedBlocker = blockers.find((b) => !isItemBlocked(state.items, b.uid));
+                const unblockedBlocker = blockers.find((b) => !b.sealed && !isItemBlocked(state.items, b.uid));
                 if (unblockedBlocker) {
                     return {
                         uid: unblockedBlocker.uid,
@@ -520,7 +559,7 @@ const TidyHouseEngine = (() => {
         }
 
         const pulled = [];
-        const remaining = state.items.filter((it) => !it.removed);
+        const remaining = state.items.filter((it) => !it.removed && !it.sealed);
         const candidates = [];
 
         // Prioritize active boxes closest to completion
@@ -558,6 +597,7 @@ const TidyHouseEngine = (() => {
             pulled.push({ item: { ...realItem }, boxIndex: c.boxIndex });
         }
 
+        const unsealedItems = decrementSeals(state, pulled.length);
         const { completedBoxes, vacuumed } = resolveCompletedBoxesAndVacuum(state);
         const status = evaluateGameStatus(state);
 
@@ -566,6 +606,7 @@ const TidyHouseEngine = (() => {
             pulled,
             completedBoxes,
             vacuumed,
+            unsealedItems,
             status
         };
     }

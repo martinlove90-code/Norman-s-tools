@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>尋物收納屋 Tidy House・安姆工具箱</title>
     <link rel="stylesheet" href="theme.css">
-    <link rel="stylesheet" href="tidy-house.css?v=2">
+    <link rel="stylesheet" href="tidy-house.css?v=3">
     <meta name="theme-color" content="#0f172a">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -53,11 +53,29 @@
             <div id="stageWrap" class="tidy-stage-wrap">
                 <canvas id="tidyCanvas" aria-label="尋物收納房間畫布"></canvas>
 
+                <div class="stage-zoom-controls" role="group" aria-label="畫面縮放控制">
+                    <button type="button" id="zoomOutBtn" class="zoom-btn" aria-label="縮小畫面" title="縮小">－</button>
+                    <button type="button" id="zoomResetBtn" class="zoom-btn zoom-level-btn" aria-label="重設縮放" title="重設為 1.0×">1.0×</button>
+                    <button type="button" id="zoomInBtn" class="zoom-btn" aria-label="放大畫面" title="放大">＋</button>
+                </div>
+
                 <div id="winModal" class="tidy-modal" hidden>
                     <div class="tidy-modal-card tidy-modal-win" role="dialog" aria-modal="true" aria-labelledby="winTitle">
                         <div id="winStars" class="modal-stars" aria-label="整理星等">⭐⭐⭐</div>
                         <h2 id="winTitle">整理完成！房間煥然一新！</h2>
                         <p id="winStats">共使用 0 步・獲得 0 分</p>
+                        <div id="compareWrap" class="compare-wrap" hidden>
+                            <div class="compare-stage">
+                                <img id="compareAfterImg" class="compare-img" alt="整理後乾淨房間">
+                                <div id="compareBeforeClip" class="compare-before-clip">
+                                    <img id="compareBeforeImg" class="compare-img" alt="整理前雜亂房間">
+                                </div>
+                                <div id="compareDivider" class="compare-divider" aria-hidden="true"><span>↔</span></div>
+                                <span class="compare-tag compare-tag-before">整理前</span>
+                                <span class="compare-tag compare-tag-after">整理後</span>
+                            </div>
+                            <input type="range" id="compareSlider" class="compare-slider" min="0" max="100" value="50" aria-label="拖曳比較整理前後差異">
+                        </div>
                         <div class="modal-actions">
                             <button type="button" id="nextRoomBtn">✨ 整理下一間房間</button>
                             <button type="button" id="shareWinBtn" class="btn-update">📋 複製整理戰績</button>
@@ -105,9 +123,9 @@
     </main>
 
     <script src="storage.js"></script>
-    <script src="tidy-house-engine.js?v=1"></script>
-    <script src="tidy-house-art.js?v=2"></script>
-    <script src="tidy-house-ui.js?v=2"></script>
+    <script src="tidy-house-engine.js?v=2"></script>
+    <script src="tidy-house-art.js?v=3"></script>
+    <script src="tidy-house-ui.js?v=3"></script>
     <script src="pwa-register.js?v=1" defer></script>
 </body>
 </html>
