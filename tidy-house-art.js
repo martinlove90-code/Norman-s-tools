@@ -61,6 +61,161 @@ const TidyHouseArt = (() => {
     function drawRoomBackground(ctx, roomId, w, h, now = 0) {
         ctx.save();
 
+        if (roomId === 'kitchen') {
+            // Warm cream & sage checkerboard kitchen floor tiles
+            const tile = Math.max(30, Math.round(w / 10));
+            for (let gx = 0, ci = 0; gx < w; gx += tile, ci++) {
+                for (let gy = 0, ri = 0; gy < h; gy += tile, ri++) {
+                    ctx.fillStyle = (ci + ri) % 2 === 0 ? '#fef9ec' : '#e6f4ea';
+                    ctx.fillRect(gx, gy, tile, tile);
+                }
+            }
+            // Kitchen counter strip along top
+            ctx.fillStyle = '#e7d5bc';
+            ctx.fillRect(0, 0, w, h * 0.14);
+            ctx.strokeStyle = 'rgba(120, 82, 48, 0.35)';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(0, h * 0.14);
+            ctx.lineTo(w, h * 0.14);
+            ctx.stroke();
+
+            // Wooden kitchen island / butcher block in center
+            roundRect(ctx, w * 0.15 + 5, h * 0.24 + 6, w * 0.70, h * 0.56, 18);
+            ctx.fillStyle = 'rgba(92, 58, 34, 0.14)';
+            ctx.fill();
+            roundRect(ctx, w * 0.15, h * 0.24, w * 0.70, h * 0.56, 18);
+            ctx.fillStyle = '#efd2ac';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(133, 77, 39, 0.42)';
+            ctx.lineWidth = 2.6;
+            ctx.stroke();
+            // Cutting board detail on island
+            roundRect(ctx, w * 0.22, h * 0.32, w * 0.26, h * 0.22, 10);
+            ctx.fillStyle = 'rgba(217, 165, 108, 0.55)';
+            ctx.fill();
+            ctx.restore();
+            return;
+        }
+
+        if (roomId === 'convenience') {
+            // Bright pastel convenience-store floor tiles
+            ctx.fillStyle = '#f1f5f9';
+            ctx.fillRect(0, 0, w, h);
+            const tile = Math.max(34, Math.round(w / 10));
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+            ctx.lineWidth = 1.2;
+            for (let x = 0; x <= w; x += tile) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, h);
+                ctx.stroke();
+            }
+            for (let y = 0; y <= h; y += tile) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(w, y);
+                ctx.stroke();
+            }
+            // Shelf aisle bands (top, middle, bottom)
+            const shelfYs = [0.16, 0.46, 0.76];
+            for (const sy of shelfYs) {
+                roundRect(ctx, w * 0.06, h * sy - 10, w * 0.88, h * 0.18, 12);
+                ctx.fillStyle = 'rgba(254, 243, 199, 0.72)';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(245, 158, 11, 0.36)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+            // Signature mint & coral store welcome stripe at top
+            ctx.fillStyle = '#34d399';
+            ctx.fillRect(0, 0, w, 6);
+            ctx.fillStyle = '#fb923c';
+            ctx.fillRect(0, 6, w, 4);
+            ctx.restore();
+            return;
+        }
+
+        if (roomId === 'playroom') {
+            // Soft pastel puzzle foam playmat tiles
+            const cols = 6;
+            const rows = 4;
+            const cw = w / cols;
+            const ch = h / rows;
+            const matColors = ['#fef3c7', '#e0f2fe', '#fce7f3', '#dcfce7'];
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    ctx.fillStyle = matColors[(r * 2 + c) % matColors.length];
+                    ctx.fillRect(c * cw, r * ch, cw, ch);
+                }
+            }
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+            ctx.lineWidth = 1.8;
+            for (let c = 1; c < cols; c++) {
+                ctx.beginPath();
+                ctx.moveTo(c * cw, 0);
+                ctx.lineTo(c * cw, h);
+                ctx.stroke();
+            }
+            for (let r = 1; r < rows; r++) {
+                ctx.beginPath();
+                ctx.moveTo(0, r * ch);
+                ctx.lineTo(w, r * ch);
+                ctx.stroke();
+            }
+            // Cozy round star rug in center
+            ctx.beginPath();
+            ctx.arc(w * 0.5, h * 0.5, Math.min(w, h) * 0.34, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(244, 114, 182, 0.35)';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([8, 6]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.restore();
+            return;
+        }
+
+        if (roomId === 'camping') {
+            // Cozy sunset-warm forest clearing
+            const clearing = ctx.createRadialGradient(w * 0.5, h * 0.55, w * 0.08, w * 0.5, h * 0.5, w * 0.72);
+            clearing.addColorStop(0, '#d9f99d');
+            clearing.addColorStop(0.6, '#86efac');
+            clearing.addColorStop(1, '#4ade80');
+            ctx.fillStyle = clearing;
+            ctx.fillRect(0, 0, w, h);
+
+            // Pine tree canopies in corners
+            const pines = [[0.03, 0.06], [0.97, 0.06], [0.03, 0.94], [0.97, 0.94]];
+            for (const [px, py] of pines) {
+                ctx.fillStyle = 'rgba(21, 128, 61, 0.38)';
+                ctx.beginPath();
+                ctx.arc(w * px, h * py, Math.min(w, h) * 0.16, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Cream canvas glamping ground mat
+            roundRect(ctx, w * 0.10, h * 0.12, w * 0.80, h * 0.76, 22);
+            ctx.fillStyle = 'rgba(254, 243, 199, 0.74)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(180, 83, 9, 0.38)';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Glowing campfire ring at bottom center
+            const glow = 0.45 + Math.sin(now * 0.006) * 0.15;
+            const fireGrad = ctx.createRadialGradient(w * 0.5, h * 0.84, 4, w * 0.5, h * 0.84, 52);
+            fireGrad.addColorStop(0, `rgba(251, 146, 60, ${glow})`);
+            fireGrad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+            ctx.fillStyle = fireGrad;
+            ctx.beginPath();
+            ctx.arc(w * 0.5, h * 0.84, 52, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            return;
+        }
+
         if (roomId === 'poolside') {
             // Warm travertine stone deck pavers with subtle tonal variation
             ctx.fillStyle = '#f2e6d3';
@@ -1257,6 +1412,558 @@ const TidyHouseArt = (() => {
                 ctx.stroke();
                 break;
             }
+            case 'frying_pan': {
+                const col = ['#334155', '#475569', '#1e293b'][variant % 3];
+                // Handle
+                roundRect(ctx, r * 0.30, -r * 0.12, r * 0.56, r * 0.22, r * 0.08);
+                ctx.fillStyle = '#b45309';
+                ctx.fill();
+                ctx.stroke();
+                // Pan body
+                ctx.beginPath();
+                ctx.arc(-r * 0.14, 0, r * 0.56, 0, Math.PI * 2);
+                ctx.fillStyle = col;
+                ctx.fill();
+                ctx.stroke();
+                // Sunny-side up egg inside!
+                ctx.beginPath();
+                ctx.ellipse(-r * 0.14, 0, r * 0.34, r * 0.28, 0.2, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(-r * 0.12, 0, r * 0.15, 0, Math.PI * 2);
+                ctx.fillStyle = '#facc15';
+                ctx.fill();
+                break;
+            }
+            case 'spice_jar': {
+                const col = ['#ef4444', '#f59e0b', '#22c55e'][variant % 3];
+                roundRect(ctx, -r * 0.30, -r * 0.72, r * 0.60, r * 0.26, r * 0.08);
+                ctx.fillStyle = '#94a3b8';
+                ctx.fill();
+                ctx.stroke();
+                roundRect(ctx, -r * 0.42, -r * 0.46, r * 0.84, r * 1.12, r * 0.16);
+                ctx.fillStyle = '#f8fafc';
+                ctx.fill();
+                ctx.stroke();
+                roundRect(ctx, -r * 0.34, -r * 0.18, r * 0.68, r * 0.76, r * 0.10);
+                ctx.fillStyle = col;
+                ctx.fill();
+                drawSpecularPill(ctx, -r * 0.22, -r * 0.10, r * 0.06, r * 0.24, 0, 0.65);
+                break;
+            }
+            case 'toaster': {
+                const crust = ['#d97706', '#b45309', '#ca8a04'][variant % 3];
+                // Cute toast slice with pat of butter
+                ctx.fillStyle = crust;
+                roundRect(ctx, -r * 0.56, -r * 0.44, r * 1.12, r * 1.06, r * 0.22);
+                ctx.fill();
+                ctx.stroke();
+                roundRect(ctx, -r * 0.42, -r * 0.30, r * 0.84, r * 0.78, r * 0.14);
+                ctx.fillStyle = '#fef3c7';
+                ctx.fill();
+                roundRect(ctx, -r * 0.18, -r * 0.14, r * 0.36, r * 0.30, r * 0.06);
+                ctx.fillStyle = '#fde047';
+                ctx.fill();
+                ctx.stroke();
+                break;
+            }
+            case 'veggie': {
+                if (variant % 3 === 0) {
+                    // Carrot
+                    ctx.fillStyle = '#f97316';
+                    ctx.beginPath();
+                    ctx.moveTo(-r * 0.34, -r * 0.30);
+                    ctx.lineTo(r * 0.34, -r * 0.30);
+                    ctx.lineTo(0, r * 0.72);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = '#22c55e';
+                    ctx.beginPath();
+                    ctx.arc(0, -r * 0.48, r * 0.24, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                } else if (variant % 3 === 1) {
+                    // Broccoli
+                    ctx.fillStyle = '#84cc16';
+                    roundRect(ctx, -r * 0.18, r * 0.08, r * 0.36, r * 0.58, r * 0.10);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = '#16a34a';
+                    ctx.beginPath();
+                    ctx.arc(-r * 0.24, -r * 0.12, r * 0.28, 0, Math.PI * 2);
+                    ctx.arc(r * 0.24, -r * 0.12, r * 0.28, 0, Math.PI * 2);
+                    ctx.arc(0, -r * 0.30, r * 0.30, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                } else {
+                    // Tomato
+                    ctx.fillStyle = '#ef4444';
+                    ctx.beginPath();
+                    ctx.arc(0, r * 0.08, r * 0.56, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = '#16a34a';
+                    ctx.beginPath();
+                    ctx.arc(0, -r * 0.44, r * 0.18, 0, Math.PI * 2);
+                    ctx.fill();
+                    drawSpecularPill(ctx, -r * 0.20, -r * 0.12, r * 0.14, r * 0.08, -0.5, 0.7);
+                }
+                break;
+            }
+            case 'cupcake': {
+                const icing = ['#f472b6', '#fef3c7', '#60a5fa'][variant % 3];
+                // Wrapper cup
+                ctx.fillStyle = '#fb923c';
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.48, r * 0.04);
+                ctx.lineTo(r * 0.48, r * 0.04);
+                ctx.lineTo(r * 0.34, r * 0.66);
+                ctx.lineTo(-r * 0.34, r * 0.66);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                // Swirled frosting
+                ctx.fillStyle = icing;
+                ctx.beginPath();
+                ctx.arc(0, -r * 0.10, r * 0.48, Math.PI, 0);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                // Cherry on top
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath();
+                ctx.arc(0, -r * 0.56, r * 0.15, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                break;
+            }
+            case 'teapot': {
+                const col = ['#38bdf8', '#f43f5e', '#facc15'][variant % 3];
+                // Spout & handle
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.45, 0);
+                ctx.lineTo(-r * 0.76, -r * 0.24);
+                ctx.lineWidth = Math.max(3, r * 0.16);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(r * 0.48, r * 0.06, r * 0.26, -Math.PI * 0.5, Math.PI * 0.5);
+                ctx.stroke();
+                ctx.lineWidth = Math.max(1.8, r * 0.095);
+                // Body
+                ctx.fillStyle = col;
+                ctx.beginPath();
+                ctx.ellipse(0, r * 0.14, r * 0.54, r * 0.46, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                // Lid knob
+                ctx.fillStyle = '#fef3c7';
+                ctx.beginPath();
+                ctx.arc(0, -r * 0.38, r * 0.14, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                drawSpecularPill(ctx, -r * 0.20, -r * 0.02, r * 0.14, r * 0.08, -0.4, 0.65);
+                break;
+            }
+            case 'bowl': {
+                const col = ['#60a5fa', '#fb7185', '#4ade80'][variant % 3];
+                ctx.fillStyle = col;
+                ctx.beginPath();
+                ctx.arc(0, -r * 0.04, r * 0.64, 0, Math.PI);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#fffbeb';
+                ctx.beginPath();
+                ctx.ellipse(0, -r * 0.04, r * 0.64, r * 0.16, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                break;
+            }
+            case 'onigiri': {
+                // Rounded white rice triangle + nori seaweed wrap
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.moveTo(0, -r * 0.66);
+                ctx.quadraticCurveTo(r * 0.74, r * 0.48, r * 0.56, r * 0.62);
+                ctx.lineTo(-r * 0.56, r * 0.62);
+                ctx.quadraticCurveTo(-r * 0.74, r * 0.48, 0, -r * 0.66);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                roundRect(ctx, -r * 0.32, r * 0.16, r * 0.64, r * 0.46, r * 0.08);
+                ctx.fillStyle = '#1e293b';
+                ctx.fill();
+                ctx.stroke();
+                // Filling indicator dot
+                ctx.fillStyle = ['#ef4444', '#fb923c', '#4ade80'][variant % 3];
+                ctx.beginPath();
+                ctx.arc(0, -r * 0.14, r * 0.12, 0, Math.PI * 2);
+                ctx.fill();
+                break;
+            }
+            case 'ramen_cup': {
+                const col = ['#ef4444', '#f59e0b', '#38bdf8'][variant % 3];
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.54, -r * 0.42);
+                ctx.lineTo(r * 0.54, -r * 0.42);
+                ctx.lineTo(r * 0.38, r * 0.68);
+                ctx.lineTo(-r * 0.38, r * 0.68);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = col;
+                ctx.fillRect(-r * 0.44, -r * 0.10, r * 0.88, r * 0.36);
+                ctx.fillStyle = '#fde047';
+                ctx.beginPath();
+                ctx.ellipse(0, -r * 0.42, r * 0.54, r * 0.14, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                break;
+            }
+            case 'popsicle': {
+                const col = ['#fb7185', '#38bdf8', '#a3e635'][variant % 3];
+                roundRect(ctx, -r * 0.12, r * 0.24, r * 0.24, r * 0.52, r * 0.08);
+                ctx.fillStyle = '#e5be91';
+                ctx.fill();
+                ctx.stroke();
+                roundRect(ctx, -r * 0.40, -r * 0.68, r * 0.80, r * 1.00, r * 0.32);
+                ctx.fillStyle = col;
+                ctx.fill();
+                ctx.stroke();
+                drawSpecularPill(ctx, -r * 0.16, -r * 0.24, r * 0.08, r * 0.26, 0, 0.62);
+                break;
+            }
+            case 'milk_carton': {
+                const col = ['#38bdf8', '#f472b6', '#4ade80'][variant % 3];
+                roundRect(ctx, -r * 0.42, -r * 0.24, r * 0.84, r * 0.94, r * 0.08);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                ctx.stroke();
+                // Gable roof top
+                ctx.fillStyle = col;
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.42, -r * 0.24);
+                ctx.lineTo(0, -r * 0.68);
+                ctx.lineTo(r * 0.42, -r * 0.24);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillRect(-r * 0.40, r * 0.06, r * 0.80, r * 0.32);
+                break;
+            }
+            case 'soda_can': {
+                const col = ['#ef4444', '#22c55e', '#3b82f6'][variant % 3];
+                roundRect(ctx, -r * 0.38, -r * 0.58, r * 0.76, r * 1.18, r * 0.16);
+                ctx.fillStyle = col;
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#e2e8f0';
+                ctx.beginPath();
+                ctx.ellipse(0, -r * 0.52, r * 0.34, r * 0.10, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(0, 0, r * 0.20, 0, Math.PI * 2);
+                ctx.fill();
+                drawSpecularPill(ctx, -r * 0.20, -r * 0.10, r * 0.06, r * 0.30, 0, 0.6);
+                break;
+            }
+            case 'donut': {
+                const glaze = ['#f472b6', '#78350f', '#fde047'][variant % 3];
+                ctx.beginPath();
+                ctx.arc(0, 0, r * 0.66, 0, Math.PI * 2);
+                ctx.fillStyle = '#eab676';
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(0, -r * 0.03, r * 0.54, 0, Math.PI * 2);
+                ctx.fillStyle = glaze;
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2);
+                ctx.fillStyle = '#f1f5f9';
+                ctx.fill();
+                ctx.stroke();
+                drawSpecularPill(ctx, -r * 0.28, -r * 0.32, r * 0.14, r * 0.06, -0.6, 0.72);
+                break;
+            }
+            case 'candy': {
+                const col = ['#f43f5e', '#a855f7', '#fbbf24'][variant % 3];
+                // Twisted wrapper ends
+                ctx.fillStyle = col;
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.36, 0);
+                ctx.lineTo(-r * 0.76, -r * 0.34);
+                ctx.lineTo(-r * 0.76, r * 0.34);
+                ctx.closePath();
+                ctx.moveTo(r * 0.36, 0);
+                ctx.lineTo(r * 0.76, -r * 0.34);
+                ctx.lineTo(r * 0.76, r * 0.34);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.ellipse(0, 0, r * 0.44, r * 0.36, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                drawSpecularPill(ctx, -r * 0.14, -r * 0.14, r * 0.14, r * 0.06, -0.4, 0.72);
+                break;
+            }
+            case 'blocks': {
+                const col = ['#ef4444', '#3b82f6', '#facc15'][variant % 3];
+                roundRect(ctx, -r * 0.56, -r * 0.56, r * 1.12, r * 1.12, r * 0.14);
+                ctx.fillStyle = col;
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#ffffff';
+                ctx.font = `900 ${Math.max(11, Math.round(r * 0.62))}px "Segoe UI", sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(['A', 'B', 'C'][variant % 3], 0, 1);
+                break;
+            }
+            case 'toy_train': {
+                const col = ['#ef4444', '#22c55e', '#3b82f6'][variant % 3];
+                // Smokestack
+                roundRect(ctx, -r * 0.54, -r * 0.62, r * 0.24, r * 0.38, r * 0.06);
+                ctx.fillStyle = '#facc15';
+                ctx.fill();
+                ctx.stroke();
+                // Cabin & boiler
+                roundRect(ctx, -r * 0.66, -r * 0.26, r * 1.32, r * 0.66, r * 0.14);
+                ctx.fillStyle = col;
+                ctx.fill();
+                ctx.stroke();
+                // Wheels
+                ctx.fillStyle = '#334155';
+                ctx.beginPath();
+                ctx.arc(-r * 0.34, r * 0.44, r * 0.20, 0, Math.PI * 2);
+                ctx.arc(r * 0.34, r * 0.44, r * 0.20, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                break;
+            }
+            case 'dino': {
+                const col = ['#4ade80', '#38bdf8', '#fb923c'][variant % 3];
+                ctx.fillStyle = col;
+                // Tail + body + cute head
+                ctx.beginPath();
+                ctx.ellipse(-r * 0.06, r * 0.24, r * 0.50, r * 0.36, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(r * 0.26, -r * 0.28, r * 0.32, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = INK;
+                ctx.beginPath();
+                ctx.arc(r * 0.36, -r * 0.32, r * 0.06, 0, Math.PI * 2);
+                ctx.fill();
+                break;
+            }
+            case 'gamepad': {
+                const col = ['#6366f1', '#ec4899', '#334155'][variant % 3];
+                roundRect(ctx, -r * 0.72, -r * 0.38, r * 1.44, r * 0.78, r * 0.34);
+                ctx.fillStyle = col;
+                ctx.fill();
+                ctx.stroke();
+                // D-pad & action buttons
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(-r * 0.46, -r * 0.06, r * 0.28, r * 0.10);
+                ctx.fillRect(-r * 0.37, -r * 0.15, r * 0.10, r * 0.28);
+                ctx.fillStyle = '#fde047';
+                ctx.beginPath();
+                ctx.arc(r * 0.26, -r * 0.08, r * 0.08, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#4ade80';
+                ctx.beginPath();
+                ctx.arc(r * 0.44, r * 0.06, r * 0.08, 0, Math.PI * 2);
+                ctx.fill();
+                break;
+            }
+            case 'crayon': {
+                const col = ['#facc15', '#38bdf8', '#fb7185'][variant % 3];
+                roundRect(ctx, -r * 0.54, -r * 0.38, r * 1.08, r * 1.04, r * 0.14);
+                ctx.fillStyle = col;
+                ctx.fill();
+                ctx.stroke();
+                // Peeking colorful crayon tips
+                const tips = ['#ef4444', '#22c55e', '#3b82f6'];
+                tips.forEach((tc, ti) => {
+                    const tx = (ti - 1) * r * 0.30;
+                    ctx.fillStyle = tc;
+                    ctx.beginPath();
+                    ctx.moveTo(tx - r * 0.10, -r * 0.38);
+                    ctx.lineTo(tx, -r * 0.68);
+                    ctx.lineTo(tx + r * 0.10, -r * 0.38);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                });
+                break;
+            }
+            case 'rubber_duck': {
+                const col = ['#facc15', '#fde047', '#fbbf24'][variant % 3];
+                ctx.fillStyle = col;
+                ctx.beginPath();
+                ctx.ellipse(-r * 0.04, r * 0.24, r * 0.56, r * 0.38, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(r * 0.22, -r * 0.24, r * 0.32, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                // Orange beak
+                ctx.fillStyle = '#f97316';
+                ctx.beginPath();
+                ctx.ellipse(r * 0.56, -r * 0.20, r * 0.18, r * 0.10, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = INK;
+                ctx.beginPath();
+                ctx.arc(r * 0.30, -r * 0.30, r * 0.06, 0, Math.PI * 2);
+                ctx.fill();
+                break;
+            }
+            case 'storybook': {
+                const col = ['#f43f5e', '#38bdf8', '#22c55e'][variant % 3];
+                roundRect(ctx, -r * 0.58, -r * 0.56, r * 1.16, r * 1.14, r * 0.12);
+                ctx.fillStyle = col;
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#fffbeb';
+                ctx.fillRect(-r * 0.54, r * 0.38, r * 1.08, r * 0.16);
+                ctx.fillStyle = '#fde047';
+                ctx.beginPath();
+                ctx.arc(0, -r * 0.06, r * 0.22, 0, Math.PI * 2);
+                ctx.fill();
+                break;
+            }
+            case 'lantern': {
+                const col = ['#ef4444', '#16a34a', '#f59e0b'][variant % 3];
+                // Top handle
+                ctx.beginPath();
+                ctx.arc(0, -r * 0.56, r * 0.22, Math.PI, 0);
+                ctx.stroke();
+                // Warm glowing glass cylinder
+                roundRect(ctx, -r * 0.38, -r * 0.36, r * 0.76, r * 0.72, r * 0.10);
+                ctx.fillStyle = '#fef08a';
+                ctx.fill();
+                ctx.stroke();
+                // Cap & base
+                roundRect(ctx, -r * 0.46, -r * 0.52, r * 0.92, r * 0.22, r * 0.08);
+                ctx.fillStyle = col;
+                ctx.fill();
+                ctx.stroke();
+                roundRect(ctx, -r * 0.46, r * 0.32, r * 0.92, r * 0.30, r * 0.10);
+                ctx.fill();
+                ctx.stroke();
+                break;
+            }
+            case 'sleeping_bag': {
+                const col = ['#0ea5e9', '#f97316', '#10b981'][variant % 3];
+                roundRect(ctx, -r * 0.66, -r * 0.38, r * 1.32, r * 0.76, r * 0.32);
+                ctx.fillStyle = col;
+                ctx.fill();
+                ctx.stroke();
+                // Straps
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(-r * 0.36, -r * 0.38, r * 0.14, r * 0.76);
+                ctx.fillRect(r * 0.22, -r * 0.38, r * 0.14, r * 0.76);
+                break;
+            }
+            case 'campfire_log': {
+                ctx.fillStyle = '#92400e';
+                roundRect(ctx, -r * 0.68, -r * 0.22, r * 1.36, r * 0.42, r * 0.16);
+                ctx.fill();
+                ctx.stroke();
+                roundRect(ctx, -r * 0.54, r * 0.10, r * 1.08, r * 0.40, r * 0.16);
+                ctx.fill();
+                ctx.stroke();
+                // Wood ring end
+                ctx.fillStyle = '#fde68a';
+                ctx.beginPath();
+                ctx.arc(r * 0.50, -r * 0.01, r * 0.16, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                break;
+            }
+            case 'coffee_pot': {
+                const col = ['#64748b', '#dc2626', '#0f766e'][variant % 3];
+                ctx.fillStyle = col;
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.34, -r * 0.50);
+                ctx.lineTo(r * 0.34, -r * 0.50);
+                ctx.lineTo(r * 0.48, r * 0.62);
+                ctx.lineTo(-r * 0.48, r * 0.62);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                drawSpecularPill(ctx, -r * 0.18, r * 0.04, r * 0.07, r * 0.28, 0, 0.55);
+                break;
+            }
+            case 'skewer': {
+                ctx.strokeStyle = '#92400e';
+                ctx.lineWidth = Math.max(2.6, r * 0.12);
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.68, r * 0.62);
+                ctx.lineTo(r * 0.68, -r * 0.62);
+                ctx.stroke();
+                ctx.strokeStyle = INK;
+                ctx.lineWidth = Math.max(1.8, r * 0.095);
+                const bits = [[-0.28, 0.26, '#b45309'], [0, 0, '#22c55e'], [0.28, -0.26, '#ef4444']];
+                for (const [bx, by, bc] of bits) {
+                    ctx.fillStyle = bc;
+                    ctx.beginPath();
+                    ctx.arc(bx * r, by * r, r * 0.22, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+                break;
+            }
+            case 'compass': {
+                ctx.beginPath();
+                ctx.arc(0, 0, r * 0.64, 0, Math.PI * 2);
+                ctx.fillStyle = '#fbbf24';
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(0, 0, r * 0.48, 0, Math.PI * 2);
+                ctx.fillStyle = '#fffbeb';
+                ctx.fill();
+                // Red & dark needle
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath();
+                ctx.moveTo(0, -r * 0.38);
+                ctx.lineTo(r * 0.12, 0);
+                ctx.lineTo(-r * 0.12, 0);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = '#334155';
+                ctx.beginPath();
+                ctx.moveTo(0, r * 0.38);
+                ctx.lineTo(r * 0.12, 0);
+                ctx.lineTo(-r * 0.12, 0);
+                ctx.closePath();
+                ctx.fill();
+                break;
+            }
+            case 'backpack': {
+                const col = ['#059669', '#ea580c', '#2563eb'][variant % 3];
+                roundRect(ctx, -r * 0.56, -r * 0.58, r * 1.12, r * 1.24, r * 0.28);
+                ctx.fillStyle = col;
+                ctx.fill();
+                ctx.stroke();
+                roundRect(ctx, -r * 0.38, r * 0.08, r * 0.76, r * 0.44, r * 0.12);
+                ctx.fillStyle = '#fef3c7';
+                ctx.fill();
+                ctx.stroke();
+                break;
+            }
             default: {
                 ctx.beginPath();
                 ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
@@ -1365,6 +2072,83 @@ const TidyHouseArt = (() => {
         ctx.restore();
     }
 
+    function drawMysteryBag(ctx, bag, cx, cy, pixelR, opts = {}) {
+        const { highlighted = false, hovered = false, now = 0 } = opts;
+        const scale = hovered ? 1.10 : 1;
+        ctx.save();
+        ctx.translate(cx, cy - (hovered ? 3 : 0));
+        ctx.scale(scale, scale);
+        ctx.rotate(bag.rot || 0);
+
+        if (highlighted) {
+            const pulse = 1 + Math.sin(now * 0.008) * 0.12;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(0, 0, pixelR * 1.04 * pulse, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.38)';
+            ctx.fill();
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 3.2;
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(59, 36, 26, 0.34)';
+        ctx.shadowBlur = hovered ? 10 : 6;
+        ctx.shadowOffsetX = 2;
+        ctx.shadowOffsetY = hovered ? 6 : 4;
+
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = Math.max(1.8, pixelR * 0.095);
+
+        // Soft fabric pouch body (cozy lavender-indigo canvas)
+        roundRect(ctx, -pixelR * 0.72, -pixelR * 0.48, pixelR * 1.44, pixelR * 1.06, pixelR * 0.24);
+        ctx.fillStyle = '#8b5cf6';
+        ctx.fill();
+        ctx.stroke();
+
+        // Bottom shading & stitched pocket
+        roundRect(ctx, -pixelR * 0.66, pixelR * 0.08, pixelR * 1.32, pixelR * 0.46, pixelR * 0.16);
+        ctx.fillStyle = '#7c3aed';
+        ctx.fill();
+
+        // Gold zipper track across top
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = Math.max(2.2, pixelR * 0.11);
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(-pixelR * 0.62, -pixelR * 0.26);
+        ctx.lineTo(pixelR * 0.56, -pixelR * 0.26);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Brass zipper pull tab on right
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = Math.max(1.5, pixelR * 0.08);
+        roundRect(ctx, pixelR * 0.44, -pixelR * 0.36, pixelR * 0.24, pixelR * 0.34, pixelR * 0.08);
+        ctx.fillStyle = '#facc15';
+        ctx.fill();
+        ctx.stroke();
+
+        // Crisp "×2" badge in center
+        roundRect(ctx, -pixelR * 0.44, -pixelR * 0.08, pixelR * 0.88, pixelR * 0.48, pixelR * 0.16);
+        ctx.fillStyle = '#fef3c7';
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = INK;
+        ctx.font = `900 ${Math.max(11, Math.round(pixelR * 0.40))}px "Segoe UI", system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('×2', 0, pixelR * 0.17);
+
+        ctx.restore();
+        ctx.restore();
+    }
+
     function renderItemIconDataUrl(categoryId, variant = 0, size = 56) {
         const key = `${categoryId}:${variant}:${size}`;
         if (iconCache.has(key)) return iconCache.get(key);
@@ -1383,6 +2167,7 @@ const TidyHouseArt = (() => {
     return {
         drawRoomBackground,
         drawItem,
+        drawMysteryBag,
         renderItemIconDataUrl
     };
 })();

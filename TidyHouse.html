@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>尋物收納屋 Tidy House・安姆工具箱</title>
     <link rel="stylesheet" href="theme.css">
-    <link rel="stylesheet" href="tidy-house.css?v=4">
+    <link rel="stylesheet" href="tidy-house.css?v=6">
     <meta name="theme-color" content="#0f172a">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -22,7 +22,8 @@
             <div class="tidy-title-row">
                 <h1>🧹 尋物收納屋</h1>
                 <div class="tidy-quick-meta">
-                    <span id="queueBadge" class="queue-badge" title="待完成收納箱">📦 0/6</span>
+                    <span id="starsBadge" class="stars-badge" title="累積星等">⭐ 0/24</span>
+                    <span id="queueBadge" class="queue-badge" title="已完成收納箱">📦 0/6</span>
                     <span id="cleanBadge" class="clean-badge">✨ 0%</span>
                     <button type="button" id="soundToggleBtn" class="tidy-icon-btn" aria-pressed="true" aria-label="切換遊戲音效" title="切換音效">🔊</button>
                 </div>
@@ -33,11 +34,16 @@
                 <button type="button" class="tidy-room-tab" data-room="poolside" aria-pressed="false">🏖️ 泳池</button>
                 <button type="button" class="tidy-room-tab" data-room="bedroom" aria-pressed="false">🏠 房間</button>
                 <button type="button" class="tidy-room-tab" data-room="picnic" aria-pressed="false">🍱 野餐</button>
+                <button type="button" class="tidy-room-tab" data-room="kitchen" aria-pressed="false">🍳 廚房</button>
+                <button type="button" class="tidy-room-tab" data-room="convenience" aria-pressed="false">🛒 超商</button>
+                <button type="button" class="tidy-room-tab" data-room="playroom" aria-pressed="false">🧸 遊戲</button>
+                <button type="button" class="tidy-room-tab" data-room="camping" aria-pressed="false">🏕️ 露營</button>
             </div>
         </header>
 
         <section class="tidy-board-shell" aria-label="尋物收納舞台">
-            <div class="tidy-organizer-header">
+            <div id="organizerHeader" class="tidy-organizer-header">
+                <div id="feverPill" class="fever-pill" hidden>🔥 整理狂熱 ×2！</div>
                 <div id="boxesRow" class="tidy-boxes-row" aria-label="目標收納箱"></div>
 
                 <div class="tidy-tray-wrap">
@@ -110,6 +116,11 @@
                 <span class="dock-icon" aria-hidden="true">🔍</span>
                 <span class="dock-label">提示</span>
             </button>
+            <button type="button" id="shuffleBtn" class="dock-btn dock-btn-shuffle">
+                <span class="dock-icon" aria-hidden="true">🌪️</span>
+                <span class="dock-label">洗牌</span>
+                <span id="shuffleBadge" class="dock-badge dock-badge-teal">2</span>
+            </button>
             <button type="button" id="magnetBtn" class="dock-btn dock-btn-magnet">
                 <span class="dock-icon" aria-hidden="true">🧲</span>
                 <span class="dock-label">磁鐵</span>
@@ -123,9 +134,9 @@
     </main>
 
     <script src="storage.js"></script>
-    <script src="tidy-house-engine.js?v=2"></script>
-    <script src="tidy-house-art.js?v=4"></script>
-    <script src="tidy-house-ui.js?v=3"></script>
+    <script src="tidy-house-engine.js?v=4"></script>
+    <script src="tidy-house-art.js?v=6"></script>
+    <script src="tidy-house-ui.js?v=5"></script>
     <script src="pwa-register.js?v=1" defer></script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 const TidyHouseEngine = (() => {
     const TRAY_CAPACITY = 7;
     const ACTIVE_BOX_COUNT = 3;
+    const FEVER_COMBO_THRESHOLD = 5;
 
     const ROOMS = [
         {
@@ -9,6 +10,7 @@ const TidyHouseEngine = (() => {
             enName: 'Living Room',
             icon: '🎄',
             sealedCount: 1,
+            bagCount: 1,
             subtitle: '節慶派對後的暖冬客廳，把散落的水晶球、聖誕襪與禮物收整齊吧！',
             categories: [
                 { id: 'snow_globe', name: '水晶球', count: 5, radius: 0.062 },
@@ -25,6 +27,7 @@ const TidyHouseEngine = (() => {
             enName: 'Poolside',
             icon: '🏖️',
             sealedCount: 2,
+            bagCount: 1,
             subtitle: '陽光滿滿的泳池畔！把泳圈、泳裝、蛙鏡與熱帶水果通通歸位。',
             categories: [
                 { id: 'swim_ring', name: '泳圈', count: 5, radius: 0.068 },
@@ -41,6 +44,7 @@ const TidyHouseEngine = (() => {
             enName: 'Messy Room',
             icon: '🏠',
             sealedCount: 3,
+            bagCount: 2,
             subtitle: '地板堆滿球類、手套、玩偶與飲料瓶，善用 7 格暫存槽清出空間！',
             categories: [
                 { id: 'bottle', name: '飲料瓶', count: 5, radius: 0.058 },
@@ -58,6 +62,7 @@ const TidyHouseEngine = (() => {
             enName: 'Picnic Party',
             icon: '🍱',
             sealedCount: 4,
+            bagCount: 2,
             subtitle: '派對結束後的野餐墊大整理！把便當、零食、餐具與保溫壺收乾淨。',
             categories: [
                 { id: 'bento', name: '野餐便當', count: 5, radius: 0.064 },
@@ -67,6 +72,78 @@ const TidyHouseEngine = (() => {
                 { id: 'fruit_slice', name: '水果切盤', count: 5, radius: 0.060 },
                 { id: 'jacket', name: '外套', count: 5, radius: 0.066 },
                 { id: 'juice', name: '果汁瓶', count: 4, radius: 0.056 }
+            ]
+        },
+        {
+            id: 'kitchen',
+            name: '料理廚房',
+            enName: 'Cozy Kitchen',
+            icon: '🍳',
+            sealedCount: 3,
+            bagCount: 2,
+            subtitle: '大廚下廚後的 40 件廚具與點心大整理！可雙指縮放看細節。',
+            categories: [
+                { id: 'frying_pan', name: '平底鍋', count: 5, radius: 0.062 },
+                { id: 'spice_jar', name: '調味罐', count: 6, radius: 0.054 },
+                { id: 'toaster', name: '烤吐司', count: 5, radius: 0.058 },
+                { id: 'veggie', name: '新鮮蔬果', count: 6, radius: 0.056 },
+                { id: 'cupcake', name: '杯子蛋糕', count: 6, radius: 0.056 },
+                { id: 'teapot', name: '琺瑯茶壺', count: 6, radius: 0.060 },
+                { id: 'bowl', name: '瓷碗', count: 6, radius: 0.056 }
+            ]
+        },
+        {
+            id: 'convenience',
+            name: '便利商店',
+            enName: 'Mini Mart',
+            icon: '🛒',
+            sealedCount: 3,
+            bagCount: 2,
+            subtitle: '補貨中的 42 件超商貨架商品！飯糰、泡麵、冰棒與甜甜圈等你歸位。',
+            categories: [
+                { id: 'onigiri', name: '三角飯糰', count: 6, radius: 0.056 },
+                { id: 'ramen_cup', name: '泡麵杯', count: 6, radius: 0.058 },
+                { id: 'popsicle', name: '水果冰棒', count: 6, radius: 0.054 },
+                { id: 'milk_carton', name: '鮮奶盒', count: 6, radius: 0.056 },
+                { id: 'soda_can', name: '汽水罐', count: 6, radius: 0.054 },
+                { id: 'donut', name: '甜甜圈', count: 6, radius: 0.056 },
+                { id: 'candy', name: '糖果袋', count: 6, radius: 0.056 }
+            ]
+        },
+        {
+            id: 'playroom',
+            name: '遊戲間',
+            enName: 'Playroom',
+            icon: '🧸',
+            sealedCount: 4,
+            bagCount: 2,
+            subtitle: '44 件滿地玩具大作戰！積木、小火車、恐龍與黃色小鴨排排站。',
+            categories: [
+                { id: 'blocks', name: '積木', count: 7, radius: 0.056 },
+                { id: 'toy_train', name: '小火車', count: 6, radius: 0.060 },
+                { id: 'dino', name: '小恐龍', count: 6, radius: 0.060 },
+                { id: 'gamepad', name: '遊戲手把', count: 6, radius: 0.058 },
+                { id: 'crayon', name: '蠟筆盒', count: 6, radius: 0.056 },
+                { id: 'rubber_duck', name: '黃色小鴨', count: 6, radius: 0.056 },
+                { id: 'storybook', name: '繪本', count: 7, radius: 0.058 }
+            ]
+        },
+        {
+            id: 'camping',
+            name: '露營帳篷',
+            enName: 'Camping',
+            icon: '🏕️',
+            sealedCount: 4,
+            bagCount: 3,
+            subtitle: '終極 46 件豪華露營大收納！善用縮放、洗牌與磁鐵清空營地。',
+            categories: [
+                { id: 'lantern', name: '露營燈', count: 7, radius: 0.056 },
+                { id: 'sleeping_bag', name: '睡袋', count: 6, radius: 0.060 },
+                { id: 'campfire_log', name: '木柴堆', count: 7, radius: 0.058 },
+                { id: 'coffee_pot', name: '手沖壺', count: 6, radius: 0.056 },
+                { id: 'skewer', name: '烤肉串', count: 7, radius: 0.056 },
+                { id: 'compass', name: '指南針', count: 6, radius: 0.054 },
+                { id: 'backpack', name: '登山包', count: 7, radius: 0.062 }
             ]
         }
     ];
@@ -110,15 +187,18 @@ const TidyHouseEngine = (() => {
             roomId: state.roomId,
             seed: state.seed,
             items: state.items.map((it) => ({ ...it })),
+            bags: (state.bags || []).map((bg) => ({ ...bg, itemUids: [...bg.itemUids] })),
             activeBoxes: state.activeBoxes.map((b) => (b ? { ...b } : null)),
             boxQueue: state.boxQueue.map((b) => ({ ...b })),
             tray: state.tray.map((t) => ({ ...t })),
             moves: state.moves,
             score: state.score,
             combo: state.combo,
+            maxCombo: state.maxCombo || 0,
             completedCount: state.completedCount,
             totalBoxes: state.totalBoxes,
             magnetsLeft: state.magnetsLeft,
+            shufflesLeft: state.shufflesLeft !== undefined ? state.shufflesLeft : 2,
             hintsUsed: state.hintsUsed,
             status: state.status
         };
@@ -130,9 +210,9 @@ const TidyHouseEngine = (() => {
      */
     function isItemBlocked(items, uid) {
         const target = items.find((it) => it.uid === uid);
-        if (!target || target.removed) return false;
+        if (!target || target.removed || target.hiddenInBagId) return false;
         for (const other of items) {
-            if (other.removed || other.uid === target.uid) continue;
+            if (other.removed || other.hiddenInBagId || other.uid === target.uid) continue;
             if (other.zIndex <= target.zIndex) continue;
             const dx = other.x - target.x;
             const dy = other.y - target.y;
@@ -146,10 +226,10 @@ const TidyHouseEngine = (() => {
 
     function getBlockingItems(items, uid) {
         const target = items.find((it) => it.uid === uid);
-        if (!target || target.removed) return [];
+        if (!target || target.removed || target.hiddenInBagId) return [];
         return items
             .filter((other) => {
-                if (other.removed || other.uid === target.uid || other.zIndex <= target.zIndex) return false;
+                if (other.removed || other.hiddenInBagId || other.uid === target.uid || other.zIndex <= target.zIndex) return false;
                 const dist = Math.hypot(other.x - target.x, other.y - target.y);
                 return dist < other.r * 0.72;
             })
@@ -159,11 +239,26 @@ const TidyHouseEngine = (() => {
     function pickItemAt(items, nx, ny) {
         let best = null;
         for (const it of items) {
-            if (it.removed) continue;
+            if (it.removed || it.hiddenInBagId) continue;
             const dist = Math.hypot(it.x - nx, it.y - ny);
             if (dist <= it.r * 1.15) {
                 if (!best || it.zIndex > best.zIndex) {
                     best = it;
+                }
+            }
+        }
+        return best;
+    }
+
+    function pickBagAt(bags, nx, ny) {
+        if (!Array.isArray(bags)) return null;
+        let best = null;
+        for (const bg of bags) {
+            if (bg.opened) continue;
+            const dist = Math.hypot(bg.x - nx, bg.y - ny);
+            if (dist <= bg.r * 1.18) {
+                if (!best || bg.zIndex > best.zIndex) {
+                    best = bg;
                 }
             }
         }
@@ -298,7 +393,8 @@ const TidyHouseEngine = (() => {
                 y: Math.max(0.13, Math.min(0.88, y)),
                 zIndex: i + 1,
                 sealed: false,
-                sealRemaining: 0
+                sealRemaining: 0,
+                hiddenInBagId: null
             });
         }
 
@@ -314,19 +410,48 @@ const TidyHouseEngine = (() => {
             });
         }
 
+        // Pack pairs of unsealed mid/later-category items into zippered Mystery Bags (tap to unzip & reveal 2 items!)
+        const bags = [];
+        const targetBagCount = Math.max(0, Number(room.bagCount) || 0);
+        if (targetBagCount > 0) {
+            const bagCandidates = placed.filter((it) => !activeIds.has(it.categoryId) && !it.sealed);
+            shuffleInPlace(bagCandidates, rng);
+            let maxZ = placed.length + 1;
+            for (let b = 0; b < targetBagCount && bagCandidates.length >= 2; b++) {
+                const itA = bagCandidates.pop();
+                const itB = bagCandidates.pop();
+                const bagId = b + 1;
+                itA.hiddenInBagId = bagId;
+                itB.hiddenInBagId = bagId;
+                bags.push({
+                    id: bagId,
+                    x: Math.max(0.18, Math.min(0.82, (itA.x + itB.x) / 2)),
+                    y: Math.max(0.20, Math.min(0.82, (itA.y + itB.y) / 2)),
+                    r: 0.068,
+                    rot: (rng() - 0.5) * 0.32,
+                    zIndex: maxZ++,
+                    opened: false,
+                    itemUids: [itA.uid, itB.uid]
+                });
+            }
+        }
+
         const state = {
             roomId: room.id,
             seed,
             items: placed,
+            bags,
             activeBoxes,
             boxQueue,
             tray: [],
             moves: 0,
             score: 0,
             combo: 0,
+            maxCombo: 0,
             completedCount: 0,
             totalBoxes: allBoxes.length,
             magnetsLeft: 2,
+            shufflesLeft: 2,
             hintsUsed: 0,
             status: 'playing',
             undoStack: []
@@ -339,7 +464,7 @@ const TidyHouseEngine = (() => {
         const unsealed = [];
         if (amount <= 0) return unsealed;
         for (const it of state.items) {
-            if (it.removed || !it.sealed) continue;
+            if (it.removed || !it.sealed || it.hiddenInBagId) continue;
             it.sealRemaining = Math.max(0, (it.sealRemaining || 1) - amount);
             if (it.sealRemaining <= 0) {
                 it.sealed = false;
@@ -405,12 +530,12 @@ const TidyHouseEngine = (() => {
         }
 
         if (state.tray.length >= TRAY_CAPACITY) {
-            // Player can still survive ONLY if there is an unblocked, unsealed item matching an active box
             const hasDirectMatch = remainingItems.some((it) => {
-                if (it.sealed || isItemBlocked(state.items, it.uid)) return false;
+                if (it.sealed || it.hiddenInBagId || isItemBlocked(state.items, it.uid)) return false;
                 return findMatchingBoxIndex(state.activeBoxes, it.categoryId) >= 0;
             });
-            if (!hasDirectMatch) {
+            const hasOpenableBag = (state.bags || []).some((bg) => !bg.opened);
+            if (!hasDirectMatch && !hasOpenableBag) {
                 state.status = 'lost';
                 return state.status;
             }
@@ -430,7 +555,7 @@ const TidyHouseEngine = (() => {
         if (state.status !== 'playing') {
             return { ok: false, reason: 'not_playing' };
         }
-        const item = state.items.find((it) => it.uid === uid && !it.removed);
+        const item = state.items.find((it) => it.uid === uid && !it.removed && !it.hiddenInBagId);
         if (!item) {
             return { ok: false, reason: 'not_found' };
         }
@@ -453,7 +578,11 @@ const TidyHouseEngine = (() => {
         if (boxIndex >= 0) {
             state.activeBoxes[boxIndex].collected++;
             state.combo++;
-            state.score += 25 + Math.min(25, (state.combo - 1) * 5);
+            if (state.combo > (state.maxCombo || 0)) state.maxCombo = state.combo;
+            const inFever = state.combo >= FEVER_COMBO_THRESHOLD;
+            const basePoints = 25 + Math.min(25, (state.combo - 1) * 5);
+            const pointsEarned = inFever ? basePoints * 2 : basePoints;
+            state.score += pointsEarned;
             const unsealedItems = decrementSeals(state, 1);
             const { completedBoxes, vacuumed } = resolveCompletedBoxesAndVacuum(state);
             const status = evaluateGameStatus(state);
@@ -462,6 +591,9 @@ const TidyHouseEngine = (() => {
                 action: 'to_box',
                 item: { ...item },
                 boxIndex,
+                pointsEarned,
+                inFever,
+                feverTriggered: state.combo === FEVER_COMBO_THRESHOLD,
                 completedBoxes,
                 vacuumed,
                 unsealedItems,
@@ -485,9 +617,121 @@ const TidyHouseEngine = (() => {
             action: 'to_tray',
             item: { ...item },
             trayIndex,
+            pointsEarned: 0,
+            inFever: false,
+            feverTriggered: false,
             completedBoxes: [],
             vacuumed: [],
             unsealedItems: [],
+            status
+        };
+    }
+
+    function openBag(state, bagId) {
+        if (state.status !== 'playing') {
+            return { ok: false, reason: 'not_playing' };
+        }
+        const bag = (state.bags || []).find((b) => b.id === bagId && !b.opened);
+        if (!bag) {
+            return { ok: false, reason: 'not_found' };
+        }
+
+        pushUndoSnapshot(state);
+        bag.opened = true;
+        state.moves++;
+
+        let maxZ = state.items.reduce((m, it) => Math.max(m, it.zIndex || 0), 0) + 1;
+        const revealedItems = [];
+        const offsets = [-0.068, 0.068];
+
+        bag.itemUids.forEach((uid, idx) => {
+            const it = state.items.find((x) => x.uid === uid);
+            if (!it) return;
+            it.hiddenInBagId = null;
+            it.x = Math.max(0.11, Math.min(0.89, bag.x + (offsets[idx] || 0)));
+            it.y = Math.max(0.14, Math.min(0.87, bag.y + (idx === 0 ? -0.015 : 0.015)));
+            it.zIndex = maxZ++;
+            revealedItems.push({ ...it });
+        });
+
+        const status = evaluateGameStatus(state);
+        return {
+            ok: true,
+            bag: { ...bag },
+            revealedItems,
+            status
+        };
+    }
+
+    function useShuffle(state) {
+        if (state.status !== 'playing' && state.status !== 'lost') {
+            return { ok: false, reason: 'not_playing' };
+        }
+        if ((state.shufflesLeft || 0) <= 0) {
+            return { ok: false, reason: 'no_shuffles' };
+        }
+
+        const visibleItems = state.items.filter((it) => !it.removed && !it.hiddenInBagId);
+        const openBags = (state.bags || []).filter((bg) => !bg.opened);
+        if (visibleItems.length + openBags.length <= 1) {
+            return { ok: false, reason: 'nothing_to_shuffle' };
+        }
+
+        pushUndoSnapshot(state);
+        state.shufflesLeft--;
+        state.moves++;
+
+        const rng = createRng(hashSeed(`shuffle:${state.seed}:${state.moves}:${state.shufflesLeft}`));
+        const activeIds = new Set(state.activeBoxes.filter(Boolean).map((b) => b.categoryId));
+
+        // Sort so non-active items sit at the base and active-box items float cleanly to the top!
+        const nonActive = visibleItems.filter((it) => !activeIds.has(it.categoryId) || it.sealed);
+        const active = visibleItems.filter((it) => activeIds.has(it.categoryId) && !it.sealed);
+        shuffleInPlace(nonActive, rng);
+        shuffleInPlace(active, rng);
+        const ordered = [...nonActive, ...active];
+
+        const totalSlots = ordered.length + openBags.length;
+        const cols = Math.min(7, Math.max(4, Math.ceil(Math.sqrt(totalSlots * 1.35))));
+        const rows = Math.max(2, Math.ceil(totalSlots / cols));
+        const cellW = 0.76 / cols;
+        const cellH = 0.72 / rows;
+
+        const gridPoints = [];
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                gridPoints.push({
+                    x: Math.max(0.11, Math.min(0.89, 0.12 + (c + 0.5) * cellW + (rng() - 0.5) * cellW * 0.35)),
+                    y: Math.max(0.14, Math.min(0.87, 0.14 + (r + 0.5) * cellH + (rng() - 0.5) * cellH * 0.35))
+                });
+            }
+        }
+        shuffleInPlace(gridPoints, rng);
+
+        const moves = [];
+        let z = 1;
+        ordered.forEach((it, idx) => {
+            const pt = gridPoints[idx % gridPoints.length];
+            moves.push({ uid: it.uid, oldX: it.x, oldY: it.y, newX: pt.x, newY: pt.y });
+            it.x = pt.x;
+            it.y = pt.y;
+            it.zIndex = z++;
+        });
+
+        const bagMoves = [];
+        openBags.forEach((bg, idx) => {
+            const pt = gridPoints[(ordered.length + idx) % gridPoints.length];
+            bagMoves.push({ id: bg.id, oldX: bg.x, oldY: bg.y, newX: pt.x, newY: pt.y });
+            bg.x = pt.x;
+            bg.y = pt.y;
+            bg.zIndex = z++;
+        });
+
+        const status = evaluateGameStatus(state);
+        return {
+            ok: true,
+            moves,
+            bagMoves,
             status
         };
     }
@@ -503,7 +747,7 @@ const TidyHouseEngine = (() => {
 
     function findHint(state) {
         if (state.status !== 'playing') return null;
-        const remaining = state.items.filter((it) => !it.removed);
+        const remaining = state.items.filter((it) => !it.removed && !it.hiddenInBagId);
 
         // 1) Prefer an unblocked, unsealed item matching one of the 3 active boxes
         const boxPriority = state.activeBoxes
@@ -525,7 +769,24 @@ const TidyHouseEngine = (() => {
             }
         }
 
-        // 2) If all active-box items are buried, highlight the topmost unblocked & unsealed blocker
+        // 2) If an unopened Mystery Bag contains an active-box item, suggest unzipping it!
+        const activeIds = new Set(boxPriority.map((bp) => bp.categoryId));
+        for (const bg of (state.bags || [])) {
+            if (bg.opened) continue;
+            const containsMatch = bg.itemUids.some((uid) => {
+                const it = state.items.find((x) => x.uid === uid);
+                return it && activeIds.has(it.categoryId);
+            });
+            if (containsMatch) {
+                return {
+                    bagId: bg.id,
+                    kind: 'open_bag',
+                    categoryName: '摺疊雜物袋'
+                };
+            }
+        }
+
+        // 3) If all active-box items are buried, highlight the topmost unblocked & unsealed blocker
         for (const bp of boxPriority) {
             const buried = remaining.find((it) => !it.sealed && it.categoryId === bp.categoryId);
             if (!buried) continue;
@@ -559,7 +820,7 @@ const TidyHouseEngine = (() => {
         }
 
         const pulled = [];
-        const remaining = state.items.filter((it) => !it.removed && !it.sealed);
+        const remaining = state.items.filter((it) => !it.removed && !it.sealed && !it.hiddenInBagId);
         const candidates = [];
 
         // Prioritize active boxes closest to completion
@@ -622,6 +883,7 @@ const TidyHouseEngine = (() => {
     return {
         TRAY_CAPACITY,
         ACTIVE_BOX_COUNT,
+        FEVER_COMBO_THRESHOLD,
         ROOMS,
         ROOM_MAP,
         getRoom,
@@ -631,7 +893,10 @@ const TidyHouseEngine = (() => {
         isItemBlocked,
         getBlockingItems,
         pickItemAt,
+        pickBagAt,
         collectItem,
+        openBag,
+        useShuffle,
         undo,
         findHint,
         useMagnet,

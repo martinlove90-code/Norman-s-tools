@@ -5,8 +5,8 @@ const path = require('node:path');
 
 const Engine = require('../tidy-house-engine.js');
 
-test('TidyHouse generates all 4 themed rooms with valid 3-box queue, items, and unblocked starter targets', () => {
-    assert.equal(Engine.ROOMS.length, 4);
+test('TidyHouse generates all 8 themed rooms with valid 3-box queue, items, and unblocked starter targets', () => {
+    assert.equal(Engine.ROOMS.length, 8);
 
     for (const room of Engine.ROOMS) {
         const state = Engine.createLevel(room.id, { seed: 42 });
@@ -162,4 +162,76 @@ test('TidyHouse sealed cartons block direct pickup and automatically unseal afte
     assert.ok(mag.unsealedItems.length >= 2, 'magnet collecting 3 items should unseal 2-count cartons');
     assert.equal(state.items.filter((it) => it.sealed).length, 0);
 });
+
+test('TidyHouse v1.2 supports Mystery Bag unzipping, Shuffle redistribution, and Combo Fever 2x scoring', () => {
+    const state = Engine.createLevel('bedroom', { seed: 77 });
+    assert.equal(state.bags.length, 2, 'bedroom should start with 2 Mystery Bags');
+    assert.equal(state.shufflesLeft, 2);
+
+    // 1) Hidden items inside a bag cannot be collected until unzipped
+    const firstBag = state.bags[0];
+    const hiddenAttempt = Engine.collectItem(state, firstBag.itemUids[0]);
+    assert.equal(hiddenAttempt.ok, false);
+
+    // Unzipping reveals both items cleanly and undo re-packs them
+    const openRes = Engine.openBag(state, firstBag.id);
+    assert.equal(openRes.ok, true);
+    assert.equal(openRes.revealedItems.length, 2);
+    assert.equal(state.bags[0].opened, true);
+    assert.equal(Engine.undo(state).ok, true);
+    assert.equal(state.bags[0].opened, false);
+
+    // 2) Shuffle spreads remaining items and decrements shufflesLeft
+    const shuf = Engine.useShuffle(state);
+    assert.equal(shuf.ok, true);
+    assert.ok(shuf.moves.length > 10);
+    assert.equal(state.shufflesLeft, 1);
+
+    // 3) 5 consecutive matching collects trigger Combo Fever with 2x points
+    const feverState = {
+        roomId: 'living_room',
+        seed: 5,
+        items: Array.from({ length: 5 }, (_, i) => ({
+            uid: i + 1,
+            categoryId: 'snow_globe',
+            name: '水晶球',
+            variant: 0,
+            x: 0.2 + i * 0.14,
+            y: 0.5,
+            r: 0.05,
+            rot: 0,
+            zIndex: i + 1,
+            removed: false,
+            sealed: false,
+            sealRemaining: 0,
+            hiddenInBagId: null
+        })),
+        bags: [],
+        activeBoxes: [{ categoryId: 'snow_globe', name: '水晶球', collected: 0, target: 5 }, null, null],
+        boxQueue: [],
+        tray: [],
+        moves: 0,
+        score: 0,
+        combo: 0,
+        maxCombo: 0,
+        completedCount: 0,
+        totalBoxes: 1,
+        magnetsLeft: 2,
+        shufflesLeft: 2,
+        hintsUsed: 0,
+        status: 'playing',
+        undoStack: []
+    };
+
+    let lastRes = null;
+    for (let i = 1; i <= 5; i++) {
+        lastRes = Engine.collectItem(feverState, i);
+        assert.equal(lastRes.ok, true);
+    }
+    assert.equal(lastRes.feverTriggered, true, '5th consecutive match must trigger Combo Fever');
+    assert.equal(lastRes.inFever, true);
+    assert.equal(lastRes.pointsEarned, 90, '5th match base 45 points doubles to 90 in Fever');
+    assert.equal(feverState.maxCombo, 5);
+});
+
 
