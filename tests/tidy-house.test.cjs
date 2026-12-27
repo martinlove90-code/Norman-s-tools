@@ -234,4 +234,36 @@ test('TidyHouse v1.2 supports Mystery Bag unzipping, Shuffle redistribution, and
     assert.equal(feverState.maxCombo, 5);
 });
 
+test('TidyHouse v1.4 Daily Challenge uses deterministic Taiwan-date seed and formats timers cleanly', () => {
+    assert.equal(Engine.TIME_ATTACK_START_SEC, 90);
+    assert.equal(Engine.TIME_ATTACK_BOX_BONUS_SEC, 8);
+
+    // Taiwan UTC+8 date formatting (2026-12-27T17:30:00Z -> 2026-12-28 in UTC+8)
+    const utcDate = new Date(Date.UTC(2026, 11, 27, 17, 30, 0));
+    assert.equal(Engine.getTaiwanDateKey(utcDate), '2026-12-28');
+
+    // Deterministic daily room & layout for the same dateKey
+    const specA = Engine.getDailySpec('2026-12-28');
+    const specB = Engine.getDailySpec('2026-12-28');
+    assert.deepEqual(specA, specB);
+    assert.ok(Engine.ROOM_MAP.has(specA.roomId));
+
+    const levelA = Engine.createDailyLevel('2026-12-28');
+    const levelB = Engine.createDailyLevel('2026-12-28');
+    assert.equal(levelA.mode, 'daily');
+    assert.equal(levelA.dateKey, '2026-12-28');
+    assert.equal(levelA.roomId, specA.roomId);
+    assert.equal(levelA.items.length, levelB.items.length);
+    assert.equal(levelA.items[0].categoryId, levelB.items[0].categoryId);
+    assert.equal(levelA.items[0].x, levelB.items[0].x);
+    assert.equal(levelA.items[0].y, levelB.items[0].y);
+
+    // Clock & duration labels
+    assert.equal(Engine.formatClock(0), '00:00');
+    assert.equal(Engine.formatClock(90), '01:30');
+    assert.equal(Engine.formatDurationLabel(45), '45.0 秒');
+    assert.equal(Engine.formatDurationLabel(125), '2 分 5.0 秒');
+});
+
+
 

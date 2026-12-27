@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>尋物收納屋 Tidy House・安姆工具箱</title>
     <link rel="stylesheet" href="theme.css">
-    <link rel="stylesheet" href="tidy-house.css?v=6">
+    <link rel="stylesheet" href="tidy-house.css?v=7">
     <meta name="theme-color" content="#0f172a">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -22,6 +22,7 @@
             <div class="tidy-title-row">
                 <h1>🧹 尋物收納屋</h1>
                 <div class="tidy-quick-meta">
+                    <span id="timerBadge" class="timer-badge" hidden>⏱️ 00:00</span>
                     <span id="starsBadge" class="stars-badge" title="累積星等">⭐ 0/24</span>
                     <span id="queueBadge" class="queue-badge" title="已完成收納箱">📦 0/6</span>
                     <span id="cleanBadge" class="clean-badge">✨ 0%</span>
@@ -29,7 +30,18 @@
                 </div>
             </div>
 
-            <div class="tidy-room-tabs" role="group" aria-label="選擇房間場景">
+            <div class="tidy-mode-tabs" role="group" aria-label="選擇遊戲模式">
+                <button type="button" class="tidy-mode-tab active" data-mode="free" aria-pressed="true">🏡 自由整理</button>
+                <button type="button" class="tidy-mode-tab" data-mode="daily" aria-pressed="false">📅 每日挑戰</button>
+                <button type="button" class="tidy-mode-tab" data-mode="timed" aria-pressed="false">⚡ 限時快手</button>
+            </div>
+
+            <div id="dailyBanner" class="daily-banner" hidden>
+                <span id="dailyBannerTitle" class="daily-banner-title">📅 今日挑戰</span>
+                <span id="dailyBannerBest" class="daily-banner-best">尚未通關</span>
+            </div>
+
+            <div id="roomTabsWrap" class="tidy-room-tabs" role="group" aria-label="選擇房間場景">
                 <button type="button" class="tidy-room-tab active" data-room="living_room" aria-pressed="true">🎄 客廳</button>
                 <button type="button" class="tidy-room-tab" data-room="poolside" aria-pressed="false">🏖️ 泳池</button>
                 <button type="button" class="tidy-room-tab" data-room="bedroom" aria-pressed="false">🏠 房間</button>
@@ -134,9 +146,9 @@
     </main>
 
     <script src="storage.js"></script>
-    <script src="tidy-house-engine.js?v=4"></script>
+    <script src="tidy-house-engine.js?v=5"></script>
     <script src="tidy-house-art.js?v=6"></script>
-    <script src="tidy-house-ui.js?v=5"></script>
+    <script src="tidy-house-ui.js?v=6"></script>
     <script src="pwa-register.js?v=1" defer></script>
 </body>
 </html>

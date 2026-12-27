@@ -76,6 +76,9 @@
             playFail: () => {
                 tone(280, 0.18, 'sawtooth', 0.05, 0);
                 tone(210, 0.26, 'sawtooth', 0.05, 0.14);
+            },
+            playTick: () => {
+                tone(880, 0.045, 'sine', 0.045, 0);
             }
         };
     }
@@ -91,10 +94,15 @@
         const boxesRow = document.getElementById('boxesRow');
         const trayRow = document.getElementById('trayRow');
         const trayTooltip = document.getElementById('trayTooltip');
+        const timerBadge = document.getElementById('timerBadge');
         const starsBadge = document.getElementById('starsBadge');
         const queueBadge = document.getElementById('queueBadge');
         const cleanBadge = document.getElementById('cleanBadge');
         const cleanProgressFill = document.getElementById('cleanProgressFill');
+        const dailyBanner = document.getElementById('dailyBanner');
+        const dailyBannerTitle = document.getElementById('dailyBannerTitle');
+        const dailyBannerBest = document.getElementById('dailyBannerBest');
+        const roomTabsWrap = document.getElementById('roomTabsWrap');
         const tidyStatusMsg = document.getElementById('tidyStatusMsg');
         const soundToggleBtn = document.getElementById('soundToggleBtn');
         const undoBtn = document.getElementById('undoBtn');
@@ -121,10 +129,12 @@
         const nextRoomBtn = document.getElementById('nextRoomBtn');
         const shareWinBtn = document.getElementById('shareWinBtn');
         const failModal = document.getElementById('failModal');
+        const failTitle = document.getElementById('failTitle');
         const failDesc = document.getElementById('failDesc');
         const failUndoBtn = document.getElementById('failUndoBtn');
         const failMagnetBtn = document.getElementById('failMagnetBtn');
         const failRestartBtn = document.getElementById('failRestartBtn');
+        const modeTabs = Array.from(document.querySelectorAll('.tidy-mode-tab'));
         const roomTabs = Array.from(document.querySelectorAll('.tidy-room-tab'));
 
         const audio = createCozyAudio();
@@ -139,10 +149,14 @@
             saved = null;
         }
 
+        const VALID_MODES = new Set(['free', 'daily', 'timed']);
         const progress = {
+            mode: VALID_MODES.has(saved?.mode) ? saved.mode : 'free',
             roomId: TidyHouseEngine.ROOM_MAP.has(saved?.roomId) ? saved.roomId : 'living_room',
             clearedRooms: Array.isArray(saved?.clearedRooms) ? saved.clearedRooms : [],
             roomStars: (saved && typeof saved.roomStars === 'object' && saved.roomStars) ? { ...saved.roomStars } : {},
+            dailyRecords: (saved && typeof saved.dailyRecords === 'object' && saved.dailyRecords) ? { ...saved.dailyRecords } : {},
+            timedBestScore: Math.max(0, Number(saved?.timedBestScore) || 0),
             round: Math.max(1, Number(saved?.round) || 1)
         };
 
@@ -163,6 +177,12 @@
         let shuffleAnim = null;
         let tooltipTimer = null;
         let poppedBoxes = new Set();
+
+        // Timer state for Daily Challenge (stopwatch) & Time Attack (90s countdown)
+        let timerRunning = false;
+        let elapsedSec = 0;
+        let timeLeftSec = TidyHouseEngine.TIME_ATTACK_START_SEC;
+        let lastUrgentTickSec = 11;
         let enteringBoxes = new Set();
 
         // Zoom & Pan Camera (1.0x .. 2.2x)
@@ -426,6 +446,32 @@
             return TidyHouseEngine.ROOMS.reduce((sum, r) => sum + Math.min(3, Number(progress.roomStars[r.id]) || 0), 0);
         }
 
+        function updateTimerBadge() {
+            if (!timerBadge) return;
+            if (progress.mode === 'free') {
+                timerBadge.hidden = true;
+                timerBadge.classList.remove('is-urgent');
+                return;
+            }
+            timerBadge.hidden = false;
+            if (progress.mode === 'timed') {
+                timerBadge.textContent = `⚡ ${TidyHouseEngine.formatClock(timeLeftSec)}`;
+                timerBadge.classList.toggle('is-urgent', timeLeftSec <= 10 && state && state.status === 'playing');
+            } else {
+                timerBadge.textContent = `⏱️ ${TidyHouseEngine.formatClock(elapsedSec)}`;
+                timerBadge.classList.remove('is-urgent');
+            }
+        }
+
+        function awardTimeBonus(completedCount) {
+            if (progress.mode !== 'timed' || completedCount <= 0) return 0;
+            const bonus = completedCount * TidyHouseEngine.TIME_ATTACK_BOX_BONUS_SEC;
+            timeLeftSec += bonus;
+            spawnFloatingText(stageW * 0.5, 52, `⚡ +${bonus}秒!`, '#0284c7');
+            updateTimerBadge();
+            return bonus;
+        }
+
         function updateHUD() {
             if (!state) return;
             const pct = TidyHouseEngine.getCleanlinessPercent(state);
@@ -437,17 +483,21 @@
                 if (inFever) feverPill.textContent = `🔥 整理狂熱 ×2（連擊 ${state.combo}）`;
             }
 
-            if (starsBadge) starsBadge.textContent = `⭐ ${getTotalStars()}/${TidyHouseEngine.ROOMS.length * 3}`;
+            updateTimerBadge();
+            if (starsBadge) {
+                starsBadge.hidden = progress.mode !== 'free';
+                starsBadge.textContent = `⭐ ${getTotalStars()}/${TidyHouseEngine.ROOMS.length * 3}`;
+            }
             if (queueBadge) queueBadge.textContent = `📦 ${state.completedCount}/${state.totalBoxes}`;
             if (cleanBadge) cleanBadge.textContent = `✨ ${pct}%`;
             if (cleanProgressFill) cleanProgressFill.style.width = `${pct}%`;
 
-            if (undoBtn) undoBtn.disabled = state.undoStack.length === 0;
+            if (undoBtn) undoBtn.disabled = state.undoStack.length === 0 || state.status !== 'playing';
             if (undoCountBadge) {
                 undoCountBadge.hidden = state.undoStack.length === 0;
                 undoCountBadge.textContent = String(state.undoStack.length);
             }
-            if (shuffleBtn) shuffleBtn.disabled = (state.shufflesLeft || 0) <= 0 || state.status === 'won';
+            if (shuffleBtn) shuffleBtn.disabled = (state.shufflesLeft || 0) <= 0 || state.status !== 'playing';
             if (shuffleBadge) shuffleBadge.textContent = String(state.shufflesLeft || 0);
             if (magnetBtn) magnetBtn.disabled = state.magnetsLeft <= 0 || state.status === 'won';
             if (magnetBadge) magnetBadge.textContent = String(state.magnetsLeft);
@@ -455,6 +505,30 @@
             if (soundToggleBtn) {
                 soundToggleBtn.textContent = audio.isEnabled() ? '🔊' : '🔇';
                 soundToggleBtn.setAttribute('aria-pressed', String(audio.isEnabled()));
+            }
+
+            for (const mtab of modeTabs) {
+                const active = mtab.dataset.mode === progress.mode;
+                mtab.classList.toggle('active', active);
+                mtab.setAttribute('aria-pressed', String(active));
+            }
+
+            const isDaily = progress.mode === 'daily';
+            if (roomTabsWrap) roomTabsWrap.hidden = isDaily;
+            if (dailyBanner) {
+                dailyBanner.hidden = !isDaily;
+                if (isDaily) {
+                    const spec = TidyHouseEngine.getDailySpec(state.dateKey);
+                    const rec = progress.dailyRecords[spec.dateKey];
+                    if (dailyBannerTitle) {
+                        dailyBannerTitle.textContent = `📅 ${spec.dateKey}｜${spec.room.icon} ${spec.room.name}`;
+                    }
+                    if (dailyBannerBest) {
+                        dailyBannerBest.textContent = rec
+                            ? `🏆 最佳 ${TidyHouseEngine.formatDurationLabel(rec.bestSec)}`
+                            : '今日尚未通關';
+                    }
+                }
             }
 
             for (const tab of roomTabs) {
@@ -494,6 +568,7 @@
         }
 
         function triggerWinSequence() {
+            timerRunning = false;
             resetCamera();
             afterSnapshotUrl = captureRoomSnapshot(false);
             winSweepStart = performance.now();
@@ -515,11 +590,41 @@
                 progress.clearedRooms.push(room.id);
             }
             progress.roomStars[room.id] = Math.max(Number(progress.roomStars[room.id]) || 0, starCount);
+
+            let extraScoreNote = '';
+            if (progress.mode === 'timed') {
+                const timeBonus = Math.round(timeLeftSec) * 10;
+                state.score += timeBonus;
+                if (state.score > progress.timedBestScore) progress.timedBestScore = state.score;
+                extraScoreNote = `・剩餘 ${Math.ceil(timeLeftSec)} 秒（+${timeBonus}分）`;
+            } else if (progress.mode === 'daily') {
+                const key = state.dateKey || TidyHouseEngine.getTaiwanDateKey();
+                const prev = progress.dailyRecords[key];
+                const cleanSec = Math.max(0.1, Number(elapsedSec.toFixed(1)));
+                progress.dailyRecords[key] = {
+                    bestSec: prev ? Math.min(prev.bestSec, cleanSec) : cleanSec,
+                    bestScore: prev ? Math.max(prev.bestScore, state.score) : state.score,
+                    stars: prev ? Math.max(prev.stars, starCount) : starCount
+                };
+                extraScoreNote = `・耗時 ${TidyHouseEngine.formatDurationLabel(cleanSec)}`;
+            }
             persistProgress();
+
             const stars = computeStarRating();
             if (winStars) winStars.textContent = stars;
-            if (winTitle) winTitle.textContent = `${room.icon} ${room.name}整理完成！`;
-            if (winStats) winStats.textContent = `共使用 ${state.moves} 步・最高連擊 ×${state.maxCombo || 0}・獲得 ${state.score} 分`;
+            if (winTitle) {
+                winTitle.textContent = progress.mode === 'daily'
+                    ? `📅 每日挑戰通關！`
+                    : progress.mode === 'timed'
+                        ? `⚡ 限時快手通關！`
+                        : `${room.icon} ${room.name}整理完成！`;
+            }
+            if (winStats) {
+                winStats.textContent = `${state.moves} 步・連擊 ×${state.maxCombo || 0}・${state.score} 分${extraScoreNote}`;
+            }
+            if (nextRoomBtn) {
+                nextRoomBtn.textContent = progress.mode === 'daily' ? '🔄 再挑戰刷新秒數' : '✨ 整理下一間房間';
+            }
 
             if (compareWrap && compareBeforeImg && compareAfterImg && beforeSnapshotUrl && afterSnapshotUrl) {
                 compareBeforeImg.src = beforeSnapshotUrl;
@@ -536,28 +641,47 @@
             setStatus(`🎉 太療癒了！「${room.name}」已經 100% 收納完畢（${stars}）！`, 'success');
         }
 
-        function showFailOverlay() {
+        function showFailOverlay(isTimeout = false) {
+            timerRunning = false;
+            if (failTitle) failTitle.textContent = isTimeout ? '⏰ 時間到！' : '暫存槽已滿！';
             if (failDesc) {
-                failDesc.textContent = state.magnetsLeft > 0
-                    ? '7 格暫存槽已滿！可復原上一步，或使用「🧲 磁鐵救援」自動清出一批物品。'
-                    : '7 格暫存槽已滿！建議點擊「↩️ 復原上一步」或重新整理本房間。';
+                if (isTimeout) {
+                    failDesc.textContent = `90 秒限時結束！本局共清空 ${state.completedCount}/${state.totalBoxes} 箱、獲得 ${state.score} 分。`;
+                } else {
+                    failDesc.textContent = state.magnetsLeft > 0
+                        ? '7 格暫存槽已滿！可復原上一步，或使用「🧲 磁鐵救援」自動清出一批物品。'
+                        : '7 格暫存槽已滿！建議點擊「↩️ 復原上一步」或重新整理本房間。';
+                }
             }
-            if (failUndoBtn) failUndoBtn.disabled = state.undoStack.length === 0;
+            if (failUndoBtn) {
+                failUndoBtn.hidden = isTimeout;
+                failUndoBtn.disabled = isTimeout || state.undoStack.length === 0;
+            }
             if (failMagnetBtn) {
-                failMagnetBtn.hidden = state.magnetsLeft <= 0;
-                failMagnetBtn.disabled = state.magnetsLeft <= 0;
+                failMagnetBtn.hidden = isTimeout || state.magnetsLeft <= 0;
+                failMagnetBtn.disabled = isTimeout || state.magnetsLeft <= 0;
             }
             if (failModal) failModal.hidden = false;
             audio.playFail();
-            setStatus('⚠️ 暫存槽已滿！可復原上一步或使用磁鐵救援。', 'warning');
+            updateHUD();
+            setStatus(isTimeout ? '⏰ 時間到！再挑戰一次拼更快手速！' : '⚠️ 暫存槽已滿！可復原上一步或使用磁鐵救援。', 'warning');
         }
 
-        function loadRoom(roomId, roundOverride = null) {
-            progress.roomId = TidyHouseEngine.ROOM_MAP.has(roomId) ? roomId : 'living_room';
-            if (roundOverride !== null) progress.round = roundOverride;
+        function loadRoom(roomId, roundOverride = null, modeOverride = null) {
+            if (modeOverride && VALID_MODES.has(modeOverride)) {
+                progress.mode = modeOverride;
+            }
+            if (progress.mode === 'daily') {
+                state = TidyHouseEngine.createDailyLevel(TidyHouseEngine.getTaiwanDateKey());
+                progress.roomId = state.roomId;
+            } else {
+                progress.roomId = TidyHouseEngine.ROOM_MAP.has(roomId) ? roomId : 'living_room';
+                if (roundOverride !== null) progress.round = roundOverride;
+                state = TidyHouseEngine.createLevel(progress.roomId, { round: progress.round });
+                state.mode = progress.mode;
+            }
             persistProgress();
 
-            state = TidyHouseEngine.createLevel(progress.roomId, { round: progress.round });
             activeHintUid = null;
             activeHintBagId = null;
             hoveredUid = null;
@@ -569,6 +693,10 @@
             floatingTexts = [];
             shuffleAnim = null;
             winSweepStart = 0;
+            timerRunning = false;
+            elapsedSec = 0;
+            timeLeftSec = TidyHouseEngine.TIME_ATTACK_START_SEC;
+            lastUrgentTickSec = 11;
             resetCamera();
             hideTrayTooltip();
             if (winModal) winModal.hidden = true;
@@ -579,12 +707,25 @@
             afterSnapshotUrl = '';
             updateHUD();
             const room = TidyHouseEngine.getRoom(progress.roomId);
-            const sealedCount = state.items.filter((it) => it.sealed).length;
-            const bagCount = (state.bags || []).filter((bg) => !bg.opened).length;
-            const extras = [];
-            if (sealedCount > 0) extras.push(`${sealedCount} 封箱`);
-            if (bagCount > 0) extras.push(`${bagCount} 雜物袋`);
-            setStatus(`${room.icon} ${room.name}｜${room.subtitle}${extras.length ? `（含 ${extras.join('＋')}）` : ''}`);
+            if (progress.mode === 'daily') {
+                setStatus(`📅 每日整理挑戰（${state.dateKey}）｜點擊任一物品開始計時，拼最快通關！`);
+            } else if (progress.mode === 'timed') {
+                setStatus(`⚡ 限時快手模式（90 秒）｜每收滿 1 箱額外 +${TidyHouseEngine.TIME_ATTACK_BOX_BONUS_SEC} 秒，點擊物品開始倒數！`);
+            } else {
+                const sealedCount = state.items.filter((it) => it.sealed).length;
+                const bagCount = (state.bags || []).filter((bg) => !bg.opened).length;
+                const extras = [];
+                if (sealedCount > 0) extras.push(`${sealedCount} 封箱`);
+                if (bagCount > 0) extras.push(`${bagCount} 雜物袋`);
+                setStatus(`${room.icon} ${room.name}｜${room.subtitle}${extras.length ? `（含 ${extras.join('＋')}）` : ''}`);
+            }
+        }
+
+        function ensureTimerStarted() {
+            if (!timerRunning && progress.mode !== 'free' && state && state.status === 'playing') {
+                timerRunning = true;
+                updateTimerBadge();
+            }
         }
 
         function handleCanvasTap(px, py) {
@@ -604,6 +745,7 @@
             if (pickedBag && (!pickedItem || pickedBag.zIndex >= pickedItem.zIndex)) {
                 const bagRes = TidyHouseEngine.openBag(state, pickedBag.id);
                 if (bagRes.ok) {
+                    ensureTimerStarted();
                     activeHintUid = null;
                     activeHintBagId = null;
                     warnBlockerUids.clear();
@@ -645,6 +787,7 @@
                 return;
             }
 
+            ensureTimerStarted();
             activeHintUid = null;
             activeHintBagId = null;
             warnBlockerUids.clear();
@@ -667,6 +810,7 @@
 
                 if (result.completedBoxes.length > 0) {
                     result.completedBoxes.forEach((cb) => triggerBoxPop(cb.boxIndex, true));
+                    awardTimeBonus(result.completedBoxes.length);
                     audio.playBoxComplete();
                     const names = result.completedBoxes.map((b) => b.name).join('、');
                     const vacText = result.vacuumed.length > 0 ? `，暫存槽自動吸入 ${result.vacuumed.length} 件！` : '！';
@@ -812,6 +956,13 @@
             });
         }
 
+        for (const tab of modeTabs) {
+            tab.addEventListener('click', () => {
+                audio.unlock();
+                loadRoom(progress.roomId, 1, tab.dataset.mode);
+            });
+        }
+
         for (const tab of roomTabs) {
             tab.addEventListener('click', () => {
                 audio.unlock();
@@ -845,6 +996,7 @@
             audio.unlock();
             const res = TidyHouseEngine.useShuffle(state);
             if (!res.ok) return;
+            ensureTimerStarted();
             activeHintUid = null;
             activeHintBagId = null;
             warnBlockerUids.clear();
@@ -866,6 +1018,7 @@
             audio.unlock();
             const res = TidyHouseEngine.useMagnet(state, 3);
             if (!res.ok) return;
+            ensureTimerStarted();
             activeHintUid = null;
             activeHintBagId = null;
             warnBlockerUids.clear();
@@ -876,6 +1029,9 @@
                 spawnSparkles(sx, sy, '#fb7185', 10);
                 spawnFloatingText(sx, sy - 10, '🧲 +20', '#be123c');
                 triggerBoxPop(p.boxIndex, res.completedBoxes.some((cb) => cb.boxIndex === p.boxIndex));
+            }
+            if (res.completedBoxes.length > 0) {
+                awardTimeBonus(res.completedBoxes.length);
             }
             handleUnsealedEffects(res.unsealedItems);
             audio.playBoxComplete();
@@ -926,6 +1082,10 @@
         if (nextRoomBtn) {
             nextRoomBtn.addEventListener('click', () => {
                 audio.unlock();
+                if (progress.mode === 'daily') {
+                    loadRoom(progress.roomId, 1, 'daily');
+                    return;
+                }
                 const idx = TidyHouseEngine.ROOMS.findIndex((r) => r.id === progress.roomId);
                 const nextRoom = TidyHouseEngine.ROOMS[(idx + 1) % TidyHouseEngine.ROOMS.length];
                 loadRoom(nextRoom.id, 1);
@@ -935,7 +1095,14 @@
         if (shareWinBtn) {
             shareWinBtn.addEventListener('click', () => {
                 const room = TidyHouseEngine.getRoom(progress.roomId);
-                const text = `🧹 我在安姆工具箱《尋物收納屋》把「${room.name}」100% 整理乾淨了！（${computeStarRating()}・最高連擊 ×${state.maxCombo || 0}・${state.score} 分）`;
+                const clearLabel = TidyHouseEngine.formatDurationLabel(elapsedSec);
+                let text = `🧹 我在安姆工具箱《尋物收納屋》把「${room.name}」100% 整理乾淨了！（${computeStarRating()}・最高連擊 ×${state.maxCombo || 0}・${state.score} 分）`;
+                if (progress.mode === 'daily') {
+                    const dk = state.dateKey || TidyHouseEngine.getTaiwanDateKey();
+                    text = `📅 安姆工具箱《尋物收納屋》每日整理挑戰 ${dk}（${room.name}）通關！⏱️ ${clearLabel}・${computeStarRating()}・最高連擊 ×${state.maxCombo || 0}・${state.score} 分`;
+                } else if (progress.mode === 'timed') {
+                    text = `⚡ 安姆工具箱《尋物收納屋》限時快手「${room.name}」通關！剩餘 ${TidyHouseEngine.formatDurationLabel(timeLeftSec)}・${computeStarRating()}・最高連擊 ×${state.maxCombo || 0}・${state.score} 分`;
+                }
                 if (navigator.clipboard && navigator.clipboard.writeText) {
                     navigator.clipboard.writeText(text).then(() => {
                         setStatus('📋 已複製整理戰績，快分享給朋友！', 'success');
@@ -963,9 +1130,36 @@
         });
 
         let lastTime = performance.now();
+        let lastDisplayedSec = -1;
         function renderLoop(now) {
             const dt = Math.min(50, now - lastTime);
             lastTime = now;
+
+            if (state && state.status === 'playing' && timerRunning) {
+                elapsedSec += dt / 1000;
+                if (progress.mode === 'timed') {
+                    timeLeftSec = Math.max(0, timeLeftSec - dt / 1000);
+                    const wholeLeft = Math.ceil(timeLeftSec);
+                    if (wholeLeft <= 10 && wholeLeft > 0 && wholeLeft < lastUrgentTickSec) {
+                        lastUrgentTickSec = wholeLeft;
+                        audio.playTick();
+                    }
+                    if (wholeLeft !== lastDisplayedSec) {
+                        lastDisplayedSec = wholeLeft;
+                        updateTimerBadge();
+                    }
+                    if (timeLeftSec <= 0) {
+                        state.status = 'lost';
+                        showFailOverlay(true);
+                    }
+                } else if (progress.mode === 'daily') {
+                    const wholeElapsed = Math.floor(elapsedSec);
+                    if (wholeElapsed !== lastDisplayedSec) {
+                        lastDisplayedSec = wholeElapsed;
+                        updateTimerBadge();
+                    }
+                }
+            }
 
             if (state) {
                 ctx.clearRect(0, 0, stageW, stageH);

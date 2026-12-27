@@ -872,6 +872,50 @@ const TidyHouseEngine = (() => {
         };
     }
 
+    const TIME_ATTACK_START_SEC = 90;
+    const TIME_ATTACK_BOX_BONUS_SEC = 8;
+
+    function getTaiwanDateKey(now = new Date()) {
+        const d = now instanceof Date ? now : new Date(now);
+        const utcMs = d.getTime() + d.getTimezoneOffset() * 60000;
+        const tw = new Date(utcMs + 8 * 3600000);
+        const y = tw.getFullYear();
+        const m = String(tw.getMonth() + 1).padStart(2, '0');
+        const day = String(tw.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    }
+
+    function getDailySpec(dateKey = getTaiwanDateKey()) {
+        const key = String(dateKey || getTaiwanDateKey());
+        const roomIdx = hashSeed(`tidy-daily-room:${key}`) % ROOMS.length;
+        const room = ROOMS[roomIdx];
+        const seed = hashSeed(`tidy-daily-seed:${key}`);
+        return { dateKey: key, roomId: room.id, room, seed };
+    }
+
+    function createDailyLevel(dateKey = getTaiwanDateKey()) {
+        const spec = getDailySpec(dateKey);
+        const state = createLevel(spec.roomId, { seed: spec.seed });
+        state.mode = 'daily';
+        state.dateKey = spec.dateKey;
+        return state;
+    }
+
+    function formatClock(seconds) {
+        const clamped = Math.max(0, Math.ceil(Number(seconds) || 0));
+        const mm = String(Math.floor(clamped / 60)).padStart(2, '0');
+        const ss = String(clamped % 60).padStart(2, '0');
+        return `${mm}:${ss}`;
+    }
+
+    function formatDurationLabel(seconds) {
+        const s = Math.max(0, Number(seconds) || 0);
+        if (s < 60) return `${s.toFixed(1)} 秒`;
+        const mins = Math.floor(s / 60);
+        const rem = (s - mins * 60).toFixed(1);
+        return `${mins} 分 ${rem} 秒`;
+    }
+
     function getCleanlinessPercent(state) {
         const total = state.items.length;
         if (total === 0) return 100;
@@ -884,11 +928,18 @@ const TidyHouseEngine = (() => {
         TRAY_CAPACITY,
         ACTIVE_BOX_COUNT,
         FEVER_COMBO_THRESHOLD,
+        TIME_ATTACK_START_SEC,
+        TIME_ATTACK_BOX_BONUS_SEC,
         ROOMS,
         ROOM_MAP,
         getRoom,
         createRng,
         createLevel,
+        getTaiwanDateKey,
+        getDailySpec,
+        createDailyLevel,
+        formatClock,
+        formatDurationLabel,
         cloneState,
         isItemBlocked,
         getBlockingItems,

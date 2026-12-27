@@ -53,6 +53,34 @@ body.tool-page.tidy-house-page .container.tidy-app {
     flex-shrink: 0;
 }
 
+.timer-badge {
+    font-size: 0.74rem;
+    font-weight: 900;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.22);
+    border: 1px solid rgba(125, 211, 252, 0.55);
+    color: #e0f2fe;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.timer-badge.is-urgent {
+    background: rgba(239, 68, 68, 0.34);
+    border-color: rgba(252, 165, 165, 0.85);
+    color: #fee2e2;
+    animation: urgentPulse 0.7s ease-in-out infinite alternate;
+}
+
+.timer-badge[hidden] {
+    display: none;
+}
+
+@keyframes urgentPulse {
+    from { transform: scale(1); }
+    to { transform: scale(1.06); }
+}
+
 .stars-badge {
     font-size: 0.74rem;
     font-weight: 800;
@@ -101,6 +129,62 @@ body.tool-page button.tidy-icon-btn {
     box-shadow: none;
 }
 
+.tidy-mode-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 3px;
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(251, 191, 36, 0.24);
+}
+
+body.tool-page button.tidy-mode-tab {
+    min-height: 30px;
+    padding: 4px 6px;
+    font-size: 0.80rem;
+    font-weight: 800;
+    border-radius: 9px;
+    color: #94a3b8;
+    background: transparent;
+    border: 1px solid transparent;
+    box-shadow: none;
+    white-space: nowrap;
+}
+
+body.tool-page button.tidy-mode-tab.active {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.36), rgba(99, 102, 241, 0.34));
+    border-color: rgba(125, 211, 252, 0.65);
+    color: #f0f9ff;
+}
+
+.daily-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 12px;
+    background: linear-gradient(90deg, rgba(245, 158, 11, 0.2), rgba(56, 189, 248, 0.18));
+    border: 1px solid rgba(251, 191, 36, 0.38);
+    font-size: 0.78rem;
+}
+
+.daily-banner[hidden] {
+    display: none;
+}
+
+.daily-banner-title {
+    font-weight: 800;
+    color: #fef3c7;
+}
+
+.daily-banner-best {
+    font-weight: 700;
+    color: #7dd3fc;
+    white-space: nowrap;
+}
+
 .tidy-room-tabs {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -109,6 +193,10 @@ body.tool-page button.tidy-icon-btn {
     border-radius: 14px;
     background: rgba(15, 23, 42, 0.72);
     border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.tidy-room-tabs[hidden] {
+    display: none;
 }
 
 body.tool-page button.tidy-room-tab {
