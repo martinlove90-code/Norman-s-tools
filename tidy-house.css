@@ -136,9 +136,13 @@ body.tool-page button.tidy-room-tab.is-cleared::after {
 }
 
 .tidy-organizer-header {
-    background: linear-gradient(180deg, #fcd34d 0%, #fbbf24 100%);
+    background-color: #fbbf24;
+    background-image:
+        radial-gradient(rgba(255, 251, 235, 0.36) 1.6px, transparent 1.6px),
+        linear-gradient(180deg, #fcd34d 0%, #f59e0b 100%);
+    background-size: 16px 16px, 100% 100%;
     padding: 8px 9px 9px;
-    border-bottom: 2px solid #b45309;
+    border-bottom: 2.5px solid #92400e;
     display: flex;
     flex-direction: column;
     gap: 7px;
@@ -158,15 +162,15 @@ body.tool-page button.tidy-room-tab.is-cleared::after {
 
 .storage-box {
     position: relative;
-    background: linear-gradient(180deg, #fffbeb 0%, #f5ebd6 100%);
-    border: 2.5px solid #3b2a22;
+    background: linear-gradient(180deg, #fffdf7 0%, #f3e6d0 100%);
+    border: 2.5px solid #3b241a;
     border-radius: 13px;
-    padding: 5px 5px 5px;
+    padding: 6px 5px 5px;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 3px;
-    box-shadow: 0 3px 0 rgba(59, 42, 34, 0.22), inset 0 4px 0 #e7d7bd;
+    box-shadow: 0 3.5px 0 rgba(59, 36, 26, 0.28), inset 0 6px 0 #e6d4b8;
     transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
