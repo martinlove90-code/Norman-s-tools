@@ -1,6 +1,7 @@
 const TidyHouseArt = (() => {
     const INK = '#3b241a';
     const iconCache = new Map();
+    const backdropCache = { key: '', canvas: null };
 
     function roundRect(ctx, x, y, w, h, r) {
         const rad = Math.min(r, w / 2, h / 2);
@@ -58,7 +59,7 @@ const TidyHouseArt = (() => {
         }
     }
 
-    function drawRoomBackground(ctx, roomId, w, h, now = 0) {
+    function renderStaticRoomBackdrop(ctx, roomId, w, h) {
         ctx.save();
 
         if (roomId === 'kitchen') {
@@ -203,14 +204,10 @@ const TidyHouseArt = (() => {
             ctx.lineWidth = 3;
             ctx.stroke();
 
-            // Glowing campfire ring at bottom center
-            const glow = 0.45 + Math.sin(now * 0.006) * 0.15;
-            const fireGrad = ctx.createRadialGradient(w * 0.5, h * 0.84, 4, w * 0.5, h * 0.84, 52);
-            fireGrad.addColorStop(0, `rgba(251, 146, 60, ${glow})`);
-            fireGrad.addColorStop(1, 'rgba(251, 146, 60, 0)');
-            ctx.fillStyle = fireGrad;
+            // Static stone firepit ring at bottom center (animated glow drawn per-frame)
+            ctx.fillStyle = 'rgba(120, 82, 48, 0.35)';
             ctx.beginPath();
-            ctx.arc(w * 0.5, h * 0.84, 52, 0, Math.PI * 2);
+            ctx.arc(w * 0.5, h * 0.84, 18, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
             return;
@@ -270,17 +267,8 @@ const TidyHouseArt = (() => {
             ctx.lineWidth = 2;
             ctx.stroke();
 
-            // Animated caustic water ribbons
+            // Chrome pool ladder rails peeking into water (animated caustics drawn per-frame)
             ctx.clip();
-            const waveShift = Math.sin(now * 0.0024) * 5;
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
-            ctx.lineWidth = 2.6;
-            for (let i = 0; i < 4; i++) {
-                ctx.beginPath();
-                ctx.arc(w * (0.06 + i * 0.095) + waveShift, h * (0.82 + (i % 2) * 0.07), 18, 0.25, 1.9);
-                ctx.stroke();
-            }
-            // Chrome pool ladder rails peeking into water
             ctx.strokeStyle = '#e2e8f0';
             ctx.lineWidth = 4;
             ctx.beginPath();
@@ -645,29 +633,86 @@ const TidyHouseArt = (() => {
         ctx.arc(w * 0.94, h * 0.08, tr * 0.68, Math.PI * 0.55, Math.PI * 1.12);
         ctx.stroke();
 
-        const twinkle = 0.62 + Math.sin(now * 0.005) * 0.38;
-        const ornaments = [
-            { x: w * 0.84, y: h * 0.07, col: '#ef4444' },
-            { x: w * 0.90, y: h * 0.17, col: '#facc15' },
-            { x: w * 0.95, y: h * 0.04, col: '#38bdf8' },
-            { x: w * 0.87, y: h * 0.13, col: '#f472b6' }
-        ];
-        for (const o of ornaments) {
+        ctx.restore();
+        ctx.restore();
+    }
+
+    function drawRoomDynamicOverlay(ctx, roomId, w, h, now = 0) {
+        if (roomId === 'camping') {
             ctx.save();
-            ctx.globalAlpha = twinkle;
-            ctx.fillStyle = o.col;
+            const glow = 0.45 + Math.sin(now * 0.006) * 0.15;
+            const fireGrad = ctx.createRadialGradient(w * 0.5, h * 0.84, 4, w * 0.5, h * 0.84, 52);
+            fireGrad.addColorStop(0, `rgba(251, 146, 60, ${glow})`);
+            fireGrad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+            ctx.fillStyle = fireGrad;
             ctx.beginPath();
-            ctx.arc(o.x, o.y, 4.8, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath();
-            ctx.arc(o.x - 1.4, o.y - 1.4, 1.5, 0, Math.PI * 2);
+            ctx.arc(w * 0.5, h * 0.84, 52, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
+            return;
         }
-        ctx.restore();
+        if (roomId === 'poolside') {
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(0, h * 0.62);
+            ctx.lineTo(w * 0.36, h * 0.74);
+            ctx.lineTo(w * 0.48, h);
+            ctx.lineTo(0, h);
+            ctx.closePath();
+            ctx.clip();
+            const waveShift = Math.sin(now * 0.0024) * 5;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
+            ctx.lineWidth = 2.6;
+            for (let i = 0; i < 4; i++) {
+                ctx.beginPath();
+                ctx.arc(w * (0.06 + i * 0.095) + waveShift, h * (0.82 + (i % 2) * 0.07), 18, 0.25, 1.9);
+                ctx.stroke();
+            }
+            ctx.restore();
+            return;
+        }
+        if (roomId === 'living_room') {
+            const twinkle = 0.62 + Math.sin(now * 0.005) * 0.38;
+            const ornaments = [
+                { x: w * 0.84, y: h * 0.07, col: '#ef4444' },
+                { x: w * 0.90, y: h * 0.17, col: '#facc15' },
+                { x: w * 0.95, y: h * 0.04, col: '#38bdf8' },
+                { x: w * 0.87, y: h * 0.13, col: '#f472b6' }
+            ];
+            ctx.save();
+            for (const o of ornaments) {
+                ctx.globalAlpha = twinkle;
+                ctx.fillStyle = o.col;
+                ctx.beginPath();
+                ctx.arc(o.x, o.y, 4.8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(o.x - 1.4, o.y - 1.4, 1.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+    }
 
-        ctx.restore();
+    function drawRoomBackground(ctx, roomId, w, h, now = 0) {
+        const key = `${roomId}:${Math.round(w)}x${Math.round(h)}`;
+        if (typeof document !== 'undefined' && w > 0 && h > 0) {
+            if (backdropCache.key !== key || !backdropCache.canvas) {
+                const off = backdropCache.canvas || document.createElement('canvas');
+                off.width = Math.max(1, Math.round(w));
+                off.height = Math.max(1, Math.round(h));
+                const offCtx = off.getContext('2d');
+                offCtx.clearRect(0, 0, off.width, off.height);
+                renderStaticRoomBackdrop(offCtx, roomId, off.width, off.height);
+                backdropCache.key = key;
+                backdropCache.canvas = off;
+            }
+            ctx.drawImage(backdropCache.canvas, 0, 0, w, h);
+        } else {
+            renderStaticRoomBackdrop(ctx, roomId, w, h);
+        }
+        drawRoomDynamicOverlay(ctx, roomId, w, h, now);
     }
 
     function drawCategoryGlyph(ctx, categoryId, variant, r) {
@@ -2149,6 +2194,44 @@ const TidyHouseArt = (() => {
         ctx.restore();
     }
 
+    function drawMascot(ctx, mascot, x, y, pixelR, now = 0) {
+        if (!mascot || mascot.found) return;
+        const bob = Math.sin(now * 0.0045) * 2.4;
+        const wiggle = Math.sin(now * 0.003) * 0.1;
+        ctx.save();
+        ctx.translate(x, y + bob);
+        ctx.rotate(wiggle);
+
+        // Soft glowing cream medallion peeking from corner
+        const r = Math.max(15, Math.min(24, pixelR));
+        ctx.save();
+        ctx.shadowColor = 'rgba(251, 191, 36, 0.55)';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 251, 235, 0.92)';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#d97706';
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.font = `${Math.round(r * 1.15)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(mascot.emoji, 0, 1);
+
+        // Tiny twinkling star spark
+        const sparkAlpha = 0.45 + Math.sin(now * 0.008) * 0.45;
+        ctx.globalAlpha = sparkAlpha;
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(r * 0.72, -r * 0.68, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+
     function renderItemIconDataUrl(categoryId, variant = 0, size = 56) {
         const key = `${categoryId}:${variant}:${size}`;
         if (iconCache.has(key)) return iconCache.get(key);
@@ -2168,6 +2251,7 @@ const TidyHouseArt = (() => {
         drawRoomBackground,
         drawItem,
         drawMysteryBag,
+        drawMascot,
         renderItemIconDataUrl
     };
 })();

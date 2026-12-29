@@ -265,5 +265,65 @@ test('TidyHouse v1.4 Daily Challenge uses deterministic Taiwan-date seed and for
     assert.equal(Engine.formatDurationLabel(125), '2 分 5.0 秒');
 });
 
+test('TidyHouse v1.5 supports locked 7th tray slot unlock, room mascot easter egg, category clues, daily streak, and achievements', () => {
+    // 1) Starter room keeps 7 open slots; mid/advanced room starts with 6 slots and unlocks 7th after 2 boxes
+    const starter = Engine.createLevel('living_room', { seed: 11 });
+    assert.equal(Engine.getTrayLimit(starter), 7);
+
+    const advanced = Engine.createLevel('poolside', { seed: 12 });
+    assert.equal(Engine.getTrayLimit(advanced), 6);
+    assert.equal(advanced.trayUnlockAtBoxes, 2);
+
+    // 2) Hidden room mascot can be picked and claimed once for +120 pts and +1 bonus magnet
+    assert.ok(advanced.mascot && !advanced.mascot.found);
+    const hitMascot = Engine.pickMascotAt(advanced, advanced.mascot.x, advanced.mascot.y);
+    assert.ok(hitMascot);
+    const claim = Engine.claimMascot(advanced);
+    assert.equal(claim.ok, true);
+    assert.equal(claim.pointsEarned, 120);
+    assert.equal(advanced.mascot.found, true);
+    assert.equal(advanced.magnetsLeft, 3);
+    assert.equal(Engine.claimMascot(advanced).ok, false);
+
+    // 3) Category clue accurately breaks down remaining exposed/blocked/sealed/in-bag items
+    const boxCat = advanced.activeBoxes[0].categoryId;
+    const clue = Engine.getCategoryClue(advanced, boxCat);
+    assert.ok(clue && clue.totalRemaining > 0);
+    assert.equal(
+        clue.exposedCount + clue.blockedCount + clue.sealedCount + clue.inBagCount,
+        clue.totalRemaining
+    );
+
+    // 4) Daily streak counts consecutive cleared Taiwan dates accurately
+    const records = {
+        '2026-12-26': { bestSec: 50, bestScore: 1200, stars: 3 },
+        '2026-12-27': { bestSec: 44, bestScore: 1300, stars: 3 },
+        '2026-12-28': { bestSec: 41, bestScore: 1400, stars: 3 }
+    };
+    assert.equal(Engine.getPreviousDateKey('2026-12-28'), '2026-12-27');
+    assert.equal(Engine.computeDailyStreak(records, '2026-12-28'), 3);
+    assert.equal(Engine.computeDailyStreak(records, '2026-12-29'), 3, 'streak remains active until end of next day');
+
+    // 5) Achievements evaluate cleanly without duplicates
+    const evalRes = Engine.evaluateAchievements(
+        {
+            clearedRooms: ['living_room'],
+            roomStars: { living_room: 3 },
+            dailyRecords: records,
+            timedBestScore: 1620,
+            mascotsFound: ['sofa_cat', 'pool_crab', 'bed_hamster'],
+            achievements: []
+        },
+        { won: true, maxCombo: 15, usedTray: false, todayKey: '2026-12-28' }
+    );
+    assert.ok(evalRes.unlocked.includes('first_clear'));
+    assert.ok(evalRes.unlocked.includes('combo_15'));
+    assert.ok(evalRes.unlocked.includes('zero_tray'));
+    assert.ok(evalRes.unlocked.includes('daily_streak_3'));
+    assert.ok(evalRes.unlocked.includes('timed_1500'));
+    assert.ok(evalRes.unlocked.includes('mascot_hunter'));
+});
+
+
 
 

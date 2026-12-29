@@ -768,8 +768,10 @@ body.tool-page button.dock-btn-magnet .dock-label {
 
 .tidy-modal-card h2 {
     margin: 0;
-    font-size: 1.25rem;
+    font-size: 1.2rem;
     color: #3b2a22;
+    background: none;
+    -webkit-text-fill-color: #3b2a22;
 }
 
 .tidy-modal-card p {
@@ -785,54 +787,287 @@ body.tool-page button.dock-btn-magnet .dock-label {
     margin-top: 4px;
 }
 
+/* Locked 7th tray slot */
+.tray-slot.is-locked {
+    background: repeating-linear-gradient(-45deg, rgba(146, 86, 36, 0.14), rgba(146, 86, 36, 0.14) 5px, rgba(254, 243, 199, 0.5) 5px, rgba(254, 243, 199, 0.5) 10px);
+    border-style: dashed;
+    border-color: rgba(146, 86, 36, 0.52);
+    cursor: default;
+}
+
+.tray-lock-label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    font-size: 0.58rem;
+    font-weight: 800;
+    color: #92400e;
+    line-height: 1.05;
+    text-align: center;
+}
+
+/* Box seal & slide-in animation */
+.storage-box {
+    cursor: pointer;
+}
+
+.storage-box.is-sealing {
+    animation: boxSealPack 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes boxSealPack {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.08) translateY(-4px); box-shadow: 0 0 0 3px #facc15; }
+    70% { transform: scale(0.92) translateY(-2px); opacity: 0.72; }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+/* Tap-box clue inspector popover */
+.box-inspector {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 12px;
+    border-radius: 14px;
+    background: #fffbeb;
+    border: 2.5px solid #3b2a22;
+    color: #3b2a22;
+    box-shadow: 0 8px 18px rgba(59, 42, 34, 0.25);
+    font-size: 0.78rem;
+    line-height: 1.35;
+}
+
+.box-inspector[hidden] {
+    display: none;
+}
+
+.box-inspector-icon {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    object-fit: contain;
+    background: #fef3c7;
+    border-radius: 10px;
+    padding: 3px;
+    border: 1.5px solid rgba(59, 42, 34, 0.25);
+}
+
+.box-inspector-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.box-inspector-title {
+    font-weight: 900;
+    font-size: 0.84rem;
+    color: #3b2a22;
+}
+
+.box-inspector-clues {
+    font-size: 0.74rem;
+    color: #78350f;
+    font-weight: 700;
+}
+
+body.tool-page button.box-inspector-close {
+    min-height: 24px;
+    min-width: 24px;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 0.76rem;
+    background: rgba(59, 42, 34, 0.12);
+    color: #3b2a22;
+    border: none;
+    box-shadow: none;
+}
+
+/* Ambient toggle active highlight */
+body.tool-page button.tidy-icon-btn.is-active {
+    background: rgba(52, 211, 153, 0.28);
+    border-color: rgba(52, 211, 153, 0.75);
+    color: #d1fae5;
+}
+
+/* Achievements modal */
+.tidy-modal-achieve {
+    max-width: 370px;
+    max-height: 92%;
+    overflow: hidden;
+}
+
+.achieve-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.achieve-progress {
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(217, 119, 6, 0.18);
+    border: 1.5px solid rgba(180, 83, 9, 0.45);
+    color: #92400e;
+    font-size: 0.78rem;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+}
+
+.achieve-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 250px;
+    overflow-y: auto;
+    padding-right: 2px;
+    text-align: left;
+}
+
+.achieve-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 10px;
+    border-radius: 12px;
+    background: rgba(59, 42, 34, 0.06);
+    border: 1.5px solid rgba(59, 42, 34, 0.14);
+    opacity: 0.62;
+}
+
+.achieve-item.is-unlocked {
+    opacity: 1;
+    background: linear-gradient(135deg, rgba(254, 243, 199, 0.95), rgba(253, 230, 138, 0.85));
+    border-color: #d97706;
+    box-shadow: 0 3px 8px rgba(217, 119, 6, 0.16);
+}
+
+.achieve-item-icon {
+    font-size: 1.3rem;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.achieve-item-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.achieve-item-title {
+    font-size: 0.82rem;
+    font-weight: 900;
+    color: #3b2a22;
+}
+
+.achieve-item-desc {
+    font-size: 0.72rem;
+    color: #6b4e3d;
+}
+
+.achieve-item-state {
+    font-size: 0.82rem;
+    flex-shrink: 0;
+}
+
 @media (max-width: 540px) {
     body.tool-page.tidy-house-page {
-        padding: 8px 8px 18px;
+        padding: 4px 6px 10px;
     }
     body.tool-page.tidy-house-page .container.tidy-app {
-        padding: 11px 10px 10px;
-        gap: 8px;
+        padding: 8px 9px 8px;
+        gap: 5px;
         border-radius: 18px;
     }
-    .tidy-quick-meta {
+    .tidy-title-row {
         gap: 4px;
     }
-    .stars-badge,
-    .clean-badge {
-        font-size: 0.70rem;
-        padding: 2px 6px;
+    body.tool-page.tidy-house-page .tidy-title-row h1 {
+        font-size: 0.96rem;
+        white-space: nowrap;
+        flex-shrink: 0;
+        margin: 0;
     }
-    .queue-badge {
+    .tidy-quick-meta {
+        gap: 3px;
+        flex-shrink: 0;
+    }
+    .stars-badge,
+    .clean-badge,
+    .timer-badge {
+        font-size: 0.65rem;
+        padding: 2px 5px;
+    }
+    body.tool-page.tidy-house-page button.tidy-icon-btn {
+        width: 26px;
+        height: 26px;
+        min-height: 26px;
+        min-width: 26px;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+        font-size: 0.76rem;
+    }
+    .queue-badge,
+    .stars-badge {
+        display: none;
+    }
+    /* Single-row horizontal scrollable room strip so 100% fits in 1 mobile viewport */
+    .tidy-room-tabs {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        gap: 5px;
+        padding: 3px;
+        scroll-snap-type: x proximity;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+    }
+    .tidy-room-tabs::-webkit-scrollbar {
         display: none;
     }
     body.tool-page button.tidy-room-tab {
-        font-size: 0.72rem;
+        flex: 0 0 auto;
+        font-size: 0.73rem;
         min-height: 26px;
-        padding: 2px 2px;
+        padding: 2px 9px;
+        scroll-snap-align: start;
     }
     .storage-box {
-        padding: 5px 4px 5px;
+        padding: 4px 4px 4px;
     }
     .storage-box-icon {
         width: 20px;
         height: 20px;
     }
     .storage-box-name {
-        font-size: 0.74rem;
+        font-size: 0.73rem;
     }
     .storage-box-count {
-        font-size: 0.72rem;
+        font-size: 0.71rem;
         padding: 1px 7px;
     }
     .tidy-tray-row {
         gap: 4px;
-        padding: 5px;
+        padding: 4px;
+    }
+    .tidy-status-msg {
+        padding: 4px 10px;
+        font-size: 0.78rem;
     }
     .tidy-dock {
-        gap: 6px;
+        gap: 5px;
     }
     body.tool-page button.dock-btn {
-        min-height: 52px;
-        padding: 6px 4px;
+        min-height: 46px;
+        padding: 4px 4px;
     }
 }

@@ -182,6 +182,24 @@ const TidyHouseEngine = (() => {
         return ROOM_MAP.get(roomId) || ROOMS[0];
     }
 
+    const TRAY_LOCK_UNLOCK_BOXES = 2;
+
+    const ROOM_MASCOTS = {
+        living_room: { id: 'sofa_cat', emoji: '🐱', name: '沙發小橘貓', x: 0.91, y: 0.24, r: 0.044 },
+        poolside: { id: 'pool_crab', emoji: '🦀', name: '泳池小螃蟹', x: 0.13, y: 0.76, r: 0.044 },
+        bedroom: { id: 'bed_hamster', emoji: '🐹', name: '躲藏小倉鼠', x: 0.90, y: 0.84, r: 0.044 },
+        picnic: { id: 'picnic_squirrel', emoji: '🐿️', name: '偷吃小松鼠', x: 0.09, y: 0.16, r: 0.044 },
+        kitchen: { id: 'kitchen_duck', emoji: '🐤', name: '廚房小黃鴨', x: 0.90, y: 0.10, r: 0.044 },
+        convenience: { id: 'mart_cat', emoji: '🐈', name: '店長招財貓', x: 0.91, y: 0.87, r: 0.044 },
+        playroom: { id: 'play_dino', emoji: '🦖', name: '迷你小恐龍', x: 0.09, y: 0.86, r: 0.044 },
+        camping: { id: 'camp_owl', emoji: '🦉', name: '營地貓頭鷹', x: 0.91, y: 0.14, r: 0.044 }
+    };
+
+    function getTrayLimit(state) {
+        if (!state || typeof state.trayCapacity !== 'number') return TRAY_CAPACITY;
+        return Math.max(1, Math.min(TRAY_CAPACITY, state.trayCapacity));
+    }
+
     function cloneState(state) {
         return {
             roomId: state.roomId,
@@ -191,6 +209,10 @@ const TidyHouseEngine = (() => {
             activeBoxes: state.activeBoxes.map((b) => (b ? { ...b } : null)),
             boxQueue: state.boxQueue.map((b) => ({ ...b })),
             tray: state.tray.map((t) => ({ ...t })),
+            trayCapacity: getTrayLimit(state),
+            trayUnlockAtBoxes: state.trayUnlockAtBoxes || 0,
+            usedTray: Boolean(state.usedTray),
+            mascot: state.mascot ? { ...state.mascot } : null,
             moves: state.moves,
             score: state.score,
             combo: state.combo,
@@ -436,6 +458,8 @@ const TidyHouseEngine = (() => {
             }
         }
 
+        const hasLockedSlot = targetSealCount >= 2 || targetBagCount >= 2;
+        const mascotTemplate = ROOM_MASCOTS[room.id] || ROOM_MASCOTS.living_room;
         const state = {
             roomId: room.id,
             seed,
@@ -444,6 +468,10 @@ const TidyHouseEngine = (() => {
             activeBoxes,
             boxQueue,
             tray: [],
+            trayCapacity: hasLockedSlot ? TRAY_CAPACITY - 1 : TRAY_CAPACITY,
+            trayUnlockAtBoxes: hasLockedSlot ? TRAY_LOCK_UNLOCK_BOXES : 0,
+            usedTray: false,
+            mascot: { ...mascotTemplate, found: false },
             moves: 0,
             score: 0,
             combo: 0,
@@ -482,6 +510,7 @@ const TidyHouseEngine = (() => {
     function resolveCompletedBoxesAndVacuum(state) {
         const completedBoxes = [];
         const vacuumed = [];
+        let trayUnlocked = false;
 
         let changed = true;
         while (changed) {
@@ -499,7 +528,17 @@ const TidyHouseEngine = (() => {
                 }
             }
 
-            // 2) Auto-vacuum matching items from the 7-slot holding tray into active boxes
+            if (
+                typeof state.trayCapacity === 'number' &&
+                state.trayCapacity < TRAY_CAPACITY &&
+                state.trayUnlockAtBoxes > 0 &&
+                state.completedCount >= state.trayUnlockAtBoxes
+            ) {
+                state.trayCapacity = TRAY_CAPACITY;
+                trayUnlocked = true;
+            }
+
+            // 2) Auto-vacuum matching items from the holding tray into active boxes
             for (let t = 0; t < state.tray.length; t++) {
                 const trayItem = state.tray[t];
                 const matchIdx = findMatchingBoxIndex(state.activeBoxes, trayItem.categoryId);
@@ -518,7 +557,7 @@ const TidyHouseEngine = (() => {
             }
         }
 
-        return { completedBoxes, vacuumed };
+        return { completedBoxes, vacuumed, trayUnlocked };
     }
 
     function evaluateGameStatus(state) {
@@ -529,7 +568,7 @@ const TidyHouseEngine = (() => {
             return state.status;
         }
 
-        if (state.tray.length >= TRAY_CAPACITY) {
+        if (state.tray.length >= getTrayLimit(state)) {
             const hasDirectMatch = remainingItems.some((it) => {
                 if (it.sealed || it.hiddenInBagId || isItemBlocked(state.items, it.uid)) return false;
                 return findMatchingBoxIndex(state.activeBoxes, it.categoryId) >= 0;
@@ -567,7 +606,7 @@ const TidyHouseEngine = (() => {
         }
 
         const boxIndex = findMatchingBoxIndex(state.activeBoxes, item.categoryId);
-        if (boxIndex < 0 && state.tray.length >= TRAY_CAPACITY) {
+        if (boxIndex < 0 && state.tray.length >= getTrayLimit(state)) {
             return { ok: false, reason: 'tray_full', item };
         }
 
@@ -584,7 +623,7 @@ const TidyHouseEngine = (() => {
             const pointsEarned = inFever ? basePoints * 2 : basePoints;
             state.score += pointsEarned;
             const unsealedItems = decrementSeals(state, 1);
-            const { completedBoxes, vacuumed } = resolveCompletedBoxesAndVacuum(state);
+            const { completedBoxes, vacuumed, trayUnlocked } = resolveCompletedBoxesAndVacuum(state);
             const status = evaluateGameStatus(state);
             return {
                 ok: true,
@@ -597,12 +636,14 @@ const TidyHouseEngine = (() => {
                 completedBoxes,
                 vacuumed,
                 unsealedItems,
+                trayUnlocked,
                 status
             };
         }
 
-        // Move blocking / non-matching item to the 7-slot temporary tray
+        // Move blocking / non-matching item to the temporary tray
         state.combo = 0;
+        state.usedTray = true;
         const trayEntry = {
             uid: item.uid,
             categoryId: item.categoryId,
@@ -623,6 +664,7 @@ const TidyHouseEngine = (() => {
             completedBoxes: [],
             vacuumed: [],
             unsealedItems: [],
+            trayUnlocked: false,
             status
         };
     }
@@ -859,7 +901,7 @@ const TidyHouseEngine = (() => {
         }
 
         const unsealedItems = decrementSeals(state, pulled.length);
-        const { completedBoxes, vacuumed } = resolveCompletedBoxesAndVacuum(state);
+        const { completedBoxes, vacuumed, trayUnlocked } = resolveCompletedBoxesAndVacuum(state);
         const status = evaluateGameStatus(state);
 
         return {
@@ -868,7 +910,68 @@ const TidyHouseEngine = (() => {
             completedBoxes,
             vacuumed,
             unsealedItems,
+            trayUnlocked,
             status
+        };
+    }
+
+    function pickMascotAt(state, nx, ny) {
+        if (!state || !state.mascot || state.mascot.found) return null;
+        const m = state.mascot;
+        const dist = Math.hypot(m.x - nx, m.y - ny);
+        return dist <= (m.r || 0.044) * 1.35 ? m : null;
+    }
+
+    function claimMascot(state) {
+        if (!state || state.status !== 'playing' || !state.mascot || state.mascot.found) {
+            return { ok: false, reason: 'unavailable' };
+        }
+        state.mascot.found = true;
+        state.score += 120;
+        let bonusTool = null;
+        if (state.magnetsLeft < 3) {
+            state.magnetsLeft++;
+            bonusTool = 'magnet';
+        } else if (state.shufflesLeft < 3) {
+            state.shufflesLeft++;
+            bonusTool = 'shuffle';
+        }
+        return {
+            ok: true,
+            mascot: { ...state.mascot },
+            pointsEarned: 120,
+            bonusTool
+        };
+    }
+
+    function getCategoryClue(state, categoryId) {
+        if (!state || !categoryId) return null;
+        const matching = state.items.filter((it) => !it.removed && it.categoryId === categoryId);
+        let exposedCount = 0;
+        let blockedCount = 0;
+        let sealedCount = 0;
+        let inBagCount = 0;
+
+        for (const it of matching) {
+            if (it.hiddenInBagId) {
+                inBagCount++;
+            } else if (it.sealed) {
+                sealedCount++;
+            } else if (isItemBlocked(state.items, it.uid)) {
+                blockedCount++;
+            } else {
+                exposedCount++;
+            }
+        }
+        const inTrayCount = (state.tray || []).filter((t) => t.categoryId === categoryId).length;
+        return {
+            categoryId,
+            totalRemaining: matching.length,
+            exposedCount,
+            blockedCount,
+            sealedCount,
+            inBagCount,
+            inTrayCount
         };
     }
 
@@ -883,6 +986,76 @@ const TidyHouseEngine = (() => {
         const m = String(tw.getMonth() + 1).padStart(2, '0');
         const day = String(tw.getDate()).padStart(2, '0');
         return `${y}-${m}-${day}`;
+    }
+
+    function getPreviousDateKey(dateKey) {
+        const parts = String(dateKey || '').split('-').map(Number);
+        if (parts.length !== 3 || parts.some(Number.isNaN)) return '';
+        const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] - 1));
+        const y = dt.getUTCFullYear();
+        const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+        const d = String(dt.getUTCDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+
+    function computeDailyStreak(dailyRecords, todayKey = getTaiwanDateKey()) {
+        if (!dailyRecords || typeof dailyRecords !== 'object') return 0;
+        let cursor = dailyRecords[todayKey] ? todayKey : getPreviousDateKey(todayKey);
+        let streak = 0;
+        while (cursor && dailyRecords[cursor]) {
+            streak++;
+            cursor = getPreviousDateKey(cursor);
+            if (streak > 3650) break;
+        }
+        return streak;
+    }
+
+    const ACHIEVEMENTS = [
+        { id: 'first_clear', icon: '🧹', title: '初次大掃除', desc: '完成任意 1 間房間整理' },
+        { id: 'all_rooms', icon: '🏡', title: '全屋收納師', desc: '通關全部 8 間主題房間' },
+        { id: 'star_master', icon: '⭐', title: '滿星完美主義', desc: '累積獲得全部 24 顆整理星等' },
+        { id: 'combo_10', icon: '🔥', title: '十連順手王', desc: '單局達成 10 次以上連續收納' },
+        { id: 'combo_15', icon: '⚡', title: '整理狂熱大師', desc: '單局達成 15 次以上連續收納' },
+        { id: 'zero_tray', icon: '💎', title: '零暫存神手', desc: '完全不使用暫存槽完成整間房間' },
+        { id: 'daily_first', icon: '📅', title: '每日打卡族', desc: '完成 1 次每日整理挑戰' },
+        { id: 'daily_streak_3', icon: '🔥', title: '三日連勝達人', desc: '連續 3 天完成每日整理挑戰' },
+        { id: 'timed_1500', icon: '⏱️', title: '閃電快手王', desc: '限時快手模式單局突破 1,500 分' },
+        { id: 'mascot_hunter', icon: '🐾', title: '房間彩蛋獵人', desc: '累積發現 3 隻隱藏房間小精靈' }
+    ];
+
+    function evaluateAchievements(progress, runStats = {}) {
+        const unlocked = new Set(Array.isArray(progress?.achievements) ? progress.achievements : []);
+        const newlyUnlocked = [];
+        const grant = (id) => {
+            if (!unlocked.has(id)) {
+                unlocked.add(id);
+                newlyUnlocked.push(id);
+            }
+        };
+
+        const clearedCount = Array.isArray(progress?.clearedRooms) ? progress.clearedRooms.length : 0;
+        const totalStars = Object.values(progress?.roomStars || {}).reduce((s, n) => s + (Number(n) || 0), 0);
+        const dailyCount = Object.keys(progress?.dailyRecords || {}).length;
+        const streak = computeDailyStreak(progress?.dailyRecords || {}, runStats.todayKey || getTaiwanDateKey());
+        const mascotsFoundCount = Array.isArray(progress?.mascotsFound) ? progress.mascotsFound.length : 0;
+
+        if (clearedCount >= 1 || runStats.won) grant('first_clear');
+        if (clearedCount >= ROOMS.length) grant('all_rooms');
+        if (totalStars >= ROOMS.length * 3) grant('star_master');
+        if ((runStats.maxCombo || 0) >= 10) grant('combo_10');
+        if ((runStats.maxCombo || 0) >= 15) grant('combo_15');
+        if (runStats.won && runStats.usedTray === false) grant('zero_tray');
+        if (dailyCount >= 1) grant('daily_first');
+        if (streak >= 3) grant('daily_streak_3');
+        if ((progress?.timedBestScore || 0) >= 1500 || (runStats.mode === 'timed' && (runStats.score || 0) >= 1500)) {
+            grant('timed_1500');
+        }
+        if (mascotsFoundCount >= 3) grant('mascot_hunter');
+
+        return {
+            unlocked: Array.from(unlocked),
+            newlyUnlocked
+        };
     }
 
     function getDailySpec(dateKey = getTaiwanDateKey()) {
@@ -926,16 +1099,23 @@ const TidyHouseEngine = (() => {
 
     return {
         TRAY_CAPACITY,
+        TRAY_LOCK_UNLOCK_BOXES,
         ACTIVE_BOX_COUNT,
         FEVER_COMBO_THRESHOLD,
         TIME_ATTACK_START_SEC,
         TIME_ATTACK_BOX_BONUS_SEC,
         ROOMS,
         ROOM_MAP,
+        ROOM_MASCOTS,
+        ACHIEVEMENTS,
         getRoom,
+        getTrayLimit,
         createRng,
         createLevel,
         getTaiwanDateKey,
+        getPreviousDateKey,
+        computeDailyStreak,
+        evaluateAchievements,
         getDailySpec,
         createDailyLevel,
         formatClock,
@@ -945,6 +1125,9 @@ const TidyHouseEngine = (() => {
         getBlockingItems,
         pickItemAt,
         pickBagAt,
+        pickMascotAt,
+        claimMascot,
+        getCategoryClue,
         collectItem,
         openBag,
         useShuffle,

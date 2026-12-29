@@ -79,7 +79,91 @@
             },
             playTick: () => {
                 tone(880, 0.045, 'sine', 0.045, 0);
-            }
+            },
+            playMascot: () => {
+                [659.25, 880, 1046.5, 1318.5].forEach((f, idx) => tone(f, 0.14, 'sine', 0.09, idx * 0.045));
+            },
+            playUnlock: () => {
+                [440, 554.37, 659.25, 880].forEach((f, idx) => tone(f, 0.15, 'triangle', 0.08, idx * 0.05));
+            },
+            setAmbient: (() => {
+                let ambNodes = null;
+                let ambOn = false;
+                let currentRoom = 'living_room';
+
+                function stopAmbient() {
+                    if (!ambNodes) return;
+                    try {
+                        ambNodes.src.stop();
+                        ambNodes.src.disconnect();
+                        ambNodes.filter.disconnect();
+                        ambNodes.gain.disconnect();
+                    } catch (_) {
+                        // ignore cleanup errors
+                    }
+                    ambNodes = null;
+                }
+
+                function startAmbient(roomId) {
+                    stopAmbient();
+                    if (!ambOn || !enabled) return;
+                    const c = ensureCtx();
+                    if (!c) return;
+                    try {
+                        const len = c.sampleRate * 2;
+                        const buf = c.createBuffer(1, len, c.sampleRate);
+                        const data = buf.getChannelData(0);
+                        let last = 0;
+                        for (let i = 0; i < len; i++) {
+                            const white = Math.random() * 2 - 1;
+                            last = (last + 0.03 * white) / 1.03;
+                            data[i] = last * 3.2;
+                        }
+                        const src = c.createBufferSource();
+                        src.buffer = buf;
+                        src.loop = true;
+
+                        const filter = c.createBiquadFilter();
+                        filter.type = roomId === 'poolside' ? 'bandpass' : 'lowpass';
+                        filter.frequency.value = roomId === 'poolside'
+                            ? 520
+                            : roomId === 'camping'
+                                ? 360
+                                : roomId === 'living_room'
+                                    ? 240
+                                    : 310;
+                        filter.Q.value = roomId === 'poolside' ? 1.1 : 0.7;
+
+                        const gain = c.createGain();
+                        gain.gain.value = 0.022;
+
+                        src.connect(filter);
+                        filter.connect(gain);
+                        gain.connect(c.destination);
+                        src.start();
+                        ambNodes = { src, filter, gain };
+                    } catch (_) {
+                        ambNodes = null;
+                    }
+                }
+
+                if (typeof document !== 'undefined') {
+                    document.addEventListener('visibilitychange', () => {
+                        if (document.hidden) stopAmbient();
+                        else if (ambOn && enabled) startAmbient(currentRoom);
+                    });
+                }
+                if (typeof window !== 'undefined') {
+                    window.addEventListener('pagehide', stopAmbient);
+                }
+
+                return (on, roomId) => {
+                    ambOn = Boolean(on);
+                    if (roomId) currentRoom = roomId;
+                    if (ambOn && enabled) startAmbient(currentRoom);
+                    else stopAmbient();
+                };
+            })()
         };
     }
 
@@ -92,6 +176,7 @@
         const organizerHeader = document.getElementById('organizerHeader');
         const feverPill = document.getElementById('feverPill');
         const boxesRow = document.getElementById('boxesRow');
+        const boxInspector = document.getElementById('boxInspector');
         const trayRow = document.getElementById('trayRow');
         const trayTooltip = document.getElementById('trayTooltip');
         const timerBadge = document.getElementById('timerBadge');
@@ -104,6 +189,8 @@
         const dailyBannerBest = document.getElementById('dailyBannerBest');
         const roomTabsWrap = document.getElementById('roomTabsWrap');
         const tidyStatusMsg = document.getElementById('tidyStatusMsg');
+        const achieveBtn = document.getElementById('achieveBtn');
+        const ambientToggleBtn = document.getElementById('ambientToggleBtn');
         const soundToggleBtn = document.getElementById('soundToggleBtn');
         const undoBtn = document.getElementById('undoBtn');
         const undoCountBadge = document.getElementById('undoCountBadge');
@@ -134,10 +221,24 @@
         const failUndoBtn = document.getElementById('failUndoBtn');
         const failMagnetBtn = document.getElementById('failMagnetBtn');
         const failRestartBtn = document.getElementById('failRestartBtn');
+        const achieveModal = document.getElementById('achieveModal');
+        const achieveProgress = document.getElementById('achieveProgress');
+        const achieveList = document.getElementById('achieveList');
+        const achieveCloseBtn = document.getElementById('achieveCloseBtn');
         const modeTabs = Array.from(document.querySelectorAll('.tidy-mode-tab'));
         const roomTabs = Array.from(document.querySelectorAll('.tidy-room-tab'));
 
         const audio = createCozyAudio();
+
+        function vibrate(pattern) {
+            try {
+                if (audio.isEnabled() && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+                    navigator.vibrate(pattern);
+                }
+            } catch (_) {
+                // ignore unsupported vibrate
+            }
+        }
 
         let saved = null;
         try {
@@ -157,6 +258,9 @@
             roomStars: (saved && typeof saved.roomStars === 'object' && saved.roomStars) ? { ...saved.roomStars } : {},
             dailyRecords: (saved && typeof saved.dailyRecords === 'object' && saved.dailyRecords) ? { ...saved.dailyRecords } : {},
             timedBestScore: Math.max(0, Number(saved?.timedBestScore) || 0),
+            achievements: Array.isArray(saved?.achievements) ? saved.achievements : [],
+            mascotsFound: Array.isArray(saved?.mascotsFound) ? saved.mascotsFound : [],
+            ambientOn: Boolean(saved?.ambientOn),
             round: Math.max(1, Number(saved?.round) || 1)
         };
 
@@ -376,14 +480,91 @@
             }
         }
 
+        const sealingBoxes = new Set();
+        let inspectedBoxCategory = null;
+
+        function hideBoxInspector() {
+            inspectedBoxCategory = null;
+            if (boxInspector) boxInspector.hidden = true;
+        }
+
+        function showBoxInspector(box) {
+            if (!boxInspector || !state || !box) return;
+            if (inspectedBoxCategory === box.categoryId && !boxInspector.hidden) {
+                hideBoxInspector();
+                return;
+            }
+            inspectedBoxCategory = box.categoryId;
+            const clue = TidyHouseEngine.getCategoryClue(state, box.categoryId);
+            const iconUrl = TidyHouseArt.renderItemIconDataUrl(box.categoryId, 0, 72);
+            const parts = [];
+            if (clue) {
+                parts.push(`場上剩餘 ${clue.totalRemaining} 件`);
+                if (clue.exposedCount > 0) parts.push(`可直接點 ${clue.exposedCount} 件`);
+                if (clue.blockedCount > 0) parts.push(`被壓住 ${clue.blockedCount} 件`);
+                if (clue.sealedCount > 0) parts.push(`封箱中 ${clue.sealedCount} 件`);
+                if (clue.inBagCount > 0) parts.push(`雜物袋內 ${clue.inBagCount} 件`);
+            }
+            boxInspector.innerHTML = `
+                ${iconUrl ? `<img class="box-inspector-icon" src="${iconUrl}" alt="${box.name}">` : ''}
+                <div class="box-inspector-body">
+                    <div class="box-inspector-title">📦 ${box.name}（${box.collected}/${box.target}）</div>
+                    <div class="box-inspector-clues">${parts.join('・') || '已全部歸位！'}</div>
+                </div>
+                <button type="button" class="box-inspector-close" aria-label="關閉線索">✕</button>
+            `;
+            const closeBtn = boxInspector.querySelector('.box-inspector-close');
+            if (closeBtn) closeBtn.addEventListener('click', hideBoxInspector);
+            boxInspector.hidden = false;
+        }
+
+        function renderAchievementsModal() {
+            if (!achieveList || !achieveProgress) return;
+            const unlockedSet = new Set(progress.achievements || []);
+            const total = TidyHouseEngine.ACHIEVEMENTS.length;
+            achieveProgress.textContent = `${unlockedSet.size} / ${total}`;
+            achieveList.innerHTML = '';
+            for (const ach of TidyHouseEngine.ACHIEVEMENTS) {
+                const isDone = unlockedSet.has(ach.id);
+                const row = document.createElement('div');
+                row.className = `achieve-item${isDone ? ' is-unlocked' : ''}`;
+                row.innerHTML = `
+                    <span class="achieve-item-icon">${ach.icon}</span>
+                    <div class="achieve-item-text">
+                        <div class="achieve-item-title">${ach.title}</div>
+                        <div class="achieve-item-desc">${ach.desc}</div>
+                    </div>
+                    <span class="achieve-item-state">${isDone ? '✅' : '🔒'}</span>
+                `;
+                achieveList.appendChild(row);
+            }
+        }
+
+        function checkAndAwardAchievements(runStats = {}) {
+            const res = TidyHouseEngine.evaluateAchievements(progress, runStats);
+            progress.achievements = res.unlocked;
+            if (res.newlyUnlocked.length > 0) {
+                persistProgress();
+                const firstAch = TidyHouseEngine.ACHIEVEMENTS.find((a) => a.id === res.newlyUnlocked[0]);
+                if (firstAch) {
+                    spawnFloatingText(stageW * 0.5, stageH * 0.28, `🏆 解鎖：${firstAch.title}`, '#b45309');
+                    setStatus(`🏆 恭喜解鎖新成就「${firstAch.icon} ${firstAch.title}」！`, 'success');
+                }
+            }
+        }
+
         function triggerBoxPop(boxIndex, isEntering = false) {
             poppedBoxes.add(boxIndex);
-            if (isEntering) enteringBoxes.add(boxIndex);
+            if (isEntering) {
+                enteringBoxes.add(boxIndex);
+                sealingBoxes.add(boxIndex);
+            }
             setTimeout(() => {
                 poppedBoxes.delete(boxIndex);
                 enteringBoxes.delete(boxIndex);
+                sealingBoxes.delete(boxIndex);
                 renderBoxes();
-            }, 280);
+            }, 340);
         }
 
         function renderBoxes() {
@@ -394,6 +575,7 @@
                 el.className = 'storage-box';
                 if (poppedBoxes.has(idx)) el.classList.add('is-pop');
                 if (enteringBoxes.has(idx)) el.classList.add('is-entering');
+                if (sealingBoxes.has(idx)) el.classList.add('is-sealing');
                 if (!box) {
                     el.classList.add('is-cleared');
                     el.innerHTML = `
@@ -404,6 +586,7 @@
                     `;
                 } else {
                     const iconUrl = TidyHouseArt.renderItemIconDataUrl(box.categoryId, 0, 48);
+                    el.title = `點擊查看「${box.name}」剩餘線索`;
                     el.innerHTML = `
                         <div class="storage-box-top">
                             ${iconUrl ? `<img class="storage-box-icon" src="${iconUrl}" alt="">` : ''}
@@ -411,6 +594,7 @@
                         </div>
                         <span class="storage-box-count">${box.collected}/${box.target}</span>
                     `;
+                    el.addEventListener('click', () => showBoxInspector(box));
                 }
                 boxesRow.appendChild(el);
             });
@@ -419,24 +603,35 @@
         function renderTray() {
             if (!trayRow || !state) return;
             trayRow.innerHTML = '';
-            trayRow.classList.toggle('is-danger', state.tray.length >= TidyHouseEngine.TRAY_CAPACITY - 1);
+            const trayLimit = TidyHouseEngine.getTrayLimit(state);
+            trayRow.classList.toggle('is-danger', state.tray.length >= trayLimit - 1);
 
             for (let i = 0; i < TidyHouseEngine.TRAY_CAPACITY; i++) {
                 const slot = document.createElement('div');
                 slot.className = 'tray-slot';
                 slot.setAttribute('role', 'listitem');
-                const entry = state.tray[i];
-                if (entry) {
-                    slot.classList.add('has-item');
-                    slot.title = entry.name;
-                    const iconUrl = TidyHouseArt.renderItemIconDataUrl(entry.categoryId, entry.variant || 0, 48);
-                    const img = document.createElement('img');
-                    img.src = iconUrl;
-                    img.alt = entry.name;
-                    slot.appendChild(img);
+                if (i >= trayLimit) {
+                    slot.classList.add('is-locked');
+                    const rem = Math.max(1, (state.trayUnlockAtBoxes || 2) - (state.completedCount || 0));
+                    slot.title = `再收滿 ${rem} 箱自動解鎖第 7 格`;
+                    slot.innerHTML = `<span class="tray-lock-label"><span>🔒</span><span>${rem}箱</span></span>`;
                     slot.addEventListener('click', () => {
-                        showTrayTooltip(entry.name);
+                        showTrayTooltip(`🔒 再收滿 ${rem} 箱即可解鎖第 7 格暫存槽！`);
                     });
+                } else {
+                    const entry = state.tray[i];
+                    if (entry) {
+                        slot.classList.add('has-item');
+                        slot.title = entry.name;
+                        const iconUrl = TidyHouseArt.renderItemIconDataUrl(entry.categoryId, entry.variant || 0, 48);
+                        const img = document.createElement('img');
+                        img.src = iconUrl;
+                        img.alt = entry.name;
+                        slot.appendChild(img);
+                        slot.addEventListener('click', () => {
+                            showTrayTooltip(entry.name);
+                        });
+                    }
                 }
                 trayRow.appendChild(slot);
             }
@@ -506,6 +701,10 @@
                 soundToggleBtn.textContent = audio.isEnabled() ? '🔊' : '🔇';
                 soundToggleBtn.setAttribute('aria-pressed', String(audio.isEnabled()));
             }
+            if (ambientToggleBtn) {
+                ambientToggleBtn.classList.toggle('is-active', Boolean(progress.ambientOn && audio.isEnabled()));
+                ambientToggleBtn.setAttribute('aria-pressed', String(Boolean(progress.ambientOn)));
+            }
 
             for (const mtab of modeTabs) {
                 const active = mtab.dataset.mode === progress.mode;
@@ -520,13 +719,15 @@
                 if (isDaily) {
                     const spec = TidyHouseEngine.getDailySpec(state.dateKey);
                     const rec = progress.dailyRecords[spec.dateKey];
+                    const streak = TidyHouseEngine.computeDailyStreak(progress.dailyRecords, spec.dateKey);
+                    const streakText = streak > 0 ? `🔥 連勝 ${streak} 天・` : '';
                     if (dailyBannerTitle) {
                         dailyBannerTitle.textContent = `📅 ${spec.dateKey}｜${spec.room.icon} ${spec.room.name}`;
                     }
                     if (dailyBannerBest) {
                         dailyBannerBest.textContent = rec
-                            ? `🏆 最佳 ${TidyHouseEngine.formatDurationLabel(rec.bestSec)}`
-                            : '今日尚未通關';
+                            ? `${streakText}🏆 最佳 ${TidyHouseEngine.formatDurationLabel(rec.bestSec)}`
+                            : `${streakText}今日尚未通關`;
                     }
                 }
             }
@@ -569,12 +770,14 @@
 
         function triggerWinSequence() {
             timerRunning = false;
+            hideBoxInspector();
             resetCamera();
             afterSnapshotUrl = captureRoomSnapshot(false);
             winSweepStart = performance.now();
             spawnSparkles(stageW * 0.25, stageH * 0.45, '#fde047', 18);
             spawnSparkles(stageW * 0.75, stageH * 0.45, '#34d399', 18);
             audio.playWin();
+            vibrate([20, 40, 25]);
             setStatus('✨ 閃亮掃光！看看房間變得多乾淨！', 'success');
 
             setTimeout(() => {
@@ -608,6 +811,14 @@
                 };
                 extraScoreNote = `・耗時 ${TidyHouseEngine.formatDurationLabel(cleanSec)}`;
             }
+            checkAndAwardAchievements({
+                won: true,
+                mode: progress.mode,
+                score: state.score,
+                maxCombo: state.maxCombo || 0,
+                usedTray: Boolean(state.usedTray),
+                todayKey: state.dateKey || TidyHouseEngine.getTaiwanDateKey()
+            });
             persistProgress();
 
             const stars = computeStarRating();
@@ -699,12 +910,15 @@
             lastUrgentTickSec = 11;
             resetCamera();
             hideTrayTooltip();
+            hideBoxInspector();
             if (winModal) winModal.hidden = true;
             if (failModal) failModal.hidden = true;
+            if (achieveModal) achieveModal.hidden = true;
 
             resizeCanvas();
             beforeSnapshotUrl = captureRoomSnapshot(true);
             afterSnapshotUrl = '';
+            audio.setAmbient(progress.ambientOn, progress.roomId);
             updateHUD();
             const room = TidyHouseEngine.getRoom(progress.roomId);
             if (progress.mode === 'daily') {
@@ -728,10 +942,18 @@
             }
         }
 
+        function celebrateTrayUnlock() {
+            audio.playUnlock();
+            vibrate([15, 25, 15]);
+            spawnSparkles(stageW * 0.88, 22, '#facc15', 16);
+            spawnFloatingText(stageW * 0.5, 42, '🔓 第 7 格暫存槽解鎖！', '#b45309');
+        }
+
         function handleCanvasTap(px, py) {
             audio.unlock();
             if (!state || state.status !== 'playing') return;
             hideTrayTooltip();
+            hideBoxInspector();
 
             const { wx, wy } = screenToWorld(px, py);
             const nx = wx / stageW;
@@ -740,7 +962,35 @@
             // Check both topmost item and topmost unopened Mystery Bag and pick whichever has higher zIndex
             const pickedItem = TidyHouseEngine.pickItemAt(state.items, nx, ny);
             const pickedBag = TidyHouseEngine.pickBagAt(state.bags, nx, ny);
-            if (!pickedItem && !pickedBag) return;
+
+            // Check hidden room mascot easter egg when not obscured by an item/bag
+            if (!pickedItem && !pickedBag) {
+                const pickedMascot = TidyHouseEngine.pickMascotAt(state, nx, ny);
+                if (pickedMascot) {
+                    const mRes = TidyHouseEngine.claimMascot(state);
+                    if (mRes.ok) {
+                        const { sx, sy } = worldToScreen(mRes.mascot.x * stageW, mRes.mascot.y * stageH);
+                        spawnSparkles(sx, sy, '#facc15', 18);
+                        spawnSparkles(sx, sy, '#fb7185', 10);
+                        const toolNote = mRes.bonusTool === 'magnet'
+                            ? '＋1 磁鐵'
+                            : mRes.bonusTool === 'shuffle'
+                                ? '＋1 洗牌'
+                                : '';
+                        spawnFloatingText(sx, sy - 14, `${mRes.mascot.emoji} +120${toolNote}`, '#b45309');
+                        audio.playMascot();
+                        vibrate([15, 30, 15]);
+                        if (!progress.mascotsFound.includes(mRes.mascot.id)) {
+                            progress.mascotsFound.push(mRes.mascot.id);
+                            persistProgress();
+                        }
+                        checkAndAwardAchievements({ maxCombo: state.maxCombo || 0 });
+                        updateHUD();
+                        setStatus(`🎉 發現隱藏彩蛋「${mRes.mascot.emoji} ${mRes.mascot.name}」！獲得 +120 分${toolNote ? `與 ${toolNote}` : ''}！`, 'success');
+                    }
+                }
+                return;
+            }
 
             if (pickedBag && (!pickedItem || pickedBag.zIndex >= pickedItem.zIndex)) {
                 const bagRes = TidyHouseEngine.openBag(state, pickedBag.id);
@@ -754,6 +1004,7 @@
                     spawnSparkles(sx, sy, '#fde047', 10);
                     spawnFloatingText(sx, sy - 12, '🛍️ 展開 +2 件!', '#7c3aed');
                     audio.playUnzip();
+                    vibrate(12);
                     updateHUD();
                     const names = bagRes.revealedItems.map((it) => it.name).join('、');
                     setStatus(`🛍️ 拉開摺疊雜物袋，發現了「${names}」！`, 'success');
@@ -768,6 +1019,7 @@
                     shakeUid = picked.uid;
                     shakeUntil = performance.now() + 280;
                     audio.playBlocked();
+                    vibrate([10, 20, 10]);
                     setStatus(`📦 封箱紙箱！再收納 ${result.sealRemaining} 件目標物即可自動拆箱！`, 'warning');
                 } else if (result.reason === 'blocked') {
                     shakeUid = picked.uid;
@@ -776,13 +1028,16 @@
                     warnBlockerUids = new Set(blockers.map((b) => b.uid));
                     warnBlockerUntil = performance.now() + 750;
                     audio.playBlocked();
+                    vibrate([10, 20, 10]);
                     const topBlockerName = blockers[0]?.sealed ? '封箱紙箱' : (blockers[0]?.name || '上方雜物');
                     setStatus(`「${picked.name}」被「${topBlockerName}」壓住了！先點開橘框標記的物品。`, 'warning');
                 } else if (result.reason === 'tray_full') {
                     shakeUid = picked.uid;
                     shakeUntil = performance.now() + 280;
                     audio.playBlocked();
-                    setStatus('暫存槽已滿（7/7），只能收集符合上方 3 個收納箱的物品！', 'warning');
+                    vibrate([12, 24, 12]);
+                    const limit = TidyHouseEngine.getTrayLimit(state);
+                    setStatus(`暫存槽已滿（${limit}/${limit}），只能收集符合上方 3 個收納箱的物品！`, 'warning');
                 }
                 return;
             }
@@ -799,19 +1054,25 @@
                 if (result.feverTriggered) {
                     spawnFloatingText(itemPx, itemPy - 16, '🔥 整理狂熱 ×2!', '#dc2626');
                     audio.playFever();
+                    vibrate([15, 25, 15]);
                 } else if (result.inFever) {
                     spawnFloatingText(itemPx, itemPy - 14, `🔥 +${result.pointsEarned}`, '#ea580c');
+                    vibrate(10);
                 } else if (state.combo >= 2) {
                     spawnFloatingText(itemPx, itemPy - 12, `✨ ×${state.combo}`, '#ea580c');
+                    vibrate(10);
                 } else {
                     spawnFloatingText(itemPx, itemPy - 10, `+${result.pointsEarned}`, '#15803d');
+                    vibrate(8);
                 }
                 handleUnsealedEffects(result.unsealedItems);
+                if (result.trayUnlocked) celebrateTrayUnlock();
 
                 if (result.completedBoxes.length > 0) {
                     result.completedBoxes.forEach((cb) => triggerBoxPop(cb.boxIndex, true));
                     awardTimeBonus(result.completedBoxes.length);
                     audio.playBoxComplete();
+                    vibrate(18);
                     const names = result.completedBoxes.map((b) => b.name).join('、');
                     const vacText = result.vacuumed.length > 0 ? `，暫存槽自動吸入 ${result.vacuumed.length} 件！` : '！';
                     if (result.vacuumed.length > 0) {
@@ -833,7 +1094,9 @@
                 spawnFlyAnimation(result.item, 'tray', result.trayIndex);
                 spawnFloatingText(itemPx, itemPy - 8, '暫存', '#b45309');
                 audio.playToTray();
-                setStatus(`📥 已將「${result.item.name}」放入暫存槽（${state.tray.length}/${TidyHouseEngine.TRAY_CAPACITY}）。`);
+                vibrate(8);
+                const limit = TidyHouseEngine.getTrayLimit(state);
+                setStatus(`📥 已將「${result.item.name}」放入暫存槽（${state.tray.length}/${limit}）。`);
             }
 
             updateHUD();
@@ -844,7 +1107,17 @@
             }
         }
 
-        // Pointer handling: tap, 1-finger drag-pan when zoomed, 2-finger pinch-zoom
+        // Long-press 1.8x floating magnifier loupe state
+        const loupe = { active: false, px: 0, py: 0, timer: null };
+        function cancelLoupe() {
+            if (loupe.timer) {
+                clearTimeout(loupe.timer);
+                loupe.timer = null;
+            }
+            loupe.active = false;
+        }
+
+        // Pointer handling: tap, long-press magnifier, 1-finger drag-pan when zoomed, 2-finger pinch-zoom
         canvas.addEventListener('pointerdown', (e) => {
             canvas.setPointerCapture(e.pointerId);
             const rect = canvas.getBoundingClientRect();
@@ -856,7 +1129,16 @@
                 wasPinching = false;
                 dragStart = { x: px, y: py, camX: cam.x, camY: cam.y };
                 dragMoved = 0;
+                cancelLoupe();
+                loupe.px = px;
+                loupe.py = py;
+                loupe.timer = setTimeout(() => {
+                    if (activePointers.size === 1 && !wasPinching && dragMoved < 9 && state && state.status === 'playing') {
+                        loupe.active = true;
+                    }
+                }, 240);
             } else if (activePointers.size === 2) {
+                cancelLoupe();
                 wasPinching = true;
                 const pts = Array.from(activePointers.values());
                 pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
@@ -872,6 +1154,7 @@
             if (activePointers.has(e.pointerId)) {
                 activePointers.set(e.pointerId, { x: px, y: py });
                 if (activePointers.size === 2) {
+                    cancelLoupe();
                     const pts = Array.from(activePointers.values());
                     const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
                     const midX = (pts[0].x + pts[1].x) / 2;
@@ -879,16 +1162,23 @@
                     zoomAround(pinchStartScale * (dist / pinchStartDist), midX, midY);
                     return;
                 }
-                if (activePointers.size === 1 && dragStart && cam.scale > 1.02) {
+                if (activePointers.size === 1 && dragStart) {
                     const dx = px - dragStart.x;
                     const dy = py - dragStart.y;
                     dragMoved = Math.max(dragMoved, Math.hypot(dx, dy));
-                    if (dragMoved >= 6) {
+                    if (loupe.active) {
+                        loupe.px = px;
+                        loupe.py = py;
+                        return;
+                    }
+                    if (cam.scale > 1.02 && dragMoved >= 6) {
+                        cancelLoupe();
                         cam.x = dragStart.camX + dx;
                         cam.y = dragStart.camY + dy;
                         clampCamera();
+                        return;
                     }
-                    return;
+                    if (dragMoved >= 10) cancelLoupe();
                 }
             }
 
@@ -910,10 +1200,12 @@
             const px = e.clientX - rect.left;
             const py = e.clientY - rect.top;
             const wasActive = activePointers.has(e.pointerId);
+            const wasLoupe = loupe.active;
             activePointers.delete(e.pointerId);
+            cancelLoupe();
 
             if (wasActive && activePointers.size === 0) {
-                if (!wasPinching && dragMoved < 9) {
+                if (!wasPinching && (wasLoupe || dragMoved < 9)) {
                     handleCanvasTap(px, py);
                 }
                 dragStart = null;
@@ -925,6 +1217,7 @@
         canvas.addEventListener('pointerup', handlePointerEnd);
         canvas.addEventListener('pointercancel', (e) => {
             activePointers.delete(e.pointerId);
+            cancelLoupe();
             if (activePointers.size === 0) {
                 dragStart = null;
                 dragMoved = 0;
@@ -973,7 +1266,33 @@
         if (soundToggleBtn) {
             soundToggleBtn.addEventListener('click', () => {
                 audio.setEnabled(!audio.isEnabled());
+                audio.setAmbient(progress.ambientOn, progress.roomId);
                 updateHUD();
+            });
+        }
+
+        if (ambientToggleBtn) {
+            ambientToggleBtn.addEventListener('click', () => {
+                audio.unlock();
+                progress.ambientOn = !progress.ambientOn;
+                persistProgress();
+                audio.setAmbient(progress.ambientOn, progress.roomId);
+                updateHUD();
+                setStatus(progress.ambientOn ? '🎵 已開啟療癒房間環境白噪音。' : '🎵 已關閉房間環境音。');
+            });
+        }
+
+        if (achieveBtn) {
+            achieveBtn.addEventListener('click', () => {
+                hideBoxInspector();
+                renderAchievementsModal();
+                if (achieveModal) achieveModal.hidden = false;
+            });
+        }
+
+        if (achieveCloseBtn) {
+            achieveCloseBtn.addEventListener('click', () => {
+                if (achieveModal) achieveModal.hidden = true;
             });
         }
 
@@ -1010,6 +1329,7 @@
             spawnSparkles(stageW * 0.5, stageH * 0.5, '#5eead4', 18);
             spawnFloatingText(stageW * 0.5, stageH * 0.45, '🌪️ 整理洗牌！', '#0f766e');
             audio.playShuffle();
+            vibrate(14);
             updateHUD();
             setStatus('🌪️ 已重新攤平剩餘雜物，目標物品已浮到最上層！', 'success');
         }
@@ -1033,8 +1353,10 @@
             if (res.completedBoxes.length > 0) {
                 awardTimeBonus(res.completedBoxes.length);
             }
+            if (res.trayUnlocked) celebrateTrayUnlock();
             handleUnsealedEffects(res.unsealedItems);
             audio.playBoxComplete();
+            vibrate(18);
             updateHUD();
             setStatus(`🧲 磁鐵吸取了 ${res.pulled.length} 件目標物品！${res.vacuumed.length > 0 ? `暫存槽再自動歸位 ${res.vacuumed.length} 件！` : ''}`, 'success');
             if (res.status === 'won') {
@@ -1180,6 +1502,18 @@
 
                 const showBlockerWarn = now < warnBlockerUntil;
                 const baseScale = Math.min(stageW, stageH);
+
+                if (state.mascot && !state.mascot.found && typeof TidyHouseArt.drawMascot === 'function') {
+                    TidyHouseArt.drawMascot(
+                        ctx,
+                        state.mascot,
+                        state.mascot.x * stageW,
+                        state.mascot.y * stageH,
+                        Math.max(16, baseScale * 0.056),
+                        now
+                    );
+                }
+
                 const renderList = [
                     ...state.items.filter((it) => !it.removed && !it.hiddenInBagId).map((it) => ({ kind: 'item', z: it.zIndex, data: it })),
                     ...(state.bags || []).filter((bg) => !bg.opened).map((bg) => ({ kind: 'bag', z: bg.zIndex, data: bg }))
@@ -1304,6 +1638,53 @@
                     ctx.strokeText(ft.text, ft.x, ft.y);
                     ctx.fillStyle = ft.color;
                     ctx.fillText(ft.text, ft.x, ft.y);
+                    ctx.restore();
+                }
+
+                // Long-press 1.8x circular magnifier loupe above finger/pointer
+                if (loupe.active && stageW > 0 && stageH > 0) {
+                    const lr = 46;
+                    const zoom = 1.8;
+                    const lx = Math.max(lr + 8, Math.min(stageW - lr - 8, loupe.px));
+                    const ly = loupe.py > lr * 2 + 22 ? loupe.py - lr - 26 : loupe.py + lr + 26;
+                    const dpr = canvas.width / stageW;
+                    const srcHalf = (lr / zoom) * dpr;
+                    const sx = Math.max(0, Math.min(canvas.width - srcHalf * 2, loupe.px * dpr - srcHalf));
+                    const sy = Math.max(0, Math.min(canvas.height - srcHalf * 2, loupe.py * dpr - srcHalf));
+
+                    ctx.save();
+                    ctx.shadowColor = 'rgba(15, 23, 42, 0.45)';
+                    ctx.shadowBlur = 14;
+                    ctx.beginPath();
+                    ctx.arc(lx, ly, lr, 0, Math.PI * 2);
+                    ctx.fillStyle = '#fffbeb';
+                    ctx.fill();
+                    ctx.restore();
+
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(lx, ly, lr - 2, 0, Math.PI * 2);
+                    ctx.clip();
+                    ctx.drawImage(canvas, sx, sy, srcHalf * 2, srcHalf * 2, lx - lr, ly - lr, lr * 2, lr * 2);
+                    // Precision crosshair dot
+                    ctx.strokeStyle = 'rgba(234, 88, 12, 0.78)';
+                    ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    ctx.arc(lx, ly, 5, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(lx, ly, lr, 0, Math.PI * 2);
+                    ctx.strokeStyle = '#3b241a';
+                    ctx.lineWidth = 3.2;
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.arc(lx, ly, lr - 3, 0, Math.PI * 2);
+                    ctx.strokeStyle = '#fde68a';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
                     ctx.restore();
                 }
             }
