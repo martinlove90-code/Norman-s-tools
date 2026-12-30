@@ -62,6 +62,118 @@ const TidyHouseArt = (() => {
     function renderStaticRoomBackdrop(ctx, roomId, w, h) {
         ctx.save();
 
+        if (roomId === 'bookstore') {
+            // Warm mahogany library floorboards + vintage emerald study rug + oak reading desk
+            drawWoodPlanks(ctx, w, h, '#e8cfa9', 'rgba(120, 74, 42, 0.24)', 14);
+            roundRect(ctx, w * 0.08, h * 0.10, w * 0.84, h * 0.80, 20);
+            ctx.fillStyle = 'rgba(20, 83, 45, 0.18)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(180, 83, 9, 0.42)';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            // Wooden bookshelf edge along top
+            ctx.fillStyle = '#a47148';
+            ctx.fillRect(0, 0, w, h * 0.10);
+            ctx.strokeStyle = 'rgba(67, 36, 18, 0.45)';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(0, 0, w, h * 0.10);
+            // Center leather-inlaid desk blotter
+            roundRect(ctx, w * 0.18, h * 0.24, w * 0.64, h * 0.52, 16);
+            ctx.fillStyle = 'rgba(254, 243, 199, 0.68)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(120, 53, 15, 0.36)';
+            ctx.lineWidth = 2.2;
+            ctx.stroke();
+            ctx.restore();
+            return;
+        }
+
+        if (roomId === 'florist') {
+            // Sunlit terracotta conservatory tiles + botanical potting bench
+            ctx.fillStyle = '#fdf4e7';
+            ctx.fillRect(0, 0, w, h);
+            const tile = Math.max(32, Math.round(w / 10));
+            for (let gx = 0, ci = 0; gx < w; gx += tile, ci++) {
+                for (let gy = 0, ri = 0; gy < h; gy += tile, ri++) {
+                    if ((ci + ri) % 2 === 0) {
+                        ctx.fillStyle = 'rgba(251, 207, 232, 0.24)';
+                        ctx.fillRect(gx, gy, tile, tile);
+                    }
+                }
+            }
+            // Glasshouse window arch rays from top
+            const ray = ctx.createLinearGradient(0, 0, 0, h * 0.55);
+            ray.addColorStop(0, 'rgba(254, 249, 195, 0.55)');
+            ray.addColorStop(1, 'rgba(254, 249, 195, 0)');
+            ctx.fillStyle = ray;
+            ctx.fillRect(0, 0, w, h * 0.55);
+            // Cedar florist workbench
+            roundRect(ctx, w * 0.10, h * 0.16, w * 0.80, h * 0.68, 22);
+            ctx.fillStyle = 'rgba(236, 253, 245, 0.78)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(16, 185, 129, 0.38)';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            ctx.restore();
+            return;
+        }
+
+        if (roomId === 'sushi_bar') {
+            // Hinoki cypress counter planks + indigo noren strip + bamboo sushi mat
+            drawWoodPlanks(ctx, w, h, '#f6e3be', 'rgba(161, 114, 65, 0.22)', 12);
+            // Indigo noren valance along top
+            ctx.fillStyle = '#1e3a8a';
+            for (let i = 0; i < 4; i++) {
+                roundRect(ctx, w * (0.04 + i * 0.24), 0, w * 0.20, h * 0.11, 6);
+                ctx.fill();
+            }
+            // Bamboo makisu mat in center
+            roundRect(ctx, w * 0.12, h * 0.18, w * 0.76, h * 0.66, 16);
+            ctx.fillStyle = 'rgba(220, 252, 231, 0.45)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(21, 128, 61, 0.38)';
+            ctx.lineWidth = 2.6;
+            ctx.stroke();
+            ctx.strokeStyle = 'rgba(120, 82, 48, 0.16)';
+            ctx.lineWidth = 1.2;
+            for (let y = h * 0.22; y < h * 0.82; y += 12) {
+                ctx.beginPath();
+                ctx.moveTo(w * 0.14, y);
+                ctx.lineTo(w * 0.86, y);
+                ctx.stroke();
+            }
+            ctx.restore();
+            return;
+        }
+
+        if (roomId === 'suitcase') {
+            // Open hardshell travel suitcase resting on cozy hotel carpet
+            ctx.fillStyle = '#dbeafe';
+            ctx.fillRect(0, 0, w, h);
+            // Suitcase outer hardshell frame
+            roundRect(ctx, w * 0.06, h * 0.08, w * 0.88, h * 0.84, 24);
+            ctx.fillStyle = '#f97316';
+            ctx.fill();
+            ctx.strokeStyle = '#9a3412';
+            ctx.lineWidth = 3.5;
+            ctx.stroke();
+            // Inner cream fabric lining
+            roundRect(ctx, w * 0.10, h * 0.12, w * 0.80, h * 0.76, 18);
+            ctx.fillStyle = '#fffbeb';
+            ctx.fill();
+            // Cross elastic packing straps
+            ctx.strokeStyle = 'rgba(59, 130, 246, 0.28)';
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.moveTo(w * 0.12, h * 0.14);
+            ctx.lineTo(w * 0.88, h * 0.86);
+            ctx.moveTo(w * 0.88, h * 0.14);
+            ctx.lineTo(w * 0.12, h * 0.86);
+            ctx.stroke();
+            ctx.restore();
+            return;
+        }
+
         if (roomId === 'kitchen') {
             // Warm cream & sage checkerboard kitchen floor tiles
             const tile = Math.max(30, Math.round(w / 10));
@@ -2009,6 +2121,424 @@ const TidyHouseArt = (() => {
                 ctx.stroke();
                 break;
             }
+            // --- Season 2: Bookstore (7 items) ---
+            case 'fountain_pen': {
+                const col = ['#1e3a8a', '#7c2d12', '#065f46'][variant % 3];
+                ctx.save();
+                ctx.rotate(-0.6);
+                roundRect(ctx, -r * 0.65, -r * 0.16, r * 1.05, r * 0.32, r * 0.14);
+                ctx.fillStyle = col;
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(r * 0.24, -r * 0.16, r * 0.14, r * 0.32);
+                ctx.beginPath();
+                ctx.moveTo(r * 0.40, -r * 0.12);
+                ctx.lineTo(r * 0.78, 0);
+                ctx.lineTo(r * 0.40, r * 0.12);
+                ctx.closePath();
+                ctx.fillStyle = '#fde047';
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+                break;
+            }
+            case 'hardcover': {
+                const col = ['#b91c1c', '#1d4ed8', '#15803d'][variant % 3];
+                roundRect(ctx, -r * 0.56, -r * 0.62, r * 1.12, r * 1.24, r * 0.12);
+                ctx.fillStyle = col;
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#fef3c7';
+                ctx.fillRect(r * 0.36, -r * 0.54, r * 0.16, r * 1.08);
+                ctx.strokeRect(r * 0.36, -r * 0.54, r * 0.16, r * 1.08);
+                roundRect(ctx, -r * 0.34, -r * 0.30, r * 0.56, r * 0.24, r * 0.06);
+                ctx.fillStyle = '#fde047';
+                ctx.fill();
+                break;
+            }
+            case 'globe': {
+                ctx.beginPath();
+                ctx.arc(0, -r * 0.10, r * 0.50, 0, Math.PI * 2);
+                ctx.fillStyle = '#38bdf8';
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#4ade80';
+                ctx.beginPath();
+                ctx.arc(-r * 0.16, -r * 0.18, r * 0.20, 0, Math.PI * 2);
+                ctx.arc(r * 0.18, r * 0.02, r * 0.16, 0, Math.PI * 2);
+                ctx.fill();
+                roundRect(ctx, -r * 0.34, r * 0.44, r * 0.68, r * 0.22, r * 0.08);
+                ctx.fillStyle = '#b45309';
+                ctx.fill();
+                ctx.stroke();
+                drawSpecularPill(ctx, -r * 0.18, -r * 0.32, r * 0.14, r * 0.06);
+                break;
+            }
+            case 'magnifier': {
+                ctx.save();
+                ctx.rotate(-0.55);
+                roundRect(ctx, r * 0.22, -r * 0.12, r * 0.56, r * 0.24, r * 0.10);
+                ctx.fillStyle = '#92400e';
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(-r * 0.14, 0, r * 0.44, 0, Math.PI * 2);
+                ctx.fillStyle = '#bae6fd';
+                ctx.fill();
+                ctx.stroke();
+                drawSpecularPill(ctx, -r * 0.28, -r * 0.14, r * 0.14, r * 0.06);
+                ctx.restore();
+                break;
+            }
+            case 'stamp': {
+                const col = ['#ec4899', '#8b5cf6', '#0ea5e9'][variant % 3];
+                roundRect(ctx, -r * 0.58, -r * 0.64, r * 1.16, r * 1.28, r * 0.10);
+                ctx.fillStyle = '#fffbeb';
+                ctx.fill();
+                ctx.stroke();
+                roundRect(ctx, -r * 0.42, -r * 0.48, r * 0.84, r * 0.96, r * 0.06);
+                ctx.fillStyle = col;
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(0, -r * 0.04, r * 0.22, 0, Math.PI * 2);
+                ctx.fillStyle = '#fef08a';
+                ctx.fill();
+                break;
+            }
+            case 'ink_bottle': {
+                const col = ['#1d4ed8', '#7e22ce', '#be123c'][variant % 3];
+                roundRect(ctx, -r * 0.48, -r * 0.18, r * 0.96, r * 0.82, r * 0.18);
+                ctx.fillStyle = col;
+                ctx.fill();
+                ctx.stroke();
+                roundRect(ctx, -r * 0.24, -r * 0.56, r * 0.48, r * 0.40, r * 0.08);
+                ctx.fillStyle = '#334155';
+                ctx.fill();
+                ctx.stroke();
+                roundRect(ctx, -r * 0.30, r * 0.06, r * 0.60, r * 0.34, r * 0.06);
+                ctx.fillStyle = '#fffbeb';
+                ctx.fill();
+                break;
+            }
+            case 'bookmark': {
+                const col = ['#f43f5e', '#f59e0b', '#10b981'][variant % 3];
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.34, -r * 0.66);
+                ctx.lineTo(r * 0.34, -r * 0.66);
+                ctx.lineTo(r * 0.34, r * 0.62);
+                ctx.lineTo(0, r * 0.32);
+                ctx.lineTo(-r * 0.34, r * 0.62);
+                ctx.closePath();
+                ctx.fillStyle = col;
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(0, -r * 0.40, r * 0.12, 0, Math.PI * 2);
+                ctx.fillStyle = '#fef08a';
+                ctx.fill();
+                ctx.stroke();
+                break;
+            }
+            // --- Season 2: Florist (7 items) ---
+            case 'potted_plant': {
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.44, r * 0.04);
+                ctx.lineTo(r * 0.44, r * 0.04);
+                ctx.lineTo(r * 0.32, r * 0.66);
+                ctx.lineTo(-r * 0.32, r * 0.66);
+                ctx.closePath();
+                ctx.fillStyle = '#ea580c';
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#22c55e';
+                for (const [lx, ly] of [[-0.24, -0.26], [0.24, -0.26], [0, -0.44]]) {
+                    ctx.beginPath();
+                    ctx.arc(r * lx, r * ly, r * 0.28, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+                break;
+            }
+            case 'watering_can': {
+                const col = ['#38bdf8', '#fb7185', '#4ade80'][variant % 3];
+                roundRect(ctx, -r * 0.44, -r * 0.16, r * 0.78, r * 0.72, r * 0.16);
+                ctx.fillStyle = col;
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(r * 0.32, r * 0.16);
+                ctx.lineTo(r * 0.72, -r * 0.24);
+                ctx.lineTo(r * 0.64, -r * 0.34);
+                ctx.lineTo(r * 0.28, 0);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                break;
+            }
+            case 'bouquet': {
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.46, -r * 0.04);
+                ctx.lineTo(r * 0.46, -r * 0.04);
+                ctx.lineTo(0, r * 0.72);
+                ctx.closePath();
+                ctx.fillStyle = '#fde68a';
+                ctx.fill();
+                ctx.stroke();
+                const petals = ['#f43f5e', '#facc15', '#c084fc'];
+                for (let i = 0; i < 3; i++) {
+                    ctx.beginPath();
+                    ctx.arc((i - 1) * r * 0.28, -r * 0.26 - (i === 1 ? r * 0.12 : 0), r * 0.24, 0, Math.PI * 2);
+                    ctx.fillStyle = petals[(i + variant) % 3];
+                    ctx.fill();
+                    ctx.stroke();
+                }
+                break;
+            }
+            case 'shears': {
+                ctx.save();
+                ctx.rotate(-0.4);
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = Math.max(3, r * 0.16);
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(r * 0.56, -r * 0.24);
+                ctx.moveTo(0, 0);
+                ctx.lineTo(r * 0.56, r * 0.24);
+                ctx.stroke();
+                ctx.strokeStyle = INK;
+                ctx.lineWidth = Math.max(1.8, r * 0.095);
+                for (const hy of [-0.24, 0.24]) {
+                    ctx.beginPath();
+                    ctx.arc(-r * 0.34, r * hy, r * 0.20, 0, Math.PI * 2);
+                    ctx.fillStyle = '#10b981';
+                    ctx.fill();
+                    ctx.stroke();
+                }
+                ctx.restore();
+                break;
+            }
+            case 'ribbon_bow': {
+                const col = ['#f472b6', '#fb7185', '#a78bfa'][variant % 3];
+                for (const sx of [-1, 1]) {
+                    ctx.beginPath();
+                    ctx.ellipse(sx * r * 0.36, 0, r * 0.34, r * 0.24, sx * 0.25, 0, Math.PI * 2);
+                    ctx.fillStyle = col;
+                    ctx.fill();
+                    ctx.stroke();
+                }
+                ctx.beginPath();
+                ctx.arc(0, 0, r * 0.18, 0, Math.PI * 2);
+                ctx.fillStyle = '#fef08a';
+                ctx.fill();
+                ctx.stroke();
+                break;
+            }
+            case 'ceramic_vase': {
+                const col = ['#f9a8d4', '#93c5fd', '#fcd34d'][variant % 3];
+                ctx.beginPath();
+                ctx.ellipse(0, r * 0.18, r * 0.44, r * 0.48, 0, 0, Math.PI * 2);
+                ctx.fillStyle = col;
+                ctx.fill();
+                ctx.stroke();
+                roundRect(ctx, -r * 0.22, -r * 0.58, r * 0.44, r * 0.36, r * 0.10);
+                ctx.fill();
+                ctx.stroke();
+                drawSpecularPill(ctx, -r * 0.16, r * 0.06, r * 0.10, r * 0.18, -0.2);
+                break;
+            }
+            case 'seed_packet': {
+                roundRect(ctx, -r * 0.48, -r * 0.62, r * 0.96, r * 1.24, r * 0.12);
+                ctx.fillStyle = '#fef3c7';
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(0, -r * 0.04, r * 0.26, 0, Math.PI * 2);
+                ctx.fillStyle = ['#f43f5e', '#facc15', '#38bdf8'][variant % 3];
+                ctx.fill();
+                ctx.stroke();
+                break;
+            }
+            // --- Season 2: Sushi Bar (7 items) ---
+            case 'salmon_nigiri': {
+                roundRect(ctx, -r * 0.60, r * 0.04, r * 1.20, r * 0.42, r * 0.18);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                ctx.stroke();
+                roundRect(ctx, -r * 0.66, -r * 0.32, r * 1.32, r * 0.46, r * 0.20);
+                ctx.fillStyle = '#fb923c';
+                ctx.fill();
+                ctx.stroke();
+                ctx.strokeStyle = '#ffedd5';
+                ctx.lineWidth = 2;
+                for (let x = -0.34; x <= 0.34; x += 0.24) {
+                    ctx.beginPath();
+                    ctx.moveTo(r * x, -r * 0.26);
+                    ctx.lineTo(r * (x + 0.14), r * 0.08);
+                    ctx.stroke();
+                }
+                ctx.strokeStyle = INK;
+                break;
+            }
+            case 'tamago': {
+                roundRect(ctx, -r * 0.58, -r * 0.36, r * 1.16, r * 0.72, r * 0.16);
+                ctx.fillStyle = '#facc15';
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(-r * 0.16, -r * 0.36, r * 0.32, r * 0.72);
+                ctx.strokeRect(-r * 0.16, -r * 0.36, r * 0.32, r * 0.72);
+                break;
+            }
+            case 'matcha_cup': {
+                roundRect(ctx, -r * 0.46, -r * 0.48, r * 0.92, r * 1.00, r * 0.18);
+                ctx.fillStyle = '#e7e5e4';
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.ellipse(0, -r * 0.38, r * 0.40, r * 0.16, 0, 0, Math.PI * 2);
+                ctx.fillStyle = '#4ade80';
+                ctx.fill();
+                ctx.stroke();
+                break;
+            }
+            case 'soy_dish': {
+                roundRect(ctx, -r * 0.62, -r * 0.40, r * 1.24, r * 0.80, r * 0.20);
+                ctx.fillStyle = '#f8fafc';
+                ctx.fill();
+                ctx.stroke();
+                roundRect(ctx, -r * 0.44, -r * 0.24, r * 0.88, r * 0.48, r * 0.14);
+                ctx.fillStyle = '#451a03';
+                ctx.fill();
+                break;
+            }
+            case 'maki_roll': {
+                ctx.beginPath();
+                ctx.arc(0, 0, r * 0.58, 0, Math.PI * 2);
+                ctx.fillStyle = '#1e293b';
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(0, 0, r * 0.44, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2);
+                ctx.fillStyle = ['#ef4444', '#22c55e', '#fb923c'][variant % 3];
+                ctx.fill();
+                break;
+            }
+            case 'chopsticks': {
+                ctx.save();
+                ctx.rotate(-0.45);
+                ctx.fillStyle = '#d97706';
+                roundRect(ctx, -r * 0.72, -r * 0.18, r * 1.44, r * 0.12, r * 0.06);
+                ctx.fill();
+                ctx.stroke();
+                roundRect(ctx, -r * 0.72, r * 0.06, r * 1.44, r * 0.12, r * 0.06);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+                break;
+            }
+            case 'sake_flask': {
+                ctx.beginPath();
+                ctx.ellipse(0, r * 0.22, r * 0.40, r * 0.42, 0, 0, Math.PI * 2);
+                ctx.fillStyle = '#f8fafc';
+                ctx.fill();
+                ctx.stroke();
+                roundRect(ctx, -r * 0.18, -r * 0.56, r * 0.36, r * 0.48, r * 0.10);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#2563eb';
+                ctx.fillRect(-r * 0.34, r * 0.14, r * 0.68, r * 0.16);
+                break;
+            }
+            // --- Season 2: Travel Suitcase (7 items) ---
+            case 'passport': {
+                const col = ['#065f46', '#1e3a8a', '#991b1b'][variant % 3];
+                roundRect(ctx, -r * 0.48, -r * 0.62, r * 0.96, r * 1.24, r * 0.12);
+                ctx.fillStyle = col;
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(0, -r * 0.06, r * 0.22, 0, Math.PI * 2);
+                ctx.strokeStyle = '#facc15';
+                ctx.stroke();
+                ctx.strokeStyle = INK;
+                break;
+            }
+            case 'camera': {
+                roundRect(ctx, -r * 0.64, -r * 0.42, r * 1.28, r * 0.88, r * 0.16);
+                ctx.fillStyle = ['#334155', '#0f766e', '#b45309'][variant % 3];
+                ctx.fill();
+                ctx.stroke();
+                roundRect(ctx, -r * 0.24, -r * 0.58, r * 0.48, r * 0.20, r * 0.06);
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(0, r * 0.04, r * 0.28, 0, Math.PI * 2);
+                ctx.fillStyle = '#38bdf8';
+                ctx.fill();
+                ctx.stroke();
+                break;
+            }
+            case 'sunglasses': {
+                for (const sx of [-1, 1]) {
+                    roundRect(ctx, sx * r * 0.34 - r * 0.28, -r * 0.24, r * 0.56, r * 0.46, r * 0.18);
+                    ctx.fillStyle = '#0f172a';
+                    ctx.fill();
+                    ctx.stroke();
+                }
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.10, -r * 0.06);
+                ctx.lineTo(r * 0.10, -r * 0.06);
+                ctx.stroke();
+                break;
+            }
+            case 'neck_pillow': {
+                ctx.beginPath();
+                ctx.arc(0, 0, r * 0.56, 0.25 * Math.PI, 0.75 * Math.PI, true);
+                ctx.lineWidth = r * 0.34;
+                ctx.strokeStyle = ['#fb7185', '#60a5fa', '#a78bfa'][variant % 3];
+                ctx.stroke();
+                ctx.lineWidth = Math.max(1.8, r * 0.095);
+                ctx.strokeStyle = INK;
+                break;
+            }
+            case 'adapter': {
+                roundRect(ctx, -r * 0.46, -r * 0.46, r * 0.92, r * 0.92, r * 0.16);
+                ctx.fillStyle = '#f8fafc';
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#334155';
+                ctx.fillRect(-r * 0.22, -r * 0.16, r * 0.12, r * 0.32);
+                ctx.fillRect(r * 0.10, -r * 0.16, r * 0.12, r * 0.32);
+                break;
+            }
+            case 'luggage_tag': {
+                const col = ['#f97316', '#ec4899', '#14b8a6'][variant % 3];
+                roundRect(ctx, -r * 0.40, -r * 0.58, r * 0.80, r * 1.16, r * 0.16);
+                ctx.fillStyle = col;
+                ctx.fill();
+                ctx.stroke();
+                roundRect(ctx, -r * 0.24, -r * 0.12, r * 0.48, r * 0.50, r * 0.08);
+                ctx.fillStyle = '#fffbeb';
+                ctx.fill();
+                break;
+            }
+            case 'souvenir_magnet': {
+                ctx.beginPath();
+                ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
+                ctx.fillStyle = ['#fde047', '#fda4af', '#93c5fd'][variant % 3];
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath();
+                ctx.arc(0, -r * 0.08, r * 0.22, 0, Math.PI * 2);
+                ctx.fill();
+                break;
+            }
             default: {
                 ctx.beginPath();
                 ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
@@ -2247,11 +2777,59 @@ const TidyHouseArt = (() => {
         return url;
     }
 
+    function drawLightingOverlay(ctx, lighting, w, h, now = 0) {
+        if (!lighting || lighting === 'day') return;
+        ctx.save();
+        if (lighting === 'sunset') {
+            const grad = ctx.createLinearGradient(0, 0, w, h);
+            grad.addColorStop(0, 'rgba(251, 146, 60, 0.22)');
+            grad.addColorStop(0.55, 'rgba(244, 114, 182, 0.12)');
+            grad.addColorStop(1, 'rgba(124, 45, 18, 0.22)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+
+            // Soft diagonal golden sunbeam
+            ctx.fillStyle = 'rgba(254, 240, 138, 0.14)';
+            ctx.beginPath();
+            ctx.moveTo(w * 0.65, 0);
+            ctx.lineTo(w, 0);
+            ctx.lineTo(w * 0.42, h);
+            ctx.lineTo(w * 0.18, h);
+            ctx.closePath();
+            ctx.fill();
+        } else if (lighting === 'night') {
+            // Cozy evening indigo tint with warm central lamp spotlight
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
+            ctx.fillRect(0, 0, w, h);
+
+            const lamp = ctx.createRadialGradient(w * 0.5, h * 0.46, w * 0.06, w * 0.5, h * 0.46, w * 0.56);
+            lamp.addColorStop(0, 'rgba(253, 224, 71, 0.18)');
+            lamp.addColorStop(0.6, 'rgba(251, 191, 36, 0.05)');
+            lamp.addColorStop(1, 'rgba(15, 23, 42, 0)');
+            ctx.fillStyle = lamp;
+            ctx.fillRect(0, 0, w, h);
+
+            // Drifting warm fireflies / starlight motes
+            for (let i = 0; i < 6; i++) {
+                const fx = ((0.14 + i * 0.15 + Math.sin(now * 0.0008 + i * 2.1) * 0.05) * w);
+                const fy = ((0.18 + (i % 3) * 0.28 + Math.cos(now * 0.001 + i * 1.7) * 0.04) * h);
+                const alpha = 0.35 + Math.sin(now * 0.004 + i * 1.9) * 0.35;
+                ctx.globalAlpha = Math.max(0.08, alpha);
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath();
+                ctx.arc(fx, fy, 2.6, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        ctx.restore();
+    }
+
     return {
         drawRoomBackground,
         drawItem,
         drawMysteryBag,
         drawMascot,
+        drawLightingOverlay,
         renderItemIconDataUrl
     };
 })();

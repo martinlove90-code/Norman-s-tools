@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>尋物收納屋 Tidy House・安姆工具箱</title>
     <link rel="stylesheet" href="theme.css">
-    <link rel="stylesheet" href="tidy-house.css?v=8">
+    <link rel="stylesheet" href="tidy-house.css?v=11">
     <meta name="theme-color" content="#0f172a">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -23,19 +23,20 @@
                 <h1>🧹 尋物收納屋</h1>
                 <div class="tidy-quick-meta">
                     <span id="timerBadge" class="timer-badge" hidden>⏱️ 00:00</span>
-                    <span id="starsBadge" class="stars-badge" title="累積星等">⭐ 0/24</span>
+                    <span id="starsBadge" class="stars-badge" title="累積星等">⭐ 0/36</span>
                     <span id="queueBadge" class="queue-badge" title="已完成收納箱">📦 0/6</span>
                     <span id="cleanBadge" class="clean-badge">✨ 0%</span>
-                    <button type="button" id="achieveBtn" class="tidy-icon-btn" aria-label="查看整理師成就" title="成就徽章牆">🏆</button>
+                    <button type="button" id="achieveBtn" class="tidy-icon-btn" aria-label="查看整理師成就與我的小屋" title="成就與我的小屋">🏆</button>
                     <button type="button" id="ambientToggleBtn" class="tidy-icon-btn" aria-pressed="false" aria-label="切換療癒環境音" title="房間環境音">🎵</button>
                     <button type="button" id="soundToggleBtn" class="tidy-icon-btn" aria-pressed="true" aria-label="切換遊戲音效" title="切換音效">🔊</button>
                 </div>
             </div>
 
             <div class="tidy-mode-tabs" role="group" aria-label="選擇遊戲模式">
-                <button type="button" class="tidy-mode-tab active" data-mode="free" aria-pressed="true">🏡 自由整理</button>
-                <button type="button" class="tidy-mode-tab" data-mode="daily" aria-pressed="false">📅 每日挑戰</button>
-                <button type="button" class="tidy-mode-tab" data-mode="timed" aria-pressed="false">⚡ 限時快手</button>
+                <button type="button" class="tidy-mode-tab active" data-mode="free" aria-pressed="true">🏡 自由</button>
+                <button type="button" class="tidy-mode-tab" data-mode="daily" aria-pressed="false">📅 每日</button>
+                <button type="button" class="tidy-mode-tab" data-mode="timed" aria-pressed="false">⚡ 限時</button>
+                <button type="button" class="tidy-mode-tab" data-mode="endless" aria-pressed="false">♾️ 無盡</button>
             </div>
 
             <div id="dailyBanner" class="daily-banner" hidden>
@@ -52,12 +53,19 @@
                 <button type="button" class="tidy-room-tab" data-room="convenience" aria-pressed="false">🛒 超商</button>
                 <button type="button" class="tidy-room-tab" data-room="playroom" aria-pressed="false">🧸 遊戲</button>
                 <button type="button" class="tidy-room-tab" data-room="camping" aria-pressed="false">🏕️ 露營</button>
+                <button type="button" class="tidy-room-tab" data-room="bookstore" aria-pressed="false">📚 書店</button>
+                <button type="button" class="tidy-room-tab" data-room="florist" aria-pressed="false">🌸 花店</button>
+                <button type="button" class="tidy-room-tab" data-room="sushi_bar" aria-pressed="false">🍣 壽司</button>
+                <button type="button" class="tidy-room-tab" data-room="suitcase" aria-pressed="false">🧳 行李</button>
             </div>
         </header>
 
         <section class="tidy-board-shell" aria-label="尋物收納舞台">
             <div id="organizerHeader" class="tidy-organizer-header">
-                <div id="feverPill" class="fever-pill" hidden>🔥 整理狂熱 ×2！</div>
+                <div class="organizer-meta-row">
+                    <div id="feverPill" class="fever-pill" hidden>🔥 整理狂熱 ×2！</div>
+                    <div id="nextBoxPeek" class="next-box-peek" hidden aria-label="下一箱預告"></div>
+                </div>
                 <div id="boxesRow" class="tidy-boxes-row" aria-label="目標收納箱"></div>
                 <div id="boxInspector" class="box-inspector" hidden role="dialog" aria-label="收納箱物品線索"></div>
 
@@ -73,6 +81,8 @@
 
             <div id="stageWrap" class="tidy-stage-wrap">
                 <canvas id="tidyCanvas" aria-label="尋物收納房間畫布"></canvas>
+
+                <button type="button" id="lightingToggleBtn" class="stage-lighting-btn" aria-label="切換日夜光影氛圍" title="切換光影：暖陽 / 夕陽 / 夜燈">☀️</button>
 
                 <div class="stage-zoom-controls" role="group" aria-label="畫面縮放控制">
                     <button type="button" id="zoomOutBtn" class="zoom-btn" aria-label="縮小畫面" title="縮小">－</button>
@@ -119,11 +129,26 @@
 
                 <div id="achieveModal" class="tidy-modal" hidden>
                     <div class="tidy-modal-card tidy-modal-achieve" role="dialog" aria-modal="true" aria-labelledby="achieveTitle">
-                        <div class="achieve-header">
-                            <h2 id="achieveTitle">🏆 整理師徽章牆</h2>
-                            <span id="achieveProgress" class="achieve-progress">0 / 10</span>
+                        <div class="modal-tabs" role="tablist">
+                            <button type="button" id="tabAchieveBtn" class="modal-tab active" role="tab" aria-selected="true">🏆 成就徽章</button>
+                            <button type="button" id="tabCozyBtn" class="modal-tab" role="tab" aria-selected="false">🏡 我的小屋</button>
                         </div>
-                        <div id="achieveList" class="achieve-list"></div>
+                        <div id="achievePanel">
+                            <div class="achieve-header">
+                                <h2 id="achieveTitle">🏆 整理師徽章牆</h2>
+                                <span id="achieveProgress" class="achieve-progress">0 / 10</span>
+                            </div>
+                            <div id="achieveList" class="achieve-list"></div>
+                        </div>
+                        <div id="cozyHomePanel" hidden>
+                            <div class="achieve-header">
+                                <h2 class="cozy-title">🏡 我的乾淨小屋</h2>
+                                <span id="cozyProgress" class="achieve-progress">0 / 14</span>
+                            </div>
+                            <div id="cozyRoomStage" class="cozy-room-stage" data-lighting="day" aria-label="我的乾淨小屋佈置舞台"></div>
+                            <p id="cozyHint" class="cozy-hint">點選已解鎖擺飾即可放進小屋；點選擺飾後再點舞台可自由移動位置。</p>
+                            <div id="cozyDecorList" class="cozy-decor-grid"></div>
+                        </div>
                         <div class="modal-actions">
                             <button type="button" id="achieveCloseBtn" class="btn-secondary">返回整理</button>
                         </div>
@@ -162,9 +187,9 @@
     </main>
 
     <script src="storage.js"></script>
-    <script src="tidy-house-engine.js?v=6"></script>
-    <script src="tidy-house-art.js?v=7"></script>
-    <script src="tidy-house-ui.js?v=7"></script>
+    <script src="tidy-house-engine.js?v=9"></script>
+    <script src="tidy-house-art.js?v=9"></script>
+    <script src="tidy-house-ui.js?v=9"></script>
     <script src="pwa-register.js?v=1" defer></script>
 </body>
 </html>

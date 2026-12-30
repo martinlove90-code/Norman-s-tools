@@ -5,8 +5,8 @@ const path = require('node:path');
 
 const Engine = require('../tidy-house-engine.js');
 
-test('TidyHouse generates all 8 themed rooms with valid 3-box queue, items, and unblocked starter targets', () => {
-    assert.equal(Engine.ROOMS.length, 8);
+test('TidyHouse generates all 12 themed rooms with valid 3-box queue, items, and unblocked starter targets', () => {
+    assert.equal(Engine.ROOMS.length, 12);
 
     for (const room of Engine.ROOMS) {
         const state = Engine.createLevel(room.id, { seed: 42 });
@@ -17,7 +17,8 @@ test('TidyHouse generates all 8 themed rooms with valid 3-box queue, items, and 
 
         const expectedCount = room.categories.reduce((sum, c) => sum + c.count, 0);
         assert.equal(state.items.length, expectedCount, `${room.id} item count must match sum of categories`);
-        assert.equal(state.totalBoxes, room.categories.length);
+        const expectedBoxes = room.categories.length >= 7 ? room.categories.length - 1 : room.categories.length;
+        assert.equal(state.totalBoxes, expectedBoxes);
 
         const hint = Engine.findHint(state);
         assert.ok(hint && hint.uid, `${room.id} should have an initial valid hint`);
@@ -323,6 +324,95 @@ test('TidyHouse v1.5 supports locked 7th tray slot unlock, room mascot easter eg
     assert.ok(evalRes.unlocked.includes('timed_1500'));
     assert.ok(evalRes.unlocked.includes('mascot_hunter'));
 });
+
+test('TidyHouse v1.6 supports Combo Boxes, Next Box Peek, and Endless Mode wave spawning', () => {
+    // 1) 7+ category room (kitchen) automatically forms a Combo Box as the first queued box
+    const kitchen = Engine.createLevel('kitchen', { seed: 21 });
+    const nextBox = Engine.getNextQueuedBox(kitchen);
+    assert.ok(nextBox && nextBox.kind === 'combo', 'kitchen next queued box should be a dual-item Combo Box');
+    assert.equal(nextBox.pair.length, 2);
+
+    // 2) Collecting both paired items completes a Combo Box cleanly
+    const comboBox = Engine.makeComboBox(
+        { categoryId: 'pan', name: '平底鍋', collected: 0, target: 1 },
+        { categoryId: 'mug', name: '馬克杯', collected: 0, target: 1 }
+    );
+    const comboState = {
+        roomId: 'kitchen',
+        seed: 7,
+        mode: 'free',
+        items: [
+            { uid: 1, categoryId: 'pan', name: '平底鍋', variant: 0, x: 0.3, y: 0.4, r: 0.05, rot: 0, zIndex: 1, removed: false, sealed: false, sealRemaining: 0, hiddenInBagId: null },
+            { uid: 2, categoryId: 'mug', name: '馬克杯', variant: 0, x: 0.6, y: 0.4, r: 0.05, rot: 0, zIndex: 2, removed: false, sealed: false, sealRemaining: 0, hiddenInBagId: null }
+        ],
+        bags: [],
+        activeBoxes: [comboBox, null, null],
+        boxQueue: [],
+        tray: [],
+        trayCapacity: 7,
+        moves: 0,
+        score: 0,
+        combo: 0,
+        maxCombo: 0,
+        completedCount: 0,
+        totalBoxes: 1,
+        magnetsLeft: 2,
+        shufflesLeft: 2,
+        hintsUsed: 0,
+        status: 'playing',
+        undoStack: []
+    };
+
+    assert.equal(Engine.boxAcceptsCategory(comboBox, 'pan'), true);
+    assert.equal(Engine.boxAcceptsCategory(comboBox, 'mug'), true);
+    const r1 = Engine.collectItem(comboState, 1);
+    assert.equal(r1.ok, true);
+    assert.equal(r1.completedBoxes.length, 0);
+    const r2 = Engine.collectItem(comboState, 2);
+    assert.equal(r2.ok, true);
+    assert.equal(r2.completedBoxes.length, 1);
+    assert.equal(r2.completedBoxes[0].isCombo, true);
+    assert.equal(comboState.status, 'won');
+
+    // 3) Endless mode starts at Wave 1 with 7 open slots and spawns Wave 2 with new items & boxes
+    const endless = Engine.createEndlessLevel('poolside', { seed: 33 });
+    assert.equal(endless.mode, 'endless');
+    assert.equal(endless.endlessWave, 1);
+    assert.equal(Engine.getTrayLimit(endless), 7);
+    const prevItems = endless.items.length;
+    const prevBoxes = endless.boxQueue.length;
+    const wave2 = Engine.spawnEndlessWave(endless);
+    assert.equal(wave2.wave, 2);
+    assert.ok(endless.items.length > prevItems);
+    assert.ok(endless.boxQueue.length > prevBoxes);
+});
+
+test('TidyHouse v1.7+v1.8 provides 3 lighting modes, 12 rooms, and 14 Cozy Home decorations unlocked by rooms, stars, and achievements', () => {
+    assert.equal(Engine.LIGHTING_MODES.length, 3);
+    assert.equal(Engine.COZY_DECORATIONS.length, 14);
+
+    for (const s2Id of ['bookstore', 'florist', 'sushi_bar', 'suitcase']) {
+        assert.ok(Engine.ROOM_MAP.has(s2Id), `missing Season 2 room ${s2Id}`);
+        assert.ok(Engine.ROOM_MASCOTS[s2Id], `missing mascot for ${s2Id}`);
+    }
+
+    const empty = Engine.getUnlockedDecorations({ clearedRooms: [], roomStars: {}, achievements: [] });
+    assert.equal(empty.length, 0);
+
+    const mid = Engine.getUnlockedDecorations({
+        clearedRooms: ['living_room', 'kitchen', 'sushi_bar'],
+        roomStars: { living_room: 3, kitchen: 3, poolside: 3, bedroom: 3 },
+        achievements: ['first_clear', 'combo_10', 'daily_first']
+    });
+    assert.ok(mid.includes('deco_tree'), 'clearing living_room unlocks mini Christmas tree');
+    assert.ok(mid.includes('deco_coffee'), 'clearing kitchen unlocks coffee bar');
+    assert.ok(mid.includes('deco_sushi'), 'clearing sushi_bar unlocks sushi platter');
+    assert.ok(mid.includes('deco_trophy'), '12 total stars unlocks golden trophy');
+    assert.ok(mid.includes('deco_globe'), '3 achievements unlocks starlight globe');
+    assert.equal(mid.includes('deco_umbrella'), false);
+});
+
+
 
 
 

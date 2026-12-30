@@ -175,6 +175,7 @@
         const ctx = canvas.getContext('2d');
         const organizerHeader = document.getElementById('organizerHeader');
         const feverPill = document.getElementById('feverPill');
+        const nextBoxPeek = document.getElementById('nextBoxPeek');
         const boxesRow = document.getElementById('boxesRow');
         const boxInspector = document.getElementById('boxInspector');
         const trayRow = document.getElementById('trayRow');
@@ -222,9 +223,18 @@
         const failMagnetBtn = document.getElementById('failMagnetBtn');
         const failRestartBtn = document.getElementById('failRestartBtn');
         const achieveModal = document.getElementById('achieveModal');
+        const tabAchieveBtn = document.getElementById('tabAchieveBtn');
+        const tabCozyBtn = document.getElementById('tabCozyBtn');
+        const achievePanel = document.getElementById('achievePanel');
+        const cozyHomePanel = document.getElementById('cozyHomePanel');
         const achieveProgress = document.getElementById('achieveProgress');
         const achieveList = document.getElementById('achieveList');
+        const cozyProgress = document.getElementById('cozyProgress');
+        const cozyRoomStage = document.getElementById('cozyRoomStage');
+        const cozyHint = document.getElementById('cozyHint');
+        const cozyDecorList = document.getElementById('cozyDecorList');
         const achieveCloseBtn = document.getElementById('achieveCloseBtn');
+        const lightingToggleBtn = document.getElementById('lightingToggleBtn');
         const modeTabs = Array.from(document.querySelectorAll('.tidy-mode-tab'));
         const roomTabs = Array.from(document.querySelectorAll('.tidy-room-tab'));
 
@@ -250,16 +260,21 @@
             saved = null;
         }
 
-        const VALID_MODES = new Set(['free', 'daily', 'timed']);
+        const VALID_MODES = new Set(['free', 'daily', 'timed', 'endless']);
+        const VALID_LIGHTINGS = new Set(['day', 'sunset', 'night']);
         const progress = {
             mode: VALID_MODES.has(saved?.mode) ? saved.mode : 'free',
+            lighting: VALID_LIGHTINGS.has(saved?.lighting) ? saved.lighting : 'day',
             roomId: TidyHouseEngine.ROOM_MAP.has(saved?.roomId) ? saved.roomId : 'living_room',
             clearedRooms: Array.isArray(saved?.clearedRooms) ? saved.clearedRooms : [],
             roomStars: (saved && typeof saved.roomStars === 'object' && saved.roomStars) ? { ...saved.roomStars } : {},
             dailyRecords: (saved && typeof saved.dailyRecords === 'object' && saved.dailyRecords) ? { ...saved.dailyRecords } : {},
             timedBestScore: Math.max(0, Number(saved?.timedBestScore) || 0),
+            endlessBestBoxes: Math.max(0, Number(saved?.endlessBestBoxes) || 0),
+            endlessBestScore: Math.max(0, Number(saved?.endlessBestScore) || 0),
             achievements: Array.isArray(saved?.achievements) ? saved.achievements : [],
             mascotsFound: Array.isArray(saved?.mascotsFound) ? saved.mascotsFound : [],
+            cozyHome: Array.isArray(saved?.cozyHome) ? saved.cozyHome : [],
             ambientOn: Boolean(saved?.ambientOn),
             round: Math.max(1, Number(saved?.round) || 1)
         };
@@ -495,24 +510,40 @@
                 return;
             }
             inspectedBoxCategory = box.categoryId;
-            const clue = TidyHouseEngine.getCategoryClue(state, box.categoryId);
-            const iconUrl = TidyHouseArt.renderItemIconDataUrl(box.categoryId, 0, 72);
-            const parts = [];
-            if (clue) {
-                parts.push(`場上剩餘 ${clue.totalRemaining} 件`);
-                if (clue.exposedCount > 0) parts.push(`可直接點 ${clue.exposedCount} 件`);
-                if (clue.blockedCount > 0) parts.push(`被壓住 ${clue.blockedCount} 件`);
-                if (clue.sealedCount > 0) parts.push(`封箱中 ${clue.sealedCount} 件`);
-                if (clue.inBagCount > 0) parts.push(`雜物袋內 ${clue.inBagCount} 件`);
+            if (box.kind === 'combo' && Array.isArray(box.pair)) {
+                const summaries = box.pair.map((p) => {
+                    const c = TidyHouseEngine.getCategoryClue(state, p.categoryId);
+                    return `${p.name} 剩 ${c ? c.totalRemaining : 0} 件（可點 ${c ? c.exposedCount : 0}）`;
+                });
+                const iconA = TidyHouseArt.renderItemIconDataUrl(box.pair[0].categoryId, 0, 64);
+                boxInspector.innerHTML = `
+                    ${iconA ? `<img class="box-inspector-icon" src="${iconA}" alt="${box.name}">` : ''}
+                    <div class="box-inspector-body">
+                        <div class="box-inspector-title">🎁 組合箱：${box.name}（${box.collected}/${box.target}）</div>
+                        <div class="box-inspector-clues">${summaries.join('｜')}</div>
+                    </div>
+                    <button type="button" class="box-inspector-close" aria-label="關閉線索">✕</button>
+                `;
+            } else {
+                const clue = TidyHouseEngine.getCategoryClue(state, box.categoryId);
+                const iconUrl = TidyHouseArt.renderItemIconDataUrl(box.categoryId, 0, 72);
+                const parts = [];
+                if (clue) {
+                    parts.push(`場上剩餘 ${clue.totalRemaining} 件`);
+                    if (clue.exposedCount > 0) parts.push(`可直接點 ${clue.exposedCount} 件`);
+                    if (clue.blockedCount > 0) parts.push(`被壓住 ${clue.blockedCount} 件`);
+                    if (clue.sealedCount > 0) parts.push(`封箱中 ${clue.sealedCount} 件`);
+                    if (clue.inBagCount > 0) parts.push(`雜物袋內 ${clue.inBagCount} 件`);
+                }
+                boxInspector.innerHTML = `
+                    ${iconUrl ? `<img class="box-inspector-icon" src="${iconUrl}" alt="${box.name}">` : ''}
+                    <div class="box-inspector-body">
+                        <div class="box-inspector-title">📦 ${box.name}（${box.collected}/${box.target}）</div>
+                        <div class="box-inspector-clues">${parts.join('・') || '已全部歸位！'}</div>
+                    </div>
+                    <button type="button" class="box-inspector-close" aria-label="關閉線索">✕</button>
+                `;
             }
-            boxInspector.innerHTML = `
-                ${iconUrl ? `<img class="box-inspector-icon" src="${iconUrl}" alt="${box.name}">` : ''}
-                <div class="box-inspector-body">
-                    <div class="box-inspector-title">📦 ${box.name}（${box.collected}/${box.target}）</div>
-                    <div class="box-inspector-clues">${parts.join('・') || '已全部歸位！'}</div>
-                </div>
-                <button type="button" class="box-inspector-close" aria-label="關閉線索">✕</button>
-            `;
             const closeBtn = boxInspector.querySelector('.box-inspector-close');
             if (closeBtn) closeBtn.addEventListener('click', hideBoxInspector);
             boxInspector.hidden = false;
@@ -537,6 +568,98 @@
                     <span class="achieve-item-state">${isDone ? '✅' : '🔒'}</span>
                 `;
                 achieveList.appendChild(row);
+            }
+        }
+
+        let selectedCozyDecorId = null;
+
+        function updateLightingUI() {
+            const modeObj = (TidyHouseEngine.LIGHTING_MODES || []).find((m) => m.id === progress.lighting)
+                || { id: 'day', icon: '☀️', label: '暖陽早晨' };
+            if (lightingToggleBtn) {
+                lightingToggleBtn.textContent = modeObj.icon;
+                lightingToggleBtn.title = `光影：${modeObj.label}（點擊切換）`;
+                lightingToggleBtn.setAttribute('aria-label', `目前光影：${modeObj.label}，點擊切換`);
+            }
+            if (cozyRoomStage) {
+                cozyRoomStage.dataset.lighting = progress.lighting || 'day';
+            }
+        }
+
+        function switchAchieveTab(tabName) {
+            const isCozy = tabName === 'cozy';
+            if (tabAchieveBtn) {
+                tabAchieveBtn.classList.toggle('active', !isCozy);
+                tabAchieveBtn.setAttribute('aria-selected', String(!isCozy));
+            }
+            if (tabCozyBtn) {
+                tabCozyBtn.classList.toggle('active', isCozy);
+                tabCozyBtn.setAttribute('aria-selected', String(isCozy));
+            }
+            if (achievePanel) achievePanel.hidden = isCozy;
+            if (cozyHomePanel) cozyHomePanel.hidden = !isCozy;
+            if (isCozy) renderCozyHome();
+            else renderAchievementsModal();
+        }
+
+        function renderCozyHome() {
+            if (!cozyRoomStage || !cozyDecorList) return;
+            const unlockedIds = new Set(TidyHouseEngine.getUnlockedDecorations(progress));
+            const decors = TidyHouseEngine.COZY_DECORATIONS || [];
+            if (cozyProgress) cozyProgress.textContent = `${unlockedIds.size} / ${decors.length}`;
+            cozyRoomStage.dataset.lighting = progress.lighting || 'day';
+
+            // Clean up any stale placed entries
+            progress.cozyHome = (progress.cozyHome || []).filter((p) => unlockedIds.has(p.id));
+            const placedMap = new Map(progress.cozyHome.map((p) => [p.id, p]));
+
+            cozyRoomStage.innerHTML = '';
+            for (const placed of progress.cozyHome) {
+                const def = decors.find((d) => d.id === placed.id);
+                if (!def) continue;
+                const el = document.createElement('div');
+                el.className = `cozy-placed-item${selectedCozyDecorId === placed.id ? ' is-selected' : ''}`;
+                el.style.left = `${Math.round(placed.x * 100)}%`;
+                el.style.top = `${Math.round(placed.y * 100)}%`;
+                el.textContent = def.emoji;
+                el.title = `${def.name}（點選後再點舞台移動位置）`;
+                el.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    selectedCozyDecorId = selectedCozyDecorId === placed.id ? null : placed.id;
+                    if (cozyHint) {
+                        cozyHint.textContent = selectedCozyDecorId
+                            ? `已選取「${def.emoji} ${def.name}」：點擊小屋內任一位置即可擺放！`
+                            : '點選已解鎖擺飾即可放進小屋；點選擺飾後再點舞台可自由移動位置。';
+                    }
+                    renderCozyHome();
+                });
+                cozyRoomStage.appendChild(el);
+            }
+
+            cozyDecorList.innerHTML = '';
+            for (const def of decors) {
+                const isUnlocked = unlockedIds.has(def.id);
+                const isPlaced = placedMap.has(def.id);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `cozy-decor-chip${isPlaced ? ' is-placed' : ''}`;
+                btn.disabled = !isUnlocked;
+                btn.title = isUnlocked ? (isPlaced ? '點擊從小屋收起' : '點擊放進小屋') : def.unlockHint;
+                btn.innerHTML = `<span>${def.emoji} ${def.name}</span><span>${!isUnlocked ? '🔒' : (isPlaced ? '✓' : '＋')}</span>`;
+                if (isUnlocked) {
+                    btn.addEventListener('click', () => {
+                        if (isPlaced) {
+                            progress.cozyHome = progress.cozyHome.filter((p) => p.id !== def.id);
+                            if (selectedCozyDecorId === def.id) selectedCozyDecorId = null;
+                        } else {
+                            progress.cozyHome.push({ id: def.id, x: def.defaultX, y: def.defaultY });
+                            selectedCozyDecorId = def.id;
+                        }
+                        persistProgress();
+                        renderCozyHome();
+                    });
+                }
+                cozyDecorList.appendChild(btn);
             }
         }
 
@@ -567,6 +690,34 @@
             }, 340);
         }
 
+        function renderNextBoxPeek() {
+            if (!nextBoxPeek || !state) return;
+            const nextBox = TidyHouseEngine.getNextQueuedBox(state);
+            if (!nextBox) {
+                nextBoxPeek.hidden = true;
+                return;
+            }
+            nextBoxPeek.hidden = false;
+            if (nextBox.kind === 'combo' && Array.isArray(nextBox.pair)) {
+                const iconA = TidyHouseArt.renderItemIconDataUrl(nextBox.pair[0].categoryId, 0, 32);
+                const iconB = TidyHouseArt.renderItemIconDataUrl(nextBox.pair[1].categoryId, 0, 32);
+                nextBoxPeek.innerHTML = `
+                    <span>👀 下一箱：🎁</span>
+                    ${iconA ? `<img src="${iconA}" alt="">` : ''}
+                    <span>＋</span>
+                    ${iconB ? `<img src="${iconB}" alt="">` : ''}
+                    <span>${nextBox.name}</span>
+                `;
+            } else {
+                const iconUrl = TidyHouseArt.renderItemIconDataUrl(nextBox.categoryId, 0, 32);
+                nextBoxPeek.innerHTML = `
+                    <span>👀 下一箱：</span>
+                    ${iconUrl ? `<img src="${iconUrl}" alt="">` : ''}
+                    <span>${nextBox.name} ×${nextBox.target}</span>
+                `;
+            }
+        }
+
         function renderBoxes() {
             if (!boxesRow || !state) return;
             boxesRow.innerHTML = '';
@@ -584,6 +735,27 @@
                         </div>
                         <span class="storage-box-count">OK</span>
                     `;
+                } else if (box.kind === 'combo' && Array.isArray(box.pair)) {
+                    el.classList.add('is-combo');
+                    const p0 = box.pair[0];
+                    const p1 = box.pair[1];
+                    const icon0 = TidyHouseArt.renderItemIconDataUrl(p0.categoryId, 0, 40);
+                    const icon1 = TidyHouseArt.renderItemIconDataUrl(p1.categoryId, 0, 40);
+                    el.title = `🎁 組合箱：點擊查看「${box.name}」線索`;
+                    el.innerHTML = `
+                        <div class="storage-box-top">
+                            <span class="combo-icons">
+                                ${icon0 ? `<img class="storage-box-icon" src="${icon0}" alt="${p0.name}">` : ''}
+                                <span class="combo-plus">＋</span>
+                                ${icon1 ? `<img class="storage-box-icon" src="${icon1}" alt="${p1.name}">` : ''}
+                            </span>
+                        </div>
+                        <span class="combo-counts">
+                            <span class="storage-box-count">${p0.collected}/${p0.target}</span>
+                            <span class="storage-box-count">${p1.collected}/${p1.target}</span>
+                        </span>
+                    `;
+                    el.addEventListener('click', () => showBoxInspector(box));
                 } else {
                     const iconUrl = TidyHouseArt.renderItemIconDataUrl(box.categoryId, 0, 48);
                     el.title = `點擊查看「${box.name}」剩餘線索`;
@@ -598,6 +770,7 @@
                 }
                 boxesRow.appendChild(el);
             });
+            renderNextBoxPeek();
         }
 
         function renderTray() {
@@ -652,6 +825,9 @@
             if (progress.mode === 'timed') {
                 timerBadge.textContent = `⚡ ${TidyHouseEngine.formatClock(timeLeftSec)}`;
                 timerBadge.classList.toggle('is-urgent', timeLeftSec <= 10 && state && state.status === 'playing');
+            } else if (progress.mode === 'endless') {
+                timerBadge.textContent = `♾️ W${state?.endlessWave || 1}・${state?.completedCount || 0}箱`;
+                timerBadge.classList.remove('is-urgent');
             } else {
                 timerBadge.textContent = `⏱️ ${TidyHouseEngine.formatClock(elapsedSec)}`;
                 timerBadge.classList.remove('is-urgent');
@@ -679,12 +855,21 @@
             }
 
             updateTimerBadge();
+            updateLightingUI();
             if (starsBadge) {
                 starsBadge.hidden = progress.mode !== 'free';
                 starsBadge.textContent = `⭐ ${getTotalStars()}/${TidyHouseEngine.ROOMS.length * 3}`;
             }
-            if (queueBadge) queueBadge.textContent = `📦 ${state.completedCount}/${state.totalBoxes}`;
-            if (cleanBadge) cleanBadge.textContent = `✨ ${pct}%`;
+            if (queueBadge) {
+                queueBadge.textContent = progress.mode === 'endless'
+                    ? `♾️ ${state.completedCount}箱`
+                    : `📦 ${state.completedCount}/${state.totalBoxes}`;
+            }
+            if (cleanBadge) {
+                cleanBadge.textContent = progress.mode === 'endless'
+                    ? `🏆 ${state.score}`
+                    : `✨ ${pct}%`;
+            }
             if (cleanProgressFill) cleanProgressFill.style.width = `${pct}%`;
 
             if (undoBtn) undoBtn.disabled = state.undoStack.length === 0 || state.status !== 'playing';
@@ -854,14 +1039,32 @@
 
         function showFailOverlay(isTimeout = false) {
             timerRunning = false;
-            if (failTitle) failTitle.textContent = isTimeout ? '⏰ 時間到！' : '暫存槽已滿！';
+            const isEndless = progress.mode === 'endless';
+            if (isEndless && state) {
+                if (state.completedCount > progress.endlessBestBoxes) {
+                    progress.endlessBestBoxes = state.completedCount;
+                }
+                if (state.score > progress.endlessBestScore) {
+                    progress.endlessBestScore = state.score;
+                }
+                persistProgress();
+            }
+            if (failTitle) {
+                failTitle.textContent = isTimeout
+                    ? '⏰ 時間到！'
+                    : isEndless
+                        ? '♾️ 無盡整理結算！'
+                        : '暫存槽已滿！';
+            }
             if (failDesc) {
                 if (isTimeout) {
                     failDesc.textContent = `90 秒限時結束！本局共清空 ${state.completedCount}/${state.totalBoxes} 箱、獲得 ${state.score} 分。`;
+                } else if (isEndless) {
+                    failDesc.textContent = `撐到第 ${state.endlessWave || 1} 波！共清空 ${state.completedCount} 箱、獲得 ${state.score} 分（個人最高 ${progress.endlessBestBoxes} 箱 / ${progress.endlessBestScore} 分）。`;
                 } else {
                     failDesc.textContent = state.magnetsLeft > 0
-                        ? '7 格暫存槽已滿！可復原上一步，或使用「🧲 磁鐵救援」自動清出一批物品。'
-                        : '7 格暫存槽已滿！建議點擊「↩️ 復原上一步」或重新整理本房間。';
+                        ? '暫存槽已滿！可復原上一步，或使用「🧲 磁鐵救援」自動清出一批物品。'
+                        : '暫存槽已滿！建議點擊「↩️ 復原上一步」或重新整理本房間。';
                 }
             }
             if (failUndoBtn) {
@@ -875,7 +1078,14 @@
             if (failModal) failModal.hidden = false;
             audio.playFail();
             updateHUD();
-            setStatus(isTimeout ? '⏰ 時間到！再挑戰一次拼更快手速！' : '⚠️ 暫存槽已滿！可復原上一步或使用磁鐵救援。', 'warning');
+            setStatus(
+                isTimeout
+                    ? '⏰ 時間到！再挑戰一次拼更快手速！'
+                    : isEndless
+                        ? `♾️ 無盡整理結束！本局清空 ${state.completedCount} 箱（第 ${state.endlessWave || 1} 波）！`
+                        : '⚠️ 暫存槽已滿！可復原上一步或使用磁鐵救援。',
+                'warning'
+            );
         }
 
         function loadRoom(roomId, roundOverride = null, modeOverride = null) {
@@ -885,6 +1095,10 @@
             if (progress.mode === 'daily') {
                 state = TidyHouseEngine.createDailyLevel(TidyHouseEngine.getTaiwanDateKey());
                 progress.roomId = state.roomId;
+            } else if (progress.mode === 'endless') {
+                progress.roomId = TidyHouseEngine.ROOM_MAP.has(roomId) ? roomId : 'living_room';
+                if (roundOverride !== null) progress.round = roundOverride;
+                state = TidyHouseEngine.createEndlessLevel(progress.roomId, { round: progress.round });
             } else {
                 progress.roomId = TidyHouseEngine.ROOM_MAP.has(roomId) ? roomId : 'living_room';
                 if (roundOverride !== null) progress.round = roundOverride;
@@ -925,6 +1139,9 @@
                 setStatus(`📅 每日整理挑戰（${state.dateKey}）｜點擊任一物品開始計時，拼最快通關！`);
             } else if (progress.mode === 'timed') {
                 setStatus(`⚡ 限時快手模式（90 秒）｜每收滿 1 箱額外 +${TidyHouseEngine.TIME_ATTACK_BOX_BONUS_SEC} 秒，點擊物品開始倒數！`);
+            } else if (progress.mode === 'endless') {
+                const bestNote = progress.endlessBestBoxes > 0 ? `（個人最高 ${progress.endlessBestBoxes} 箱）` : '';
+                setStatus(`♾️ 無盡整理模式${bestNote}｜每清空數箱將自動空降新一波雜物，挑戰最高箱數！`);
             } else {
                 const sealedCount = state.items.filter((it) => it.sealed).length;
                 const bagCount = (state.bags || []).filter((bg) => !bg.opened).length;
@@ -936,10 +1153,18 @@
         }
 
         function ensureTimerStarted() {
-            if (!timerRunning && progress.mode !== 'free' && state && state.status === 'playing') {
+            if (!timerRunning && (progress.mode === 'daily' || progress.mode === 'timed') && state && state.status === 'playing') {
                 timerRunning = true;
                 updateTimerBadge();
             }
+        }
+
+        function celebrateEndlessWave(waveInfo) {
+            if (!waveInfo) return;
+            audio.playUnlock();
+            vibrate([12, 24, 18]);
+            spawnSparkles(stageW * 0.5, stageH * 0.3, '#38bdf8', 18);
+            spawnFloatingText(stageW * 0.5, stageH * 0.35, `🌊 第 ${waveInfo.wave} 波空降！`, '#0284c7');
         }
 
         function celebrateTrayUnlock() {
@@ -1067,6 +1292,7 @@
                 }
                 handleUnsealedEffects(result.unsealedItems);
                 if (result.trayUnlocked) celebrateTrayUnlock();
+                if (result.waveSpawned) celebrateEndlessWave(result.waveSpawned);
 
                 if (result.completedBoxes.length > 0) {
                     result.completedBoxes.forEach((cb) => triggerBoxPop(cb.boxIndex, true));
@@ -1282,11 +1508,47 @@
             });
         }
 
+        if (lightingToggleBtn) {
+            lightingToggleBtn.addEventListener('click', () => {
+                const modes = TidyHouseEngine.LIGHTING_MODES || [];
+                const idx = modes.findIndex((m) => m.id === progress.lighting);
+                const next = modes[(idx + 1) % modes.length] || { id: 'day', icon: '☀️', label: '暖陽早晨' };
+                progress.lighting = next.id;
+                persistProgress();
+                updateLightingUI();
+                setStatus(`${next.icon} 已切換光影氛圍為「${next.label}」！`);
+            });
+        }
+
         if (achieveBtn) {
             achieveBtn.addEventListener('click', () => {
                 hideBoxInspector();
-                renderAchievementsModal();
+                switchAchieveTab('achieve');
                 if (achieveModal) achieveModal.hidden = false;
+            });
+        }
+
+        if (tabAchieveBtn) {
+            tabAchieveBtn.addEventListener('click', () => switchAchieveTab('achieve'));
+        }
+
+        if (tabCozyBtn) {
+            tabCozyBtn.addEventListener('click', () => switchAchieveTab('cozy'));
+        }
+
+        if (cozyRoomStage) {
+            cozyRoomStage.addEventListener('click', (ev) => {
+                if (!selectedCozyDecorId) return;
+                const rect = cozyRoomStage.getBoundingClientRect();
+                const nx = Math.max(0.10, Math.min(0.90, (ev.clientX - rect.left) / rect.width));
+                const ny = Math.max(0.24, Math.min(0.86, (ev.clientY - rect.top) / rect.height));
+                const item = (progress.cozyHome || []).find((p) => p.id === selectedCozyDecorId);
+                if (item) {
+                    item.x = Number(nx.toFixed(3));
+                    item.y = Number(ny.toFixed(3));
+                    persistProgress();
+                    renderCozyHome();
+                }
             });
         }
 
@@ -1354,6 +1616,7 @@
                 awardTimeBonus(res.completedBoxes.length);
             }
             if (res.trayUnlocked) celebrateTrayUnlock();
+            if (res.waveSpawned) celebrateEndlessWave(res.waveSpawned);
             handleUnsealedEffects(res.unsealedItems);
             audio.playBoxComplete();
             vibrate(18);
@@ -1562,6 +1825,11 @@
                 }
 
                 ctx.restore();
+
+                // Atmospheric day / sunset / night lighting overlay
+                if (typeof TidyHouseArt.drawLightingOverlay === 'function') {
+                    TidyHouseArt.drawLightingOverlay(ctx, progress.lighting, stageW, stageH, now);
+                }
 
                 // Golden diagonal cleanliness sweep right before Win Modal opens
                 if (winSweepStart > 0) {

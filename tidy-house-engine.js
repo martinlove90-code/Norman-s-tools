@@ -145,6 +145,78 @@ const TidyHouseEngine = (() => {
                 { id: 'compass', name: '指南針', count: 6, radius: 0.054 },
                 { id: 'backpack', name: '登山包', count: 7, radius: 0.062 }
             ]
+        },
+        {
+            id: 'bookstore',
+            name: '復古書店',
+            enName: 'Vintage Bookstore',
+            icon: '📚',
+            sealedCount: 2,
+            bagCount: 2,
+            subtitle: '滿地書香的木質書房，把精裝書、鋼筆、地球儀與郵票歸位吧！',
+            categories: [
+                { id: 'fountain_pen', name: '鋼筆', count: 5, radius: 0.056 },
+                { id: 'hardcover', name: '精裝書', count: 6, radius: 0.060 },
+                { id: 'globe', name: '地球儀', count: 5, radius: 0.058 },
+                { id: 'magnifier', name: '放大鏡', count: 5, radius: 0.056 },
+                { id: 'stamp', name: '復古郵票', count: 6, radius: 0.054 },
+                { id: 'ink_bottle', name: '墨水瓶', count: 5, radius: 0.055 },
+                { id: 'bookmark', name: '流蘇書籤', count: 5, radius: 0.054 }
+            ]
+        },
+        {
+            id: 'florist',
+            name: '療癒花店',
+            enName: 'Botanical Florist',
+            icon: '🌸',
+            sealedCount: 3,
+            bagCount: 2,
+            subtitle: '陽光灑落的玻璃花房，將盆栽、乾燥花束與園藝工具排整齊！',
+            categories: [
+                { id: 'potted_plant', name: '小盆栽', count: 6, radius: 0.058 },
+                { id: 'watering_can', name: '澆花壺', count: 5, radius: 0.060 },
+                { id: 'bouquet', name: '乾燥花束', count: 6, radius: 0.060 },
+                { id: 'shears', name: '園藝剪', count: 5, radius: 0.056 },
+                { id: 'ribbon_bow', name: '蝴蝶結', count: 6, radius: 0.055 },
+                { id: 'ceramic_vase', name: '陶瓷花瓶', count: 5, radius: 0.058 },
+                { id: 'seed_packet', name: '種子包', count: 6, radius: 0.055 }
+            ]
+        },
+        {
+            id: 'sushi_bar',
+            name: '深夜壽司吧',
+            enName: 'Midnight Sushi Bar',
+            icon: '🍣',
+            sealedCount: 3,
+            bagCount: 3,
+            subtitle: '暖簾後的深夜板前，把鮭魚握壽司、玉子燒與抹茶杯收好吧！',
+            categories: [
+                { id: 'salmon_nigiri', name: '鮭魚壽司', count: 6, radius: 0.058 },
+                { id: 'tamago', name: '玉子燒', count: 6, radius: 0.056 },
+                { id: 'matcha_cup', name: '抹茶杯', count: 6, radius: 0.056 },
+                { id: 'soy_dish', name: '醬油碟', count: 6, radius: 0.054 },
+                { id: 'maki_roll', name: '海苔捲', count: 6, radius: 0.056 },
+                { id: 'chopsticks', name: '木筷架', count: 5, radius: 0.055 },
+                { id: 'sake_flask', name: '清酒壺', count: 5, radius: 0.058 }
+            ]
+        },
+        {
+            id: 'suitcase',
+            name: '出國行李箱',
+            enName: 'Travel Suitcase',
+            icon: '🧳',
+            sealedCount: 4,
+            bagCount: 3,
+            subtitle: '出發前夜的打開行李箱！把護照、相機、太陽眼鏡與紀念品收整齊。',
+            categories: [
+                { id: 'passport', name: '護照本', count: 6, radius: 0.058 },
+                { id: 'camera', name: '復古相機', count: 6, radius: 0.058 },
+                { id: 'sunglasses', name: '太陽眼鏡', count: 6, radius: 0.056 },
+                { id: 'neck_pillow', name: '護頸枕', count: 6, radius: 0.060 },
+                { id: 'adapter', name: '轉接頭', count: 6, radius: 0.055 },
+                { id: 'luggage_tag', name: '行李吊牌', count: 6, radius: 0.055 },
+                { id: 'souvenir_magnet', name: '紀念磁鐵', count: 6, radius: 0.056 }
+            ]
         }
     ];
 
@@ -192,7 +264,11 @@ const TidyHouseEngine = (() => {
         kitchen: { id: 'kitchen_duck', emoji: '🐤', name: '廚房小黃鴨', x: 0.90, y: 0.10, r: 0.044 },
         convenience: { id: 'mart_cat', emoji: '🐈', name: '店長招財貓', x: 0.91, y: 0.87, r: 0.044 },
         playroom: { id: 'play_dino', emoji: '🦖', name: '迷你小恐龍', x: 0.09, y: 0.86, r: 0.044 },
-        camping: { id: 'camp_owl', emoji: '🦉', name: '營地貓頭鷹', x: 0.91, y: 0.14, r: 0.044 }
+        camping: { id: 'camp_owl', emoji: '🦉', name: '營地貓頭鷹', x: 0.91, y: 0.14, r: 0.044 },
+        bookstore: { id: 'book_fox', emoji: '🦊', name: '書房小狐狸', x: 0.91, y: 0.16, r: 0.044 },
+        florist: { id: 'flower_bee', emoji: '🐝', name: '花房小蜜蜂', x: 0.09, y: 0.16, r: 0.044 },
+        sushi_bar: { id: 'sushi_octo', emoji: '🐙', name: '壽司小章魚', x: 0.09, y: 0.22, r: 0.044 },
+        suitcase: { id: 'trip_penguin', emoji: '🐧', name: '旅人小企鵝', x: 0.09, y: 0.85, r: 0.044 }
     };
 
     function getTrayLimit(state) {
@@ -200,14 +276,75 @@ const TidyHouseEngine = (() => {
         return Math.max(1, Math.min(TRAY_CAPACITY, state.trayCapacity));
     }
 
+    function cloneBox(b) {
+        if (!b) return null;
+        if (b.kind === 'combo' && Array.isArray(b.pair)) {
+            return { ...b, pair: b.pair.map((p) => ({ ...p })) };
+        }
+        return { ...b };
+    }
+
+    function makeComboBox(boxA, boxB) {
+        return {
+            kind: 'combo',
+            categoryId: `${boxA.categoryId}+${boxB.categoryId}`,
+            name: `${boxA.name}＋${boxB.name}`,
+            collected: 0,
+            target: boxA.target + boxB.target,
+            pair: [
+                { categoryId: boxA.categoryId, name: boxA.name, collected: 0, target: boxA.target },
+                { categoryId: boxB.categoryId, name: boxB.name, collected: 0, target: boxB.target }
+            ]
+        };
+    }
+
+    function getBoxCategoryIds(box) {
+        if (!box) return [];
+        if (box.kind === 'combo' && Array.isArray(box.pair)) {
+            return box.pair.map((p) => p.categoryId);
+        }
+        return [box.categoryId];
+    }
+
+    function boxAcceptsCategory(box, categoryId) {
+        if (!box || box.collected >= box.target) return false;
+        if (box.kind === 'combo' && Array.isArray(box.pair)) {
+            return box.pair.some((p) => p.categoryId === categoryId && p.collected < p.target);
+        }
+        return box.categoryId === categoryId;
+    }
+
+    function incrementBox(box, categoryId) {
+        if (!box) return false;
+        if (box.kind === 'combo' && Array.isArray(box.pair)) {
+            const sub = box.pair.find((p) => p.categoryId === categoryId && p.collected < p.target);
+            if (!sub) return false;
+            sub.collected++;
+            box.collected = box.pair.reduce((sum, p) => sum + p.collected, 0);
+            return true;
+        }
+        if (box.categoryId !== categoryId || box.collected >= box.target) return false;
+        box.collected++;
+        return true;
+    }
+
+    function getNextQueuedBox(state) {
+        if (!state || !Array.isArray(state.boxQueue) || state.boxQueue.length === 0) return null;
+        return state.boxQueue[0];
+    }
+
     function cloneState(state) {
         return {
             roomId: state.roomId,
             seed: state.seed,
+            mode: state.mode || 'free',
+            dateKey: state.dateKey || null,
+            endlessWave: state.endlessWave || 0,
+            nextUid: state.nextUid || 1000,
             items: state.items.map((it) => ({ ...it })),
             bags: (state.bags || []).map((bg) => ({ ...bg, itemUids: [...bg.itemUids] })),
-            activeBoxes: state.activeBoxes.map((b) => (b ? { ...b } : null)),
-            boxQueue: state.boxQueue.map((b) => ({ ...b })),
+            activeBoxes: state.activeBoxes.map(cloneBox),
+            boxQueue: state.boxQueue.map(cloneBox),
             tray: state.tray.map((t) => ({ ...t })),
             trayCapacity: getTrayLimit(state),
             trayUnlockAtBoxes: state.trayUnlockAtBoxes || 0,
@@ -294,16 +431,26 @@ const TidyHouseEngine = (() => {
             : hashSeed(`tidy-house:${room.id}:${options.round || 1}`);
         const rng = createRng(seed);
 
-        const allBoxes = room.categories.map((cat) => ({
+        const rawBoxes = room.categories.map((cat) => ({
             categoryId: cat.id,
             name: cat.name,
             collected: 0,
             target: cat.count
         }));
 
+        // On 7+ category rooms, pair 2 mid-queue categories into an exciting dual-item Combo Box!
+        let allBoxes = rawBoxes;
+        if (rawBoxes.length >= 7) {
+            allBoxes = [
+                ...rawBoxes.slice(0, 3),
+                makeComboBox(rawBoxes[3], rawBoxes[4]),
+                ...rawBoxes.slice(5)
+            ];
+        }
+
         const activeBoxes = allBoxes.slice(0, ACTIVE_BOX_COUNT);
         const boxQueue = allBoxes.slice(ACTIVE_BOX_COUNT);
-        const activeIds = new Set(activeBoxes.map((b) => b.categoryId));
+        const activeIds = new Set(activeBoxes.flatMap(getBoxCategoryIds));
 
         // Build all item instances
         const rawItems = [];
@@ -463,6 +610,9 @@ const TidyHouseEngine = (() => {
         const state = {
             roomId: room.id,
             seed,
+            mode: 'free',
+            endlessWave: 0,
+            nextUid: uidCounter,
             items: placed,
             bags,
             activeBoxes,
@@ -488,6 +638,84 @@ const TidyHouseEngine = (() => {
         return state;
     }
 
+    function spawnEndlessWave(state) {
+        const room = getRoom(state.roomId);
+        state.endlessWave = (state.endlessWave || 1) + 1;
+        const wave = state.endlessWave;
+        const rng = createRng(hashSeed(`endless:${state.seed}:wave:${wave}`));
+        const cats = [...room.categories];
+        shuffleInPlace(cats, rng);
+
+        // Pick 3 categories for this wave (or 4 if we form a Combo Box on even waves)
+        const makeCombo = wave % 2 === 0 && cats.length >= 4;
+        const chosen = cats.slice(0, makeCombo ? 4 : 3);
+        const newBoxes = [];
+
+        if (makeCombo) {
+            const bA = { categoryId: chosen[0].id, name: chosen[0].name, collected: 0, target: Math.min(3, chosen[0].count) };
+            const bB = { categoryId: chosen[1].id, name: chosen[1].name, collected: 0, target: Math.min(3, chosen[1].count) };
+            newBoxes.push(makeComboBox(bA, bB));
+            for (const c of chosen.slice(2)) {
+                newBoxes.push({ categoryId: c.id, name: c.name, collected: 0, target: Math.min(4, c.count) });
+            }
+        } else {
+            for (const c of chosen) {
+                newBoxes.push({ categoryId: c.id, name: c.name, collected: 0, target: Math.min(4, c.count) });
+            }
+        }
+
+        let maxZ = state.items.reduce((m, it) => Math.max(m, it.zIndex || 0), 0) + 1;
+        let nextUid = state.nextUid || (state.items.reduce((m, it) => Math.max(m, it.uid || 0), 0) + 1);
+        const spawnedItems = [];
+
+        for (const box of newBoxes) {
+            const entries = box.kind === 'combo' ? box.pair : [box];
+            for (const entry of entries) {
+                const catDef = room.categories.find((c) => c.id === entry.categoryId) || room.categories[0];
+                for (let k = 0; k < entry.target; k++) {
+                    const it = {
+                        uid: nextUid++,
+                        categoryId: entry.categoryId,
+                        name: entry.name,
+                        variant: (k + wave) % 3,
+                        r: catDef.radius,
+                        rot: (rng() - 0.5) * 0.65,
+                        x: 0.14 + rng() * 0.72,
+                        y: 0.16 + rng() * 0.68,
+                        zIndex: maxZ++,
+                        removed: false,
+                        sealed: false,
+                        sealRemaining: 0,
+                        hiddenInBagId: null
+                    };
+                    state.items.push(it);
+                    spawnedItems.push(it);
+                }
+            }
+        }
+
+        // Add 1 sealed carton on wave 3+ for escalating challenge
+        if (wave >= 3 && spawnedItems.length > 2) {
+            const target = spawnedItems[Math.floor(rng() * spawnedItems.length)];
+            target.sealed = true;
+            target.sealRemaining = 2;
+        }
+
+        state.nextUid = nextUid;
+        state.boxQueue.push(...newBoxes);
+        state.totalBoxes += newBoxes.length;
+        return { wave, addedBoxes: newBoxes.length, addedItems: spawnedItems.length };
+    }
+
+    function createEndlessLevel(roomId = 'living_room', options = {}) {
+        const state = createLevel(roomId, options);
+        state.mode = 'endless';
+        state.endlessWave = 1;
+        state.trayCapacity = TRAY_CAPACITY;
+        state.trayUnlockAtBoxes = 0;
+        return state;
+    }
+
     function decrementSeals(state, amount = 1) {
         const unsealed = [];
         if (amount <= 0) return unsealed;
@@ -504,13 +732,14 @@ const TidyHouseEngine = (() => {
     }
 
     function findMatchingBoxIndex(activeBoxes, categoryId) {
-        return activeBoxes.findIndex((b) => b && b.categoryId === categoryId && b.collected < b.target);
+        return activeBoxes.findIndex((b) => boxAcceptsCategory(b, categoryId));
     }
 
     function resolveCompletedBoxesAndVacuum(state) {
         const completedBoxes = [];
         const vacuumed = [];
         let trayUnlocked = false;
+        let waveSpawned = null;
 
         let changed = true;
         while (changed) {
@@ -520,9 +749,13 @@ const TidyHouseEngine = (() => {
             for (let i = 0; i < state.activeBoxes.length; i++) {
                 const box = state.activeBoxes[i];
                 if (box && box.collected >= box.target) {
-                    completedBoxes.push({ boxIndex: i, categoryId: box.categoryId, name: box.name });
+                    const isCombo = box.kind === 'combo';
+                    completedBoxes.push({ boxIndex: i, categoryId: box.categoryId, name: box.name, isCombo });
                     state.completedCount++;
-                    state.score += 120;
+                    state.score += isCombo ? 180 : 120;
+                    if (state.mode === 'endless' && state.boxQueue.length <= 1) {
+                        waveSpawned = spawnEndlessWave(state);
+                    }
                     state.activeBoxes[i] = state.boxQueue.length > 0 ? state.boxQueue.shift() : null;
                     changed = true;
                 }
@@ -544,7 +777,7 @@ const TidyHouseEngine = (() => {
                 const matchIdx = findMatchingBoxIndex(state.activeBoxes, trayItem.categoryId);
                 if (matchIdx >= 0) {
                     state.tray.splice(t, 1);
-                    state.activeBoxes[matchIdx].collected++;
+                    incrementBox(state.activeBoxes[matchIdx], trayItem.categoryId);
                     state.score += 30;
                     vacuumed.push({
                         item: { ...trayItem },
@@ -557,13 +790,13 @@ const TidyHouseEngine = (() => {
             }
         }
 
-        return { completedBoxes, vacuumed, trayUnlocked };
+        return { completedBoxes, vacuumed, trayUnlocked, waveSpawned };
     }
 
     function evaluateGameStatus(state) {
         const allBoxesCleared = state.boxQueue.length === 0 && state.activeBoxes.every((b) => b === null);
         const remainingItems = state.items.filter((it) => !it.removed);
-        if (allBoxesCleared && remainingItems.length === 0 && state.tray.length === 0) {
+        if (state.mode !== 'endless' && allBoxesCleared && remainingItems.length === 0 && state.tray.length === 0) {
             state.status = 'won';
             return state.status;
         }
@@ -615,7 +848,7 @@ const TidyHouseEngine = (() => {
         state.moves++;
 
         if (boxIndex >= 0) {
-            state.activeBoxes[boxIndex].collected++;
+            incrementBox(state.activeBoxes[boxIndex], item.categoryId);
             state.combo++;
             if (state.combo > (state.maxCombo || 0)) state.maxCombo = state.combo;
             const inFever = state.combo >= FEVER_COMBO_THRESHOLD;
@@ -623,7 +856,7 @@ const TidyHouseEngine = (() => {
             const pointsEarned = inFever ? basePoints * 2 : basePoints;
             state.score += pointsEarned;
             const unsealedItems = decrementSeals(state, 1);
-            const { completedBoxes, vacuumed, trayUnlocked } = resolveCompletedBoxesAndVacuum(state);
+            const { completedBoxes, vacuumed, trayUnlocked, waveSpawned } = resolveCompletedBoxesAndVacuum(state);
             const status = evaluateGameStatus(state);
             return {
                 ok: true,
@@ -637,6 +870,7 @@ const TidyHouseEngine = (() => {
                 vacuumed,
                 unsealedItems,
                 trayUnlocked,
+                waveSpawned,
                 status
             };
         }
@@ -665,6 +899,7 @@ const TidyHouseEngine = (() => {
             vacuumed: [],
             unsealedItems: [],
             trayUnlocked: false,
+            waveSpawned: null,
             status
         };
     }
@@ -724,7 +959,7 @@ const TidyHouseEngine = (() => {
         state.moves++;
 
         const rng = createRng(hashSeed(`shuffle:${state.seed}:${state.moves}:${state.shufflesLeft}`));
-        const activeIds = new Set(state.activeBoxes.filter(Boolean).map((b) => b.categoryId));
+        const activeIds = new Set(state.activeBoxes.filter(Boolean).flatMap(getBoxCategoryIds));
 
         // Sort so non-active items sit at the base and active-box items float cleanly to the top!
         const nonActive = visibleItems.filter((it) => !activeIds.has(it.categoryId) || it.sealed);
@@ -791,15 +1026,15 @@ const TidyHouseEngine = (() => {
         if (state.status !== 'playing') return null;
         const remaining = state.items.filter((it) => !it.removed && !it.hiddenInBagId);
 
-        // 1) Prefer an unblocked, unsealed item matching one of the 3 active boxes
+        // 1) Prefer an unblocked, unsealed item matching one of the 3 active boxes (including Combo Boxes)
         const boxPriority = state.activeBoxes
-            .map((b, idx) => (b ? { idx, categoryId: b.categoryId, remainingNeed: b.target - b.collected } : null))
+            .map((b, idx) => (b ? { idx, box: b, remainingNeed: b.target - b.collected } : null))
             .filter(Boolean)
             .sort((a, b) => a.remainingNeed - b.remainingNeed);
 
         for (const bp of boxPriority) {
             const match = remaining
-                .filter((it) => !it.sealed && it.categoryId === bp.categoryId && !isItemBlocked(state.items, it.uid))
+                .filter((it) => !it.sealed && boxAcceptsCategory(bp.box, it.categoryId) && !isItemBlocked(state.items, it.uid))
                 .sort((a, b) => b.zIndex - a.zIndex)[0];
             if (match) {
                 return {
@@ -812,7 +1047,7 @@ const TidyHouseEngine = (() => {
         }
 
         // 2) If an unopened Mystery Bag contains an active-box item, suggest unzipping it!
-        const activeIds = new Set(boxPriority.map((bp) => bp.categoryId));
+        const activeIds = new Set(boxPriority.flatMap((bp) => getBoxCategoryIds(bp.box)));
         for (const bg of (state.bags || [])) {
             if (bg.opened) continue;
             const containsMatch = bg.itemUids.some((uid) => {
@@ -830,7 +1065,7 @@ const TidyHouseEngine = (() => {
 
         // 3) If all active-box items are buried, highlight the topmost unblocked & unsealed blocker
         for (const bp of boxPriority) {
-            const buried = remaining.find((it) => !it.sealed && it.categoryId === bp.categoryId);
+            const buried = remaining.find((it) => !it.sealed && boxAcceptsCategory(bp.box, it.categoryId));
             if (!buried) continue;
             let current = buried;
             for (let depth = 0; depth < 8; depth++) {
@@ -872,13 +1107,19 @@ const TidyHouseEngine = (() => {
             .sort((a, b) => (a.box.target - a.box.collected) - (b.box.target - b.box.collected));
 
         for (const entry of sortedBoxes) {
-            const need = entry.box.target - entry.box.collected;
-            const matches = remaining
-                .filter((it) => it.categoryId === entry.box.categoryId)
-                .sort((a, b) => b.zIndex - a.zIndex);
-            for (const m of matches) {
-                if (candidates.length < maxPull && candidates.filter((c) => c.boxIndex === entry.idx).length < need) {
-                    candidates.push({ item: m, boxIndex: entry.idx });
+            const subTargets = entry.box.kind === 'combo' ? entry.box.pair : [entry.box];
+            for (const sub of subTargets) {
+                const need = sub.target - sub.collected;
+                if (need <= 0) continue;
+                const matches = remaining
+                    .filter((it) => it.categoryId === sub.categoryId && !candidates.some((c) => c.item.uid === it.uid))
+                    .sort((a, b) => b.zIndex - a.zIndex);
+                let takenForSub = 0;
+                for (const m of matches) {
+                    if (candidates.length < maxPull && takenForSub < need) {
+                        candidates.push({ item: m, boxIndex: entry.idx });
+                        takenForSub++;
+                    }
                 }
             }
         }
@@ -895,13 +1136,13 @@ const TidyHouseEngine = (() => {
             const realItem = state.items.find((it) => it.uid === c.item.uid);
             if (!realItem || realItem.removed) continue;
             realItem.removed = true;
-            state.activeBoxes[c.boxIndex].collected++;
+            incrementBox(state.activeBoxes[c.boxIndex], realItem.categoryId);
             state.score += 20;
             pulled.push({ item: { ...realItem }, boxIndex: c.boxIndex });
         }
 
         const unsealedItems = decrementSeals(state, pulled.length);
-        const { completedBoxes, vacuumed, trayUnlocked } = resolveCompletedBoxesAndVacuum(state);
+        const { completedBoxes, vacuumed, trayUnlocked, waveSpawned } = resolveCompletedBoxesAndVacuum(state);
         const status = evaluateGameStatus(state);
 
         return {
@@ -911,6 +1152,7 @@ const TidyHouseEngine = (() => {
             vacuumed,
             unsealedItems,
             trayUnlocked,
+            waveSpawned,
             status
         };
     }
@@ -1012,8 +1254,8 @@ const TidyHouseEngine = (() => {
 
     const ACHIEVEMENTS = [
         { id: 'first_clear', icon: '🧹', title: '初次大掃除', desc: '完成任意 1 間房間整理' },
-        { id: 'all_rooms', icon: '🏡', title: '全屋收納師', desc: '通關全部 8 間主題房間' },
-        { id: 'star_master', icon: '⭐', title: '滿星完美主義', desc: '累積獲得全部 24 顆整理星等' },
+        { id: 'all_rooms', icon: '🏡', title: '全屋收納師', desc: '通關全部 12 間主題房間' },
+        { id: 'star_master', icon: '⭐', title: '滿星完美主義', desc: '累積獲得全部 36 顆整理星等' },
         { id: 'combo_10', icon: '🔥', title: '十連順手王', desc: '單局達成 10 次以上連續收納' },
         { id: 'combo_15', icon: '⚡', title: '整理狂熱大師', desc: '單局達成 15 次以上連續收納' },
         { id: 'zero_tray', icon: '💎', title: '零暫存神手', desc: '完全不使用暫存槽完成整間房間' },
@@ -1097,6 +1339,42 @@ const TidyHouseEngine = (() => {
         return Math.min(100, Math.round((cleared / total) * 100));
     }
 
+    const LIGHTING_MODES = [
+        { id: 'day', icon: '☀️', label: '暖陽早晨' },
+        { id: 'sunset', icon: '🌇', label: '黃昏夕陽' },
+        { id: 'night', icon: '🌙', label: '星空夜燈' }
+    ];
+
+    const COZY_DECORATIONS = [
+        { id: 'deco_tree', emoji: '🎄', name: '迷你聖誕樹', unlockHint: '通關「客廳」解鎖', rule: { type: 'room', roomId: 'living_room' }, defaultX: 0.16, defaultY: 0.34 },
+        { id: 'deco_umbrella', emoji: '🏖️', name: '條紋遮陽傘', unlockHint: '通關「泳池」解鎖', rule: { type: 'room', roomId: 'poolside' }, defaultX: 0.84, defaultY: 0.32 },
+        { id: 'deco_pillow', emoji: '🛋️', name: '奶油懶骨頭', unlockHint: '通關「房間」解鎖', rule: { type: 'room', roomId: 'bedroom' }, defaultX: 0.50, defaultY: 0.42 },
+        { id: 'deco_basket', emoji: '🧺', name: '格紋野餐籃', unlockHint: '通關「野餐」解鎖', rule: { type: 'room', roomId: 'picnic' }, defaultX: 0.28, defaultY: 0.72 },
+        { id: 'deco_coffee', emoji: '☕', name: '精品咖啡吧', unlockHint: '通關「廚房」解鎖', rule: { type: 'room', roomId: 'kitchen' }, defaultX: 0.72, defaultY: 0.68 },
+        { id: 'deco_luckycat', emoji: '🐱', name: '開運招財貓', unlockHint: '通關「超商」解鎖', rule: { type: 'room', roomId: 'convenience' }, defaultX: 0.35, defaultY: 0.30 },
+        { id: 'deco_dino', emoji: '🦖', name: '積木小恐龍', unlockHint: '通關「遊戲間」解鎖', rule: { type: 'room', roomId: 'playroom' }, defaultX: 0.64, defaultY: 0.76 },
+        { id: 'deco_lantern', emoji: '🏮', name: '營地暖光燈', unlockHint: '通關「露營」解鎖', rule: { type: 'room', roomId: 'camping' }, defaultX: 0.66, defaultY: 0.28 },
+        { id: 'deco_bookshelf', emoji: '📚', name: '復古小書架', unlockHint: '通關「書店」解鎖', rule: { type: 'room', roomId: 'bookstore' }, defaultX: 0.22, defaultY: 0.54 },
+        { id: 'deco_flowers', emoji: '🌸', name: '玻璃花瓶組', unlockHint: '通關「花店」解鎖', rule: { type: 'room', roomId: 'florist' }, defaultX: 0.78, defaultY: 0.52 },
+        { id: 'deco_sushi', emoji: '🍣', name: '暖簾壽司盤', unlockHint: '通關「壽司吧」解鎖', rule: { type: 'room', roomId: 'sushi_bar' }, defaultX: 0.38, defaultY: 0.76 },
+        { id: 'deco_luggage', emoji: '🧳', name: '環遊行李箱', unlockHint: '通關「行李箱」解鎖', rule: { type: 'room', roomId: 'suitcase' }, defaultX: 0.84, defaultY: 0.76 },
+        { id: 'deco_trophy', emoji: '🏆', name: '黃金收納獎盃', unlockHint: '累積 12 顆星等解鎖', rule: { type: 'stars', min: 12 }, defaultX: 0.50, defaultY: 0.24 },
+        { id: 'deco_globe', emoji: '🔮', name: '星空許願球', unlockHint: '解鎖 3 項成就解鎖', rule: { type: 'achievements', min: 3 }, defaultX: 0.50, defaultY: 0.74 }
+    ];
+
+    function getUnlockedDecorations(progress) {
+        const cleared = new Set(Array.isArray(progress?.clearedRooms) ? progress.clearedRooms : []);
+        const totalStars = Object.values(progress?.roomStars || {}).reduce((s, n) => s + (Number(n) || 0), 0);
+        const achCount = Array.isArray(progress?.achievements) ? progress.achievements.length : 0;
+
+        return COZY_DECORATIONS.filter((d) => {
+            if (d.rule.type === 'room') return cleared.has(d.rule.roomId);
+            if (d.rule.type === 'stars') return totalStars >= d.rule.min;
+            if (d.rule.type === 'achievements') return achCount >= d.rule.min;
+            return false;
+        }).map((d) => d.id);
+    }
+
     return {
         TRAY_CAPACITY,
         TRAY_LOCK_UNLOCK_BOXES,
@@ -1108,10 +1386,19 @@ const TidyHouseEngine = (() => {
         ROOM_MAP,
         ROOM_MASCOTS,
         ACHIEVEMENTS,
+        LIGHTING_MODES,
+        COZY_DECORATIONS,
         getRoom,
         getTrayLimit,
+        getUnlockedDecorations,
+        makeComboBox,
+        getBoxCategoryIds,
+        boxAcceptsCategory,
+        getNextQueuedBox,
         createRng,
         createLevel,
+        createEndlessLevel,
+        spawnEndlessWave,
         getTaiwanDateKey,
         getPreviousDateKey,
         computeDailyStreak,
