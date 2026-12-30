@@ -1375,6 +1375,94 @@ const TidyHouseEngine = (() => {
         }).map((d) => d.id);
     }
 
+    function buildChallengeQuery({ roomId, seed, targetSec = 0, targetScore = 0 }) {
+        const room = getRoom(roomId);
+        const cleanSeed = (Number(seed) >>> 0) || 1;
+        const params = new URLSearchParams();
+        params.set('room', room.id);
+        params.set('seed', String(cleanSeed));
+        if (Number(targetSec) > 0) params.set('target', Number(targetSec).toFixed(1));
+        if (Number(targetScore) > 0) params.set('score', String(Math.round(Number(targetScore))));
+        return `?${params.toString()}`;
+    }
+
+    function parseChallengeQuery(searchString) {
+        if (!searchString || typeof searchString !== 'string') return null;
+        try {
+            const params = new URLSearchParams(searchString.startsWith('?') ? searchString : `?${searchString}`);
+            const roomId = params.get('room');
+            const seedRaw = params.get('seed');
+            if (!roomId || !ROOM_MAP.has(roomId) || !seedRaw) return null;
+            const seed = Number(seedRaw) >>> 0;
+            if (!seed) return null;
+            const targetSec = Math.max(0, Number(params.get('target')) || 0);
+            const targetScore = Math.max(0, Math.round(Number(params.get('score')) || 0));
+            return { roomId, seed, targetSec, targetScore };
+        } catch (_) {
+            return null;
+        }
+    }
+
+    function evaluateChallengeOutcome(challenge, elapsedSec, score) {
+        if (!challenge) return null;
+        const cleanSec = Math.max(0.1, Number(elapsedSec) || 0);
+        const cleanScore = Math.max(0, Number(score) || 0);
+        if (challenge.targetSec > 0) {
+            const diff = Number((challenge.targetSec - cleanSec).toFixed(1));
+            return {
+                won: cleanSec <= challenge.targetSec,
+                fasterBySec: diff,
+                scoreDiff: cleanScore - (challenge.targetScore || 0)
+            };
+        }
+        return {
+            won: cleanScore >= (challenge.targetScore || 0),
+            fasterBySec: 0,
+            scoreDiff: cleanScore - (challenge.targetScore || 0)
+        };
+    }
+
+    function getRecentDailyCalendar(dailyRecords = {}, todayKey = getTaiwanDateKey(), days = 7) {
+        const result = [];
+        let cursor = String(todayKey || getTaiwanDateKey());
+        for (let i = 0; i < days; i++) {
+            const rec = dailyRecords && dailyRecords[cursor] ? dailyRecords[cursor] : null;
+            const parts = cursor.split('-');
+            const shortLabel = parts.length === 3 ? `${Number(parts[1])}/${Number(parts[2])}` : cursor;
+            result.unshift({
+                dateKey: cursor,
+                shortLabel,
+                cleared: Boolean(rec),
+                bestSec: rec ? rec.bestSec : null
+            });
+            cursor = getPreviousDateKey(cursor);
+        }
+        return result;
+    }
+
+    function computeCareerStats(progress = {}, todayKey = getTaiwanDateKey()) {
+        const st = progress.stats || {};
+        const clearedRoomCount = Array.isArray(progress.clearedRooms) ? progress.clearedRooms.length : 0;
+        const totalStars = Object.values(progress.roomStars || {}).reduce((s, n) => s + (Number(n) || 0), 0);
+        const dailyStreak = computeDailyStreak(progress.dailyRecords || {}, todayKey);
+        const dailyClearedCount = Object.keys(progress.dailyRecords || {}).length;
+        return {
+            itemsCleared: Math.max(0, Number(st.itemsCleared) || 0),
+            boxesCleared: Math.max(0, Number(st.boxesCleared) || 0),
+            runsWon: Math.max(0, Number(st.runsWon) || 0),
+            bestCombo: Math.max(0, Number(st.bestCombo) || 0),
+            fastestSec: Number(st.fastestSec) > 0 ? Number(st.fastestSec) : null,
+            endlessBestBoxes: Math.max(0, Number(progress.endlessBestBoxes) || 0),
+            timedBestScore: Math.max(0, Number(progress.timedBestScore) || 0),
+            clearedRoomCount,
+            totalRooms: ROOMS.length,
+            totalStars,
+            maxStars: ROOMS.length * 3,
+            dailyStreak,
+            dailyClearedCount
+        };
+    }
+
     return {
         TRAY_CAPACITY,
         TRAY_LOCK_UNLOCK_BOXES,
@@ -1391,6 +1479,11 @@ const TidyHouseEngine = (() => {
         getRoom,
         getTrayLimit,
         getUnlockedDecorations,
+        buildChallengeQuery,
+        parseChallengeQuery,
+        evaluateChallengeOutcome,
+        getRecentDailyCalendar,
+        computeCareerStats,
         makeComboBox,
         getBoxCategoryIds,
         boxAcceptsCategory,

@@ -188,6 +188,9 @@
         const dailyBanner = document.getElementById('dailyBanner');
         const dailyBannerTitle = document.getElementById('dailyBannerTitle');
         const dailyBannerBest = document.getElementById('dailyBannerBest');
+        const challengeBanner = document.getElementById('challengeBanner');
+        const challengeBannerText = document.getElementById('challengeBannerText');
+        const exitChallengeBtn = document.getElementById('exitChallengeBtn');
         const roomTabsWrap = document.getElementById('roomTabsWrap');
         const tidyStatusMsg = document.getElementById('tidyStatusMsg');
         const achieveBtn = document.getElementById('achieveBtn');
@@ -215,6 +218,7 @@
         const compareDivider = document.getElementById('compareDivider');
         const compareSlider = document.getElementById('compareSlider');
         const nextRoomBtn = document.getElementById('nextRoomBtn');
+        const shareChallengeBtn = document.getElementById('shareChallengeBtn');
         const shareWinBtn = document.getElementById('shareWinBtn');
         const failModal = document.getElementById('failModal');
         const failTitle = document.getElementById('failTitle');
@@ -225,14 +229,20 @@
         const achieveModal = document.getElementById('achieveModal');
         const tabAchieveBtn = document.getElementById('tabAchieveBtn');
         const tabCozyBtn = document.getElementById('tabCozyBtn');
+        const tabStatsBtn = document.getElementById('tabStatsBtn');
         const achievePanel = document.getElementById('achievePanel');
         const cozyHomePanel = document.getElementById('cozyHomePanel');
+        const statsPanel = document.getElementById('statsPanel');
         const achieveProgress = document.getElementById('achieveProgress');
         const achieveList = document.getElementById('achieveList');
         const cozyProgress = document.getElementById('cozyProgress');
         const cozyRoomStage = document.getElementById('cozyRoomStage');
         const cozyHint = document.getElementById('cozyHint');
         const cozyDecorList = document.getElementById('cozyDecorList');
+        const statsStreakPill = document.getElementById('statsStreakPill');
+        const statsGrid = document.getElementById('statsGrid');
+        const dailyCalendarRow = document.getElementById('dailyCalendarRow');
+        const copyStatsBtn = document.getElementById('copyStatsBtn');
         const achieveCloseBtn = document.getElementById('achieveCloseBtn');
         const lightingToggleBtn = document.getElementById('lightingToggleBtn');
         const modeTabs = Array.from(document.querySelectorAll('.tidy-mode-tab'));
@@ -262,6 +272,7 @@
 
         const VALID_MODES = new Set(['free', 'daily', 'timed', 'endless']);
         const VALID_LIGHTINGS = new Set(['day', 'sunset', 'night']);
+        const savedStats = (saved && typeof saved.stats === 'object' && saved.stats) ? saved.stats : {};
         const progress = {
             mode: VALID_MODES.has(saved?.mode) ? saved.mode : 'free',
             lighting: VALID_LIGHTINGS.has(saved?.lighting) ? saved.lighting : 'day',
@@ -275,9 +286,17 @@
             achievements: Array.isArray(saved?.achievements) ? saved.achievements : [],
             mascotsFound: Array.isArray(saved?.mascotsFound) ? saved.mascotsFound : [],
             cozyHome: Array.isArray(saved?.cozyHome) ? saved.cozyHome : [],
+            stats: {
+                itemsCleared: Math.max(0, Number(savedStats.itemsCleared) || 0),
+                boxesCleared: Math.max(0, Number(savedStats.boxesCleared) || 0),
+                runsWon: Math.max(0, Number(savedStats.runsWon) || 0),
+                bestCombo: Math.max(0, Number(savedStats.bestCombo) || 0),
+                fastestSec: Number(savedStats.fastestSec) > 0 ? Number(savedStats.fastestSec) : 0
+            },
             ambientOn: Boolean(saved?.ambientOn),
             round: Math.max(1, Number(saved?.round) || 1)
         };
+        let activeChallenge = null;
 
         let state = null;
         let stageW = 500;
@@ -587,19 +606,53 @@
         }
 
         function switchAchieveTab(tabName) {
-            const isCozy = tabName === 'cozy';
+            const tab = tabName === 'cozy' ? 'cozy' : (tabName === 'stats' ? 'stats' : 'achieve');
             if (tabAchieveBtn) {
-                tabAchieveBtn.classList.toggle('active', !isCozy);
-                tabAchieveBtn.setAttribute('aria-selected', String(!isCozy));
+                tabAchieveBtn.classList.toggle('active', tab === 'achieve');
+                tabAchieveBtn.setAttribute('aria-selected', String(tab === 'achieve'));
             }
             if (tabCozyBtn) {
-                tabCozyBtn.classList.toggle('active', isCozy);
-                tabCozyBtn.setAttribute('aria-selected', String(isCozy));
+                tabCozyBtn.classList.toggle('active', tab === 'cozy');
+                tabCozyBtn.setAttribute('aria-selected', String(tab === 'cozy'));
             }
-            if (achievePanel) achievePanel.hidden = isCozy;
-            if (cozyHomePanel) cozyHomePanel.hidden = !isCozy;
-            if (isCozy) renderCozyHome();
+            if (tabStatsBtn) {
+                tabStatsBtn.classList.toggle('active', tab === 'stats');
+                tabStatsBtn.setAttribute('aria-selected', String(tab === 'stats'));
+            }
+            if (achievePanel) achievePanel.hidden = tab !== 'achieve';
+            if (cozyHomePanel) cozyHomePanel.hidden = tab !== 'cozy';
+            if (statsPanel) statsPanel.hidden = tab !== 'stats';
+            if (tab === 'cozy') renderCozyHome();
+            else if (tab === 'stats') renderStatsPanel();
             else renderAchievementsModal();
+        }
+
+        function renderStatsPanel() {
+            if (!statsGrid || !dailyCalendarRow) return;
+            const st = TidyHouseEngine.computeCareerStats(progress);
+            if (statsStreakPill) statsStreakPill.textContent = `🔥 ${st.dailyStreak} 天連勝`;
+            const cards = [
+                { label: '🧹 累積收納物品', value: `${st.itemsCleared.toLocaleString()} 件` },
+                { label: '📦 累積收滿箱數', value: `${st.boxesCleared.toLocaleString()} 箱` },
+                { label: '🏡 通關房間 / 星等', value: `${st.clearedRoomCount}/${st.totalRooms}・⭐${st.totalStars}` },
+                { label: '🔥 歷史最高連擊', value: `×${st.bestCombo}` },
+                { label: '⏱️ 最速通關紀錄', value: st.fastestSec ? TidyHouseEngine.formatDurationLabel(st.fastestSec) : '尚無紀錄' },
+                { label: '♾️ 無盡 / 限時紀錄', value: `${st.endlessBestBoxes}箱 / ${st.timedBestScore}分` }
+            ];
+            statsGrid.innerHTML = cards.map((c) => `
+                <div class="stat-card">
+                    <div class="stat-card-label">${c.label}</div>
+                    <div class="stat-card-value">${c.value}</div>
+                </div>
+            `).join('');
+
+            const cal = TidyHouseEngine.getRecentDailyCalendar(progress.dailyRecords, TidyHouseEngine.getTaiwanDateKey(), 7);
+            dailyCalendarRow.innerHTML = cal.map((d) => `
+                <div class="daily-cal-cell${d.cleared ? ' is-cleared' : ''}" title="${d.dateKey}${d.cleared ? `：最佳 ${TidyHouseEngine.formatDurationLabel(d.bestSec)}` : '：未打卡'}">
+                    <span>${d.shortLabel}</span>
+                    <span>${d.cleared ? '✅' : '·'}</span>
+                </div>
+            `).join('');
         }
 
         function renderCozyHome() {
@@ -816,13 +869,16 @@
 
         function updateTimerBadge() {
             if (!timerBadge) return;
-            if (progress.mode === 'free') {
+            if (progress.mode === 'free' && !activeChallenge) {
                 timerBadge.hidden = true;
                 timerBadge.classList.remove('is-urgent');
                 return;
             }
             timerBadge.hidden = false;
-            if (progress.mode === 'timed') {
+            if (activeChallenge) {
+                timerBadge.textContent = `⚔️ ${TidyHouseEngine.formatClock(elapsedSec)}`;
+                timerBadge.classList.remove('is-urgent');
+            } else if (progress.mode === 'timed') {
                 timerBadge.textContent = `⚡ ${TidyHouseEngine.formatClock(timeLeftSec)}`;
                 timerBadge.classList.toggle('is-urgent', timeLeftSec <= 10 && state && state.status === 'playing');
             } else if (progress.mode === 'endless') {
@@ -857,7 +913,7 @@
             updateTimerBadge();
             updateLightingUI();
             if (starsBadge) {
-                starsBadge.hidden = progress.mode !== 'free';
+                starsBadge.hidden = progress.mode !== 'free' || Boolean(activeChallenge);
                 starsBadge.textContent = `⭐ ${getTotalStars()}/${TidyHouseEngine.ROOMS.length * 3}`;
             }
             if (queueBadge) {
@@ -892,13 +948,13 @@
             }
 
             for (const mtab of modeTabs) {
-                const active = mtab.dataset.mode === progress.mode;
+                const active = !activeChallenge && mtab.dataset.mode === progress.mode;
                 mtab.classList.toggle('active', active);
                 mtab.setAttribute('aria-pressed', String(active));
             }
 
-            const isDaily = progress.mode === 'daily';
-            if (roomTabsWrap) roomTabsWrap.hidden = isDaily;
+            const isDaily = !activeChallenge && progress.mode === 'daily';
+            if (roomTabsWrap) roomTabsWrap.hidden = isDaily || Boolean(activeChallenge);
             if (dailyBanner) {
                 dailyBanner.hidden = !isDaily;
                 if (isDaily) {
@@ -914,6 +970,16 @@
                             ? `${streakText}🏆 最佳 ${TidyHouseEngine.formatDurationLabel(rec.bestSec)}`
                             : `${streakText}今日尚未通關`;
                     }
+                }
+            }
+            if (challengeBanner) {
+                challengeBanner.hidden = !activeChallenge;
+                if (activeChallenge && challengeBannerText) {
+                    const cRoom = TidyHouseEngine.getRoom(activeChallenge.roomId);
+                    const targetParts = [];
+                    if (activeChallenge.targetSec > 0) targetParts.push(`目標 ${TidyHouseEngine.formatDurationLabel(activeChallenge.targetSec)}`);
+                    if (activeChallenge.targetScore > 0) targetParts.push(`${activeChallenge.targetScore} 分`);
+                    challengeBannerText.textContent = `⚔️ 好友PK：${cRoom.icon} ${cRoom.name}${targetParts.length ? `｜${targetParts.join(' / ')}` : ''}`;
                 }
             }
 
@@ -979,8 +1045,24 @@
             }
             progress.roomStars[room.id] = Math.max(Number(progress.roomStars[room.id]) || 0, starCount);
 
+            // Lifetime career stats
+            const cleanSec = Math.max(0.1, Number(elapsedSec.toFixed(1)));
+            progress.stats.runsWon = (progress.stats.runsWon || 0) + 1;
+            progress.stats.bestCombo = Math.max(progress.stats.bestCombo || 0, state.maxCombo || 0);
+            if (!progress.stats.fastestSec || cleanSec < progress.stats.fastestSec) {
+                progress.stats.fastestSec = cleanSec;
+            }
+
             let extraScoreNote = '';
-            if (progress.mode === 'timed') {
+            let pkOutcome = null;
+            if (activeChallenge) {
+                pkOutcome = TidyHouseEngine.evaluateChallengeOutcome(activeChallenge, cleanSec, state.score);
+                extraScoreNote = pkOutcome && activeChallenge.targetSec > 0
+                    ? (pkOutcome.won
+                        ? `・⚔️ PK 獲勝（快 ${Math.abs(pkOutcome.fasterBySec).toFixed(1)} 秒）`
+                        : `・⚔️ 差 ${Math.abs(pkOutcome.fasterBySec).toFixed(1)} 秒追平好友`)
+                    : `・耗時 ${TidyHouseEngine.formatDurationLabel(cleanSec)}`;
+            } else if (progress.mode === 'timed') {
                 const timeBonus = Math.round(timeLeftSec) * 10;
                 state.score += timeBonus;
                 if (state.score > progress.timedBestScore) progress.timedBestScore = state.score;
@@ -988,12 +1070,13 @@
             } else if (progress.mode === 'daily') {
                 const key = state.dateKey || TidyHouseEngine.getTaiwanDateKey();
                 const prev = progress.dailyRecords[key];
-                const cleanSec = Math.max(0.1, Number(elapsedSec.toFixed(1)));
                 progress.dailyRecords[key] = {
                     bestSec: prev ? Math.min(prev.bestSec, cleanSec) : cleanSec,
                     bestScore: prev ? Math.max(prev.bestScore, state.score) : state.score,
                     stars: prev ? Math.max(prev.stars, starCount) : starCount
                 };
+                extraScoreNote = `・耗時 ${TidyHouseEngine.formatDurationLabel(cleanSec)}`;
+            } else {
                 extraScoreNote = `・耗時 ${TidyHouseEngine.formatDurationLabel(cleanSec)}`;
             }
             checkAndAwardAchievements({
@@ -1009,17 +1092,23 @@
             const stars = computeStarRating();
             if (winStars) winStars.textContent = stars;
             if (winTitle) {
-                winTitle.textContent = progress.mode === 'daily'
-                    ? `📅 每日挑戰通關！`
-                    : progress.mode === 'timed'
-                        ? `⚡ 限時快手通關！`
-                        : `${room.icon} ${room.name}整理完成！`;
+                winTitle.textContent = activeChallenge
+                    ? (pkOutcome && pkOutcome.won ? '⚔️ 好友 PK 挑戰成功！' : '⚔️ 好友 PK 完成！')
+                    : progress.mode === 'daily'
+                        ? `📅 每日挑戰通關！`
+                        : progress.mode === 'timed'
+                            ? `⚡ 限時快手通關！`
+                            : `${room.icon} ${room.name}整理完成！`;
             }
             if (winStats) {
                 winStats.textContent = `${state.moves} 步・連擊 ×${state.maxCombo || 0}・${state.score} 分${extraScoreNote}`;
             }
             if (nextRoomBtn) {
-                nextRoomBtn.textContent = progress.mode === 'daily' ? '🔄 再挑戰刷新秒數' : '✨ 整理下一間房間';
+                nextRoomBtn.textContent = activeChallenge
+                    ? '🔄 再挑戰一次同種子'
+                    : progress.mode === 'daily'
+                        ? '🔄 再挑戰刷新秒數'
+                        : '✨ 整理下一間房間';
             }
 
             if (compareWrap && compareBeforeImg && compareAfterImg && beforeSnapshotUrl && afterSnapshotUrl) {
@@ -1090,9 +1179,14 @@
 
         function loadRoom(roomId, roundOverride = null, modeOverride = null) {
             if (modeOverride && VALID_MODES.has(modeOverride)) {
+                activeChallenge = null;
                 progress.mode = modeOverride;
             }
-            if (progress.mode === 'daily') {
+            if (activeChallenge) {
+                progress.roomId = activeChallenge.roomId;
+                state = TidyHouseEngine.createLevel(activeChallenge.roomId, { seed: activeChallenge.seed });
+                state.mode = 'challenge';
+            } else if (progress.mode === 'daily') {
                 state = TidyHouseEngine.createDailyLevel(TidyHouseEngine.getTaiwanDateKey());
                 progress.roomId = state.roomId;
             } else if (progress.mode === 'endless') {
@@ -1135,7 +1229,10 @@
             audio.setAmbient(progress.ambientOn, progress.roomId);
             updateHUD();
             const room = TidyHouseEngine.getRoom(progress.roomId);
-            if (progress.mode === 'daily') {
+            if (activeChallenge) {
+                const targetNote = activeChallenge.targetSec > 0 ? `目標 ${TidyHouseEngine.formatDurationLabel(activeChallenge.targetSec)}` : '同局種子對決';
+                setStatus(`⚔️ 好友種子 PK（${room.icon} ${room.name}・${targetNote}）｜點擊任一物品開始計時！`);
+            } else if (progress.mode === 'daily') {
                 setStatus(`📅 每日整理挑戰（${state.dateKey}）｜點擊任一物品開始計時，拼最快通關！`);
             } else if (progress.mode === 'timed') {
                 setStatus(`⚡ 限時快手模式（90 秒）｜每收滿 1 箱額外 +${TidyHouseEngine.TIME_ATTACK_BOX_BONUS_SEC} 秒，點擊物品開始倒數！`);
@@ -1153,7 +1250,7 @@
         }
 
         function ensureTimerStarted() {
-            if (!timerRunning && (progress.mode === 'daily' || progress.mode === 'timed') && state && state.status === 'playing') {
+            if (!timerRunning && state && state.status === 'playing') {
                 timerRunning = true;
                 updateTimerBadge();
             }
@@ -1274,6 +1371,13 @@
             const { sx: itemPx, sy: itemPy } = worldToScreen(result.item.x * stageW, result.item.y * stageH);
 
             if (result.action === 'to_box') {
+                progress.stats.itemsCleared = (progress.stats.itemsCleared || 0) + 1 + (result.vacuumed?.length || 0);
+                if (result.completedBoxes.length > 0) {
+                    progress.stats.boxesCleared = (progress.stats.boxesCleared || 0) + result.completedBoxes.length;
+                }
+                if ((state.combo || 0) > (progress.stats.bestCombo || 0)) {
+                    progress.stats.bestCombo = state.combo;
+                }
                 spawnFlyAnimation(result.item, 'box', result.boxIndex);
                 spawnSparkles(itemPx, itemPy, result.inFever ? '#f97316' : '#34d399', result.inFever ? 16 : 11);
                 if (result.feverTriggered) {
@@ -1536,6 +1640,39 @@
             tabCozyBtn.addEventListener('click', () => switchAchieveTab('cozy'));
         }
 
+        if (tabStatsBtn) {
+            tabStatsBtn.addEventListener('click', () => switchAchieveTab('stats'));
+        }
+
+        if (copyStatsBtn) {
+            copyStatsBtn.addEventListener('click', () => {
+                const st = TidyHouseEngine.computeCareerStats(progress);
+                const fastest = st.fastestSec ? TidyHouseEngine.formatDurationLabel(st.fastestSec) : '尚無';
+                const report = `🧹 安姆工具箱《尋物收納屋》整理師生涯報告\n🏡 通關房間：${st.clearedRoomCount}/${st.totalRooms}（⭐ ${st.totalStars}/${st.maxStars}）\n📦 累積收納：${st.itemsCleared} 件 / ${st.boxesCleared} 箱\n🔥 最高連擊：×${st.bestCombo}｜最速通關：${fastest}\n📅 每日連勝：${st.dailyStreak} 天｜♾️ 無盡最高：${st.endlessBestBoxes} 箱`;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(report).then(() => {
+                        setStatus('📋 已複製整理師生涯報告！', 'success');
+                    }).catch(() => setStatus(report, 'success'));
+                } else {
+                    setStatus(report, 'success');
+                }
+            });
+        }
+
+        if (exitChallengeBtn) {
+            exitChallengeBtn.addEventListener('click', () => {
+                activeChallenge = null;
+                try {
+                    if (window.history && window.history.replaceState) {
+                        window.history.replaceState({}, '', window.location.pathname);
+                    }
+                } catch (_) {
+                    // ignore history errors
+                }
+                loadRoom(progress.roomId, 1, 'free');
+            });
+        }
+
         if (cozyRoomStage) {
             cozyRoomStage.addEventListener('click', (ev) => {
                 if (!selectedCozyDecorId) return;
@@ -1601,6 +1738,10 @@
             const res = TidyHouseEngine.useMagnet(state, 3);
             if (!res.ok) return;
             ensureTimerStarted();
+            progress.stats.itemsCleared = (progress.stats.itemsCleared || 0) + res.pulled.length + (res.vacuumed?.length || 0);
+            if (res.completedBoxes.length > 0) {
+                progress.stats.boxesCleared = (progress.stats.boxesCleared || 0) + res.completedBoxes.length;
+            }
             activeHintUid = null;
             activeHintBagId = null;
             warnBlockerUids.clear();
@@ -1667,6 +1808,10 @@
         if (nextRoomBtn) {
             nextRoomBtn.addEventListener('click', () => {
                 audio.unlock();
+                if (activeChallenge) {
+                    loadRoom(activeChallenge.roomId, 1);
+                    return;
+                }
                 if (progress.mode === 'daily') {
                     loadRoom(progress.roomId, 1, 'daily');
                     return;
@@ -1674,6 +1819,29 @@
                 const idx = TidyHouseEngine.ROOMS.findIndex((r) => r.id === progress.roomId);
                 const nextRoom = TidyHouseEngine.ROOMS[(idx + 1) % TidyHouseEngine.ROOMS.length];
                 loadRoom(nextRoom.id, 1);
+            });
+        }
+
+        if (shareChallengeBtn) {
+            shareChallengeBtn.addEventListener('click', () => {
+                if (!state) return;
+                const room = TidyHouseEngine.getRoom(progress.roomId);
+                const cleanSec = Math.max(0.1, Number(elapsedSec.toFixed(1)));
+                const query = TidyHouseEngine.buildChallengeQuery({
+                    roomId: state.roomId,
+                    seed: state.seed,
+                    targetSec: cleanSec,
+                    targetScore: state.score
+                });
+                const baseUrl = `${window.location.origin}${window.location.pathname}`;
+                const shareText = `⚔️ 我在《尋物收納屋》用 ${TidyHouseEngine.formatDurationLabel(cleanSec)}（${state.score} 分）清空了「${room.icon} ${room.name}」！敢來挑戰完全一樣的房間擺放嗎？\n${baseUrl}${query}`;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(shareText).then(() => {
+                        setStatus('⚔️ 已複製好友 PK 挑戰連結，快貼到 LINE 下戰帖！', 'success');
+                    }).catch(() => setStatus(shareText, 'success'));
+                } else {
+                    setStatus(shareText, 'success');
+                }
             });
         }
 
@@ -1722,7 +1890,7 @@
 
             if (state && state.status === 'playing' && timerRunning) {
                 elapsedSec += dt / 1000;
-                if (progress.mode === 'timed') {
+                if (!activeChallenge && progress.mode === 'timed') {
                     timeLeftSec = Math.max(0, timeLeftSec - dt / 1000);
                     const wholeLeft = Math.ceil(timeLeftSec);
                     if (wholeLeft <= 10 && wholeLeft > 0 && wholeLeft < lastUrgentTickSec) {
@@ -1737,7 +1905,7 @@
                         state.status = 'lost';
                         showFailOverlay(true);
                     }
-                } else if (progress.mode === 'daily') {
+                } else if (activeChallenge || progress.mode === 'daily') {
                     const wholeElapsed = Math.floor(elapsedSec);
                     if (wholeElapsed !== lastDisplayedSec) {
                         lastDisplayedSec = wholeElapsed;
@@ -1961,7 +2129,15 @@
         }
 
         window.addEventListener('resize', resizeCanvas);
-        loadRoom(progress.roomId);
+        const urlChallenge = typeof window !== 'undefined'
+            ? TidyHouseEngine.parseChallengeQuery(window.location.search)
+            : null;
+        if (urlChallenge) {
+            activeChallenge = urlChallenge;
+            loadRoom(urlChallenge.roomId, 1);
+        } else {
+            loadRoom(progress.roomId);
+        }
         requestAnimationFrame(renderLoop);
     }
 

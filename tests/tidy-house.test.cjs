@@ -412,6 +412,60 @@ test('TidyHouse v1.7+v1.8 provides 3 lighting modes, 12 rooms, and 14 Cozy Home 
     assert.equal(mid.includes('deco_umbrella'), false);
 });
 
+test('TidyHouse v2.0 supports Friend Seed PK query links, outcome evaluation, 7-day calendar, and career stats', () => {
+    // 1) Round-trip challenge query building & parsing
+    const query = Engine.buildChallengeQuery({
+        roomId: 'sushi_bar',
+        seed: 987654,
+        targetSec: 42.5,
+        targetScore: 1580
+    });
+    const parsed = Engine.parseChallengeQuery(query);
+    assert.deepEqual(parsed, {
+        roomId: 'sushi_bar',
+        seed: 987654,
+        targetSec: 42.5,
+        targetScore: 1580
+    });
+    assert.equal(Engine.parseChallengeQuery('?room=nonexistent&seed=123'), null);
+
+    // 2) PK outcome comparison
+    const winRes = Engine.evaluateChallengeOutcome(parsed, 39.2, 1620);
+    assert.equal(winRes.won, true);
+    assert.equal(winRes.fasterBySec, 3.3);
+    const loseRes = Engine.evaluateChallengeOutcome(parsed, 46.0, 1500);
+    assert.equal(loseRes.won, false);
+    assert.equal(loseRes.fasterBySec, -3.5);
+
+    // 3) 7-day daily calendar & career stats
+    const records = {
+        '2026-12-28': { bestSec: 52.4, bestScore: 1300, stars: 3 },
+        '2026-12-29': { bestSec: 45.1, bestScore: 1420, stars: 3 }
+    };
+    const cal = Engine.getRecentDailyCalendar(records, '2026-12-29', 7);
+    assert.equal(cal.length, 7);
+    assert.equal(cal[6].dateKey, '2026-12-29');
+    assert.equal(cal[6].cleared, true);
+    assert.equal(cal[5].cleared, true);
+    assert.equal(cal[4].cleared, false);
+
+    const stats = Engine.computeCareerStats({
+        clearedRooms: ['living_room', 'sushi_bar'],
+        roomStars: { living_room: 3, sushi_bar: 2 },
+        dailyRecords: records,
+        endlessBestBoxes: 14,
+        timedBestScore: 1750,
+        stats: { itemsCleared: 210, boxesCleared: 36, runsWon: 6, bestCombo: 14, fastestSec: 38.4 }
+    }, '2026-12-29');
+    assert.equal(stats.itemsCleared, 210);
+    assert.equal(stats.boxesCleared, 36);
+    assert.equal(stats.totalStars, 5);
+    assert.equal(stats.maxStars, 36);
+    assert.equal(stats.dailyStreak, 2);
+    assert.equal(stats.endlessBestBoxes, 14);
+});
+
+
 
 
 

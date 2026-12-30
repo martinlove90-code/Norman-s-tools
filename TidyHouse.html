@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>尋物收納屋 Tidy House・安姆工具箱</title>
     <link rel="stylesheet" href="theme.css">
-    <link rel="stylesheet" href="tidy-house.css?v=11">
+    <link rel="stylesheet" href="tidy-house.css?v=12">
     <meta name="theme-color" content="#0f172a">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -26,7 +26,7 @@
                     <span id="starsBadge" class="stars-badge" title="累積星等">⭐ 0/36</span>
                     <span id="queueBadge" class="queue-badge" title="已完成收納箱">📦 0/6</span>
                     <span id="cleanBadge" class="clean-badge">✨ 0%</span>
-                    <button type="button" id="achieveBtn" class="tidy-icon-btn" aria-label="查看整理師成就與我的小屋" title="成就與我的小屋">🏆</button>
+                    <button type="button" id="achieveBtn" class="tidy-icon-btn" aria-label="查看成就、小屋與統計" title="成就 / 小屋 / 統計">🏆</button>
                     <button type="button" id="ambientToggleBtn" class="tidy-icon-btn" aria-pressed="false" aria-label="切換療癒環境音" title="房間環境音">🎵</button>
                     <button type="button" id="soundToggleBtn" class="tidy-icon-btn" aria-pressed="true" aria-label="切換遊戲音效" title="切換音效">🔊</button>
                 </div>
@@ -42,6 +42,11 @@
             <div id="dailyBanner" class="daily-banner" hidden>
                 <span id="dailyBannerTitle" class="daily-banner-title">📅 今日挑戰</span>
                 <span id="dailyBannerBest" class="daily-banner-best">尚未通關</span>
+            </div>
+
+            <div id="challengeBanner" class="challenge-banner" hidden>
+                <span id="challengeBannerText" class="challenge-banner-text">⚔️ 好友同局種子 PK</span>
+                <button type="button" id="exitChallengeBtn" class="challenge-exit-btn">✕ 退出PK</button>
             </div>
 
             <div id="roomTabsWrap" class="tidy-room-tabs" role="group" aria-label="選擇房間場景">
@@ -109,7 +114,8 @@
                         </div>
                         <div class="modal-actions">
                             <button type="button" id="nextRoomBtn">✨ 整理下一間房間</button>
-                            <button type="button" id="shareWinBtn" class="btn-update">📋 複製整理戰績</button>
+                            <button type="button" id="shareChallengeBtn" class="btn-update">⚔️ 複製好友 PK 連結</button>
+                            <button type="button" id="shareWinBtn" class="btn-secondary">📋 複製整理戰績</button>
                         </div>
                     </div>
                 </div>
@@ -130,8 +136,9 @@
                 <div id="achieveModal" class="tidy-modal" hidden>
                     <div class="tidy-modal-card tidy-modal-achieve" role="dialog" aria-modal="true" aria-labelledby="achieveTitle">
                         <div class="modal-tabs" role="tablist">
-                            <button type="button" id="tabAchieveBtn" class="modal-tab active" role="tab" aria-selected="true">🏆 成就徽章</button>
-                            <button type="button" id="tabCozyBtn" class="modal-tab" role="tab" aria-selected="false">🏡 我的小屋</button>
+                            <button type="button" id="tabAchieveBtn" class="modal-tab active" role="tab" aria-selected="true">🏆 成就</button>
+                            <button type="button" id="tabCozyBtn" class="modal-tab" role="tab" aria-selected="false">🏡 小屋</button>
+                            <button type="button" id="tabStatsBtn" class="modal-tab" role="tab" aria-selected="false">📊 統計</button>
                         </div>
                         <div id="achievePanel">
                             <div class="achieve-header">
@@ -148,6 +155,18 @@
                             <div id="cozyRoomStage" class="cozy-room-stage" data-lighting="day" aria-label="我的乾淨小屋佈置舞台"></div>
                             <p id="cozyHint" class="cozy-hint">點選已解鎖擺飾即可放進小屋；點選擺飾後再點舞台可自由移動位置。</p>
                             <div id="cozyDecorList" class="cozy-decor-grid"></div>
+                        </div>
+                        <div id="statsPanel" hidden>
+                            <div class="achieve-header">
+                                <h2 class="cozy-title">📊 整理師生涯報告</h2>
+                                <span id="statsStreakPill" class="achieve-progress">🔥 0 天連勝</span>
+                            </div>
+                            <div id="statsGrid" class="stats-grid"></div>
+                            <div class="daily-cal-section">
+                                <div class="daily-cal-title">📅 近 7 日每日挑戰打卡</div>
+                                <div id="dailyCalendarRow" class="daily-calendar-row"></div>
+                            </div>
+                            <button type="button" id="copyStatsBtn" class="btn-update">📋 複製個人生涯報告</button>
                         </div>
                         <div class="modal-actions">
                             <button type="button" id="achieveCloseBtn" class="btn-secondary">返回整理</button>
@@ -187,9 +206,9 @@
     </main>
 
     <script src="storage.js"></script>
-    <script src="tidy-house-engine.js?v=9"></script>
+    <script src="tidy-house-engine.js?v=10"></script>
     <script src="tidy-house-art.js?v=9"></script>
-    <script src="tidy-house-ui.js?v=9"></script>
+    <script src="tidy-house-ui.js?v=10"></script>
     <script src="pwa-register.js?v=1" defer></script>
 </body>
 </html>
