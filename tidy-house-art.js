@@ -3,9 +3,10 @@ const TidyHouseArt = (() => {
     const iconCache = new Map();
     const backdropCache = { key: '', canvas: null };
 
-    const ASSET_VERSION = '1';
+    const ASSET_VERSION = '2';
     const RASTER_ROOMS = new Set([
-        'living_room', 'poolside', 'bedroom', 'picnic', 'kitchen', 'convenience', 'playroom'
+        'living_room', 'poolside', 'bedroom', 'picnic', 'kitchen', 'convenience',
+        'playroom', 'camping', 'bookstore', 'florist', 'sushi_bar', 'suitcase'
     ]);
     const RASTER_ITEMS = new Set([
         'snow_globe', 'stocking', 'gift_box', 'teddy', 'mug', 'yarn',
@@ -14,6 +15,12 @@ const TidyHouseArt = (() => {
         'bento', 'chips', 'tableware', 'thermos', 'fruit_slice', 'jacket', 'juice',
         'frying_pan', 'spice_jar', 'toaster', 'veggie', 'cupcake', 'teapot', 'bowl',
         'onigiri', 'ramen_cup', 'popsicle', 'milk_carton', 'soda_can', 'donut', 'candy',
+        'blocks', 'toy_train', 'dino', 'gamepad', 'crayon', 'rubber_duck', 'storybook',
+        'lantern', 'sleeping_bag', 'campfire_log', 'coffee_pot', 'skewer', 'compass', 'backpack',
+        'fountain_pen', 'hardcover', 'globe', 'magnifier', 'stamp', 'ink_bottle', 'bookmark',
+        'potted_plant', 'watering_can', 'bouquet', 'shears', 'ribbon_bow', 'ceramic_vase', 'seed_packet',
+        'salmon_nigiri', 'tamago', 'matcha_cup', 'soy_dish', 'maki_roll', 'chopsticks', 'sake_flask',
+        'passport', 'camera', 'sunglasses', 'neck_pillow', 'adapter', 'luggage_tag', 'souvenir_magnet',
         'sealed_carton', 'mystery_bag'
     ]);
     const rasterImages = new Map();
