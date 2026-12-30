@@ -3,6 +3,63 @@ const TidyHouseArt = (() => {
     const iconCache = new Map();
     const backdropCache = { key: '', canvas: null };
 
+    const ASSET_VERSION = '1';
+    const RASTER_ROOMS = new Set([
+        'living_room', 'poolside', 'bedroom', 'picnic', 'kitchen', 'convenience', 'playroom'
+    ]);
+    const RASTER_ITEMS = new Set([
+        'snow_globe', 'stocking', 'gift_box', 'teddy', 'mug', 'yarn',
+        'swim_ring', 'swimwear', 'goggles', 'beach_ball', 'fruit', 'cold_drink',
+        'bottle', 'glove', 'sport_ball', 'cap', 'bunny', 'handbag', 'sneaker',
+        'bento', 'chips', 'tableware', 'thermos', 'fruit_slice', 'jacket', 'juice',
+        'frying_pan', 'spice_jar', 'toaster', 'veggie', 'cupcake', 'teapot', 'bowl',
+        'onigiri', 'ramen_cup', 'popsicle', 'milk_carton', 'soda_can', 'donut', 'candy',
+        'sealed_carton', 'mystery_bag'
+    ]);
+    const rasterImages = new Map();
+
+    function getRasterImage(key, src) {
+        if (typeof Image === 'undefined') return null;
+        let entry = rasterImages.get(key);
+        if (!entry) {
+            const img = new Image();
+            img.decoding = 'async';
+            entry = { img, status: 'loading' };
+            rasterImages.set(key, entry);
+            img.onload = () => {
+                entry.status = 'loaded';
+                backdropCache.key = '';
+            };
+            img.onerror = () => {
+                entry.status = 'error';
+            };
+            img.src = src;
+        }
+        return entry.status === 'loaded' && entry.img.naturalWidth > 0 ? entry.img : null;
+    }
+
+    function getRoomRaster(roomId) {
+        if (!RASTER_ROOMS.has(roomId)) return null;
+        return getRasterImage(`room:${roomId}`, `./assets/tidy-house/rooms/${roomId}.webp?v=${ASSET_VERSION}`);
+    }
+
+    function getItemRaster(itemId) {
+        if (!RASTER_ITEMS.has(itemId)) return null;
+        return getRasterImage(`item:${itemId}`, `./assets/tidy-house/items/${itemId}.webp?v=${ASSET_VERSION}`);
+    }
+
+    function drawImageCover(ctx, img, w, h) {
+        const iw = img.naturalWidth || img.width;
+        const ih = img.naturalHeight || img.height;
+        if (!iw || !ih) return;
+        const scale = Math.max(w / iw, h / ih);
+        const dw = iw * scale;
+        const dh = ih * scale;
+        const dx = (w - dw) * 0.5;
+        const dy = (h - dh) * 0.5;
+        ctx.drawImage(img, dx, dy, dw, dh);
+    }
+
     function roundRect(ctx, x, y, w, h, r) {
         const rad = Math.min(r, w / 2, h / 2);
         ctx.beginPath();
@@ -808,6 +865,27 @@ const TidyHouseArt = (() => {
     }
 
     function drawRoomBackground(ctx, roomId, w, h, now = 0) {
+        const roomImg = getRoomRaster(roomId);
+        if (roomImg) {
+            const key = `raster:${roomId}:${Math.round(w)}x${Math.round(h)}`;
+            if (typeof document !== 'undefined' && w > 0 && h > 0) {
+                if (backdropCache.key !== key || !backdropCache.canvas) {
+                    const off = backdropCache.canvas || document.createElement('canvas');
+                    off.width = Math.max(1, Math.round(w));
+                    off.height = Math.max(1, Math.round(h));
+                    const offCtx = off.getContext('2d');
+                    offCtx.clearRect(0, 0, off.width, off.height);
+                    drawImageCover(offCtx, roomImg, off.width, off.height);
+                    backdropCache.key = key;
+                    backdropCache.canvas = off;
+                }
+                ctx.drawImage(backdropCache.canvas, 0, 0, w, h);
+            } else {
+                drawImageCover(ctx, roomImg, w, h);
+            }
+            return;
+        }
+
         const key = `${roomId}:${Math.round(w)}x${Math.round(h)}`;
         if (typeof document !== 'undefined' && w > 0 && h > 0) {
             if (backdropCache.key !== key || !backdropCache.canvas) {
@@ -2622,20 +2700,65 @@ const TidyHouseArt = (() => {
 
         // True silhouette drop shadow (picture-book tactile depth instead of flat grey circle!)
         ctx.save();
-        ctx.shadowColor = blocked ? 'rgba(59, 36, 26, 0.18)' : 'rgba(59, 36, 26, 0.32)';
-        ctx.shadowBlur = hovered && !blocked ? 10 : 5;
+        ctx.shadowColor = blocked ? 'rgba(59, 36, 26, 0.22)' : 'rgba(59, 36, 26, 0.36)';
+        ctx.shadowBlur = hovered && !blocked ? 11 : 5.5;
         ctx.shadowOffsetX = 2;
         ctx.shadowOffsetY = hovered && !blocked ? 6 : 3.5;
 
+        let drewRaster = false;
         if (item.sealed) {
-            drawSealedCarton(ctx, pixelR, item.sealRemaining);
+            const cartonImg = getItemRaster('sealed_carton');
+            if (cartonImg) {
+                const sz = pixelR * 2.28;
+                ctx.drawImage(cartonImg, -sz * 0.5, -sz * 0.5, sz, sz);
+                ctx.restore();
+                // Crisp Japanese wax-seal countdown badge on top-right
+                const bx = pixelR * 0.42;
+                const by = -pixelR * 0.38;
+                const br = Math.max(10, pixelR * 0.34);
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(bx, by, br, 0, Math.PI * 2);
+                ctx.fillStyle = '#dc2626';
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#fffbeb';
+                ctx.stroke();
+                ctx.fillStyle = '#ffffff';
+                ctx.font = `900 ${Math.max(10, Math.round(pixelR * 0.38))}px "Segoe UI", system-ui, sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(String(item.sealRemaining || 1), bx, by + 0.5);
+                ctx.restore();
+                drewRaster = true;
+            } else {
+                drawSealedCarton(ctx, pixelR, item.sealRemaining);
+                ctx.restore();
+            }
         } else {
-            drawCategoryGlyph(ctx, item.categoryId, item.variant || 0, pixelR);
+            const itemImg = getItemRaster(item.categoryId);
+            if (itemImg) {
+                const sz = pixelR * 2.42;
+                if (blocked && 'filter' in ctx) {
+                    ctx.filter = 'brightness(0.76) saturate(0.82)';
+                }
+                if ((item.variant || 0) % 2 === 1) {
+                    ctx.scale(-1, 1);
+                }
+                ctx.drawImage(itemImg, -sz * 0.5, -sz * 0.5, sz, sz);
+                if (blocked && 'filter' in ctx) {
+                    ctx.filter = 'none';
+                }
+                ctx.restore();
+                drewRaster = true;
+            } else {
+                drawCategoryGlyph(ctx, item.categoryId, item.variant || 0, pixelR);
+                ctx.restore();
+            }
         }
-        ctx.restore();
 
-        // Subtle cool-shadow tint only when buried underneath another item
-        if (blocked) {
+        // Subtle cool-shadow tint only when buried underneath another item (fallback glyphs only)
+        if (blocked && !drewRaster) {
             ctx.save();
             ctx.beginPath();
             ctx.arc(0, 0, pixelR * 0.78, 0, Math.PI * 2);
@@ -2666,6 +2789,37 @@ const TidyHouseArt = (() => {
             ctx.lineWidth = 3.2;
             ctx.stroke();
             ctx.restore();
+        }
+
+        const bagImg = getItemRaster('mystery_bag');
+        if (bagImg) {
+            ctx.save();
+            ctx.shadowColor = 'rgba(59, 36, 26, 0.36)';
+            ctx.shadowBlur = hovered ? 11 : 6;
+            ctx.shadowOffsetX = 2;
+            ctx.shadowOffsetY = hovered ? 6 : 4;
+            const sz = pixelR * 2.38;
+            ctx.drawImage(bagImg, -sz * 0.5, -sz * 0.5, sz, sz);
+            ctx.restore();
+
+            // Crisp paper tag "×2" badge
+            ctx.save();
+            const tw = pixelR * 0.86;
+            const th = pixelR * 0.46;
+            roundRect(ctx, -tw * 0.5, pixelR * 0.18, tw, th, pixelR * 0.16);
+            ctx.fillStyle = '#fffbeb';
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = INK;
+            ctx.stroke();
+            ctx.fillStyle = '#7c3aed';
+            ctx.font = `900 ${Math.max(11, Math.round(pixelR * 0.38))}px "Segoe UI", system-ui, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('×2', 0, pixelR * 0.18 + th * 0.52);
+            ctx.restore();
+            ctx.restore();
+            return;
         }
 
         ctx.save();
@@ -2763,6 +2917,9 @@ const TidyHouseArt = (() => {
     }
 
     function renderItemIconDataUrl(categoryId, variant = 0, size = 56) {
+        if (RASTER_ITEMS.has(categoryId)) {
+            return `./assets/tidy-house/items/${categoryId}.webp?v=${ASSET_VERSION}`;
+        }
         const key = `${categoryId}:${variant}:${size}`;
         if (iconCache.has(key)) return iconCache.get(key);
         if (typeof document === 'undefined') return '';
