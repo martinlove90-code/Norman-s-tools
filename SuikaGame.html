@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>合成大西瓜 Suika Merge・安姆工具箱</title>
+    <link rel="stylesheet" href="theme.css">
+    <link rel="stylesheet" href="suika-game.css?v=3">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body class="tool-page suika-page">
+    <nav class="site-header" aria-label="網站導覽">
+        <a href="index.html" class="site-brand"><span class="brand-mark" aria-hidden="true">✦</span>安姆工具箱</a>
+        <a href="index.html" class="back-link">← 返回控制台</a>
+    </nav>
+
+    <main class="container suika-app">
+        <header class="suika-top-bar">
+            <div class="suika-title-row">
+                <h1>🍉 合成大西瓜</h1>
+                <div class="suika-mode-group" role="group" aria-label="選擇遊戲模式">
+                    <button type="button" id="modeClassicBtn" class="suika-mode-btn active" aria-pressed="true">🍉 經典</button>
+                    <button type="button" id="modeDailyBtn" class="suika-mode-btn" aria-pressed="false">📅 每日</button>
+                    <button type="button" id="soundToggleBtn" class="suika-icon-btn" aria-pressed="true" aria-label="切換音效" title="切換音效">🔊</button>
+                </div>
+            </div>
+
+            <div id="dailyBadge" class="suika-daily-badge" hidden>📅 每日同序列挑戰</div>
+
+            <div class="suika-hud-row">
+                <div class="suika-stat-card">
+                    <span class="suika-stat-label">分數</span>
+                    <strong id="scoreVal" class="suika-stat-val">0</strong>
+                </div>
+                <div class="suika-stat-card">
+                    <span class="suika-stat-label">最高</span>
+                    <strong id="bestVal" class="suika-stat-val suika-stat-best">0</strong>
+                </div>
+                <div class="suika-next-card" aria-label="下一顆預告水果">
+                    <span class="suika-stat-label">下一顆</span>
+                    <canvas id="nextFruitCanvas" width="46" height="46" aria-label="下一顆水果"></canvas>
+                </div>
+            </div>
+
+            <div id="evoStrip" class="suika-evo-strip" aria-label="水果合成進化圖鑑"></div>
+        </header>
+
+        <section class="suika-stage-shell" aria-label="合成大西瓜物理舞台">
+            <div id="comboPill" class="suika-combo-pill" hidden>🔥 COMBO ×2</div>
+            <canvas id="suikaCanvas" class="suika-canvas" aria-label="合成大西瓜畫布"></canvas>
+
+            <div id="overModal" class="suika-modal" hidden>
+                <div class="suika-modal-card" role="dialog" aria-modal="true" aria-labelledby="overTitle">
+                    <div class="suika-modal-emoji" aria-hidden="true">🍉✨</div>
+                    <h2 id="overTitle">果籃滿出來囉！</h2>
+                    <div id="overScore" class="suika-modal-score">0 分</div>
+                    <p id="overTopFruit" class="suika-modal-sub">本局最高：🍒 櫻桃</p>
+                    <p id="overBestNote" class="suika-modal-best">歷史最高：0 分</p>
+                    <div class="suika-modal-actions">
+                        <button type="button" id="overRestartBtn">🔄 再玩一局</button>
+                        <button type="button" id="overShareBtn" class="btn-secondary">📋 複製戰績分享</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <p id="suikaStatusMsg" class="suika-status-msg" role="status" aria-live="polite">單指左右滑動瞄準、放手落下，相同水果碰撞就能合成升級大西瓜！</p>
+
+        <div class="suika-dock" role="group" aria-label="遊戲道具與控制">
+            <button type="button" id="shakeBtn" class="suika-dock-btn suika-btn-shake">
+                <span class="dock-icon" aria-hidden="true">🥤</span>
+                <span class="dock-label">搖一搖</span>
+                <span id="shakeBadge" class="dock-badge">2</span>
+            </button>
+            <button type="button" id="popBtn" class="suika-dock-btn suika-btn-pop">
+                <span class="dock-icon" aria-hidden="true">🔨</span>
+                <span class="dock-label">敲一顆</span>
+                <span id="popBadge" class="dock-badge dock-badge-rose">1</span>
+            </button>
+            <button type="button" id="swapBtn" class="suika-dock-btn suika-btn-swap">
+                <span class="dock-icon" aria-hidden="true">🔄</span>
+                <span class="dock-label">換水果</span>
+                <span id="swapBadge" class="dock-badge dock-badge-teal">3</span>
+            </button>
+            <button type="button" id="restartBtn" class="suika-dock-btn">
+                <span class="dock-icon" aria-hidden="true">✨</span>
+                <span class="dock-label">重來</span>
+            </button>
+        </div>
+    </main>
+
+    <script src="storage.js"></script>
+    <script src="suika-engine.js?v=1"></script>
+    <script src="suika-art.js?v=1"></script>
+    <script src="suika-ui.js?v=1"></script>
+    <script src="pwa-register.js?v=1" defer></script>
+</body>
+</html>

@@ -1,0 +1,433 @@
+/* SuikaGame (合成大西瓜) — Mobile-First Fruit Parlor Studio Styling */
+body.suika-page {
+    padding-bottom: 12px;
+}
+
+.suika-page .site-header {
+    padding: 8px 14px;
+    margin-bottom: 6px;
+}
+
+.suika-page .container.suika-app {
+    width: 100%;
+    max-width: 420px;
+    min-width: 0;
+    box-sizing: border-box;
+    margin: 0 auto;
+    padding: 8px 10px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.suika-top-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.suika-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+}
+
+body.suika-page .suika-title-row h1 {
+    margin: 0;
+    font-size: 1.12rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    color: #fef3c7;
+    white-space: nowrap;
+}
+
+.suika-mode-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+body.suika-page button.suika-mode-btn,
+body.suika-page button.suika-icon-btn {
+    width: auto;
+    min-height: 0;
+    height: auto;
+    margin: 0;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    background: rgba(30, 41, 59, 0.85);
+    color: #cbd5e1;
+    border-radius: 9px;
+    padding: 5px 8px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    line-height: 1.15;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: none;
+    transition: transform 0.14s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+body.suika-page button.suika-mode-btn.active {
+    background: linear-gradient(135deg, #f59e0b, #ea580c);
+    color: #fffbeb;
+    border-color: rgba(254, 215, 170, 0.75);
+    box-shadow: 0 3px 10px rgba(234, 88, 12, 0.35);
+}
+
+body.suika-page button.suika-icon-btn {
+    padding: 5px 7px;
+    font-size: 0.84rem;
+}
+
+.suika-daily-badge {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #fde68a;
+    background: rgba(217, 119, 6, 0.22);
+    border: 1px solid rgba(251, 191, 36, 0.4);
+    border-radius: 9px;
+    padding: 3px 8px;
+    text-align: center;
+}
+
+.suika-hud-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 6px;
+    align-items: stretch;
+}
+
+.suika-stat-card,
+.suika-next-card {
+    background: rgba(30, 41, 59, 0.86);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 11px;
+    padding: 4px 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+}
+
+.suika-next-card {
+    flex-direction: row;
+    gap: 6px;
+    padding: 2px 9px;
+    background: linear-gradient(135deg, rgba(120, 53, 15, 0.45), rgba(30, 41, 59, 0.88));
+    border-color: rgba(251, 191, 36, 0.36);
+}
+
+.suika-stat-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #94a3b8;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+}
+
+.suika-stat-val {
+    font-size: 1.08rem;
+    font-weight: 900;
+    color: #f8fafc;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+}
+
+.suika-stat-best {
+    color: #fbbf24;
+}
+
+.suika-evo-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px;
+    background: rgba(15, 23, 42, 0.65);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 10px;
+    padding: 3px 6px;
+}
+
+.evo-chip {
+    font-size: 0.9rem;
+    line-height: 1;
+    opacity: 0.32;
+    filter: grayscale(0.7);
+    transition: transform 0.2s ease, opacity 0.2s ease, filter 0.2s ease;
+    user-select: none;
+}
+
+.evo-chip.unlocked {
+    opacity: 1;
+    filter: none;
+}
+
+.evo-chip.current-max {
+    transform: scale(1.2);
+    text-shadow: 0 0 8px rgba(251, 191, 36, 0.85);
+}
+
+.suika-stage-shell {
+    position: relative;
+    width: 100%;
+    max-width: min(350px, calc((100dvh - 300px) * 0.692));
+    margin: 0 auto;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 3px solid #d97706;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(254, 243, 199, 0.35);
+    background: #fef7e4;
+}
+
+.suika-canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 360 / 520;
+    height: auto;
+    touch-action: none;
+    cursor: crosshair;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.suika-combo-pill {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 4;
+    background: linear-gradient(135deg, #f97316, #dc2626);
+    color: #fffbeb;
+    font-size: 0.82rem;
+    font-weight: 900;
+    padding: 4px 12px;
+    border-radius: 999px;
+    border: 2px solid #fef3c7;
+    box-shadow: 0 4px 14px rgba(220, 38, 38, 0.45);
+    pointer-events: none;
+    animation: suikaPopIn 0.18s ease-out;
+}
+
+@keyframes suikaPopIn {
+    from { transform: translateX(-50%) scale(0.7); opacity: 0; }
+    to { transform: translateX(-50%) scale(1); opacity: 1; }
+}
+
+.suika-status-msg {
+    margin: 0;
+    text-align: center;
+    font-size: 0.78rem;
+    line-height: 1.3;
+    color: #cbd5e1;
+    min-height: 1.3em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.suika-dock {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+}
+
+body.suika-page button.suika-dock-btn {
+    position: relative;
+    width: 100%;
+    min-height: 0;
+    height: auto;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 7px 4px;
+    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(30, 41, 59, 0.92);
+    color: #f8fafc;
+    box-shadow: none;
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+body.suika-page button.suika-dock-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    border-color: rgba(251, 191, 36, 0.65);
+}
+
+body.suika-page button.suika-dock-btn:active:not(:disabled) {
+    transform: scale(0.96);
+}
+
+body.suika-page button.suika-dock-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+}
+
+body.suika-page button.suika-btn-shake {
+    background: linear-gradient(180deg, rgba(180, 83, 9, 0.36), rgba(30, 41, 59, 0.94));
+    border-color: rgba(251, 191, 36, 0.42);
+}
+
+body.suika-page button.suika-btn-pop {
+    background: linear-gradient(180deg, rgba(190, 18, 60, 0.34), rgba(30, 41, 59, 0.94));
+    border-color: rgba(251, 113, 133, 0.42);
+}
+
+body.suika-page button.suika-btn-pop.is-armed {
+    background: linear-gradient(135deg, #e11d48, #be123c);
+    border-color: #fecdd3;
+    box-shadow: 0 0 14px rgba(244, 63, 94, 0.6);
+}
+
+body.suika-page button.suika-btn-swap {
+    background: linear-gradient(180deg, rgba(13, 148, 136, 0.34), rgba(30, 41, 59, 0.94));
+    border-color: rgba(45, 212, 191, 0.42);
+}
+
+.suika-dock-btn .dock-icon {
+    font-size: 1.15rem;
+    line-height: 1;
+}
+
+.suika-dock-btn .dock-label {
+    font-size: 0.74rem;
+    font-weight: 700;
+}
+
+.suika-dock-btn .dock-badge {
+    position: absolute;
+    top: -5px;
+    right: -4px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #f59e0b;
+    color: #0f172a;
+    font-size: 0.7rem;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid #0f172a;
+}
+
+.suika-dock-btn .dock-badge-rose {
+    background: #fb7185;
+}
+
+.suika-dock-btn .dock-badge-teal {
+    background: #2dd4bf;
+}
+
+/* Game Over Modal */
+.suika-modal {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    background: rgba(15, 23, 42, 0.76);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.suika-modal[hidden] {
+    display: none;
+}
+
+.suika-modal-card {
+    width: 100%;
+    max-width: 300px;
+    background: linear-gradient(180deg, #1e293b, #0f172a);
+    border: 2px solid rgba(251, 191, 36, 0.55);
+    border-radius: 18px;
+    padding: 20px 18px;
+    text-align: center;
+    color: #f8fafc;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+
+.suika-modal-emoji {
+    font-size: 2.3rem;
+    margin-bottom: 6px;
+}
+
+.suika-modal-card h2 {
+    margin: 0 0 8px;
+    font-size: 1.2rem;
+}
+
+.suika-modal-score {
+    font-size: 2rem;
+    font-weight: 900;
+    color: #fbbf24;
+    margin-bottom: 6px;
+}
+
+.suika-modal-sub,
+.suika-modal-best {
+    margin: 4px 0;
+    font-size: 0.86rem;
+    color: #cbd5e1;
+}
+
+.suika-modal-best {
+    color: #34d399;
+    font-weight: 700;
+    margin-bottom: 14px;
+}
+
+.suika-modal-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.suika-modal-actions button {
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: none;
+    font-weight: 800;
+    font-size: 0.92rem;
+    cursor: pointer;
+    background: linear-gradient(135deg, #f59e0b, #ea580c);
+    color: #fffbeb;
+}
+
+.suika-modal-actions button.btn-secondary {
+    background: rgba(51, 65, 85, 0.9);
+    color: #e2e8f0;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+@media (max-width: 480px) {
+    .suika-page .container.suika-app {
+        padding: 6px 10px 12px;
+        gap: 6px;
+    }
+    .suika-stage-shell {
+        max-width: min(360px, calc((100dvh - 290px) * 0.692));
+    }
+    .suika-title-row h1 {
+        font-size: 1.12rem;
+    }
+    .suika-stat-val {
+        font-size: 1.05rem;
+    }
+    .evo-chip {
+        font-size: 0.86rem;
+    }
+    .suika-dock-btn {
+        padding: 6px 4px;
+    }
+}
