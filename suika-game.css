@@ -196,15 +196,14 @@ body.suika-page button.suika-icon-btn {
 
 .suika-combo-pill {
     position: absolute;
-    top: 10px;
-    left: 50%;
-    transform: translateX(-50%);
+    top: 8px;
+    right: 12px;
     z-index: 4;
     background: linear-gradient(135deg, #f97316, #dc2626);
     color: #fffbeb;
-    font-size: 0.82rem;
+    font-size: 0.78rem;
     font-weight: 900;
-    padding: 4px 12px;
+    padding: 3px 10px;
     border-radius: 999px;
     border: 2px solid #fef3c7;
     box-shadow: 0 4px 14px rgba(220, 38, 38, 0.45);
@@ -213,8 +212,8 @@ body.suika-page button.suika-icon-btn {
 }
 
 @keyframes suikaPopIn {
-    from { transform: translateX(-50%) scale(0.7); opacity: 0; }
-    to { transform: translateX(-50%) scale(1); opacity: 1; }
+    from { transform: scale(0.7); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
 }
 
 .suika-status-msg {

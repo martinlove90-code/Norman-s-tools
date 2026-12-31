@@ -153,6 +153,30 @@
             osc.stop(now + 0.18);
         }
 
+        let lastImpactMs = 0;
+
+        function playImpact(speed, tier = 0) {
+            const nowMs = performance.now();
+            if (nowMs - lastImpactMs < 75) return;
+            const c = ensure();
+            if (!c) return;
+            lastImpactMs = nowMs;
+            const now = c.currentTime;
+            const intensity = Math.min(1, Math.max(0.15, (speed - 140) / 420));
+            const baseHz = Math.max(95, 220 - tier * 11);
+            const osc = c.createOscillator();
+            const g = c.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(baseHz * 1.15, now);
+            osc.frequency.exponentialRampToValueAtTime(baseHz * 0.65, now + 0.055);
+            g.gain.setValueAtTime(0.085 * intensity, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+            osc.connect(g);
+            g.connect(c.destination);
+            osc.start(now);
+            osc.stop(now + 0.07);
+        }
+
         function playGameOver() {
             const c = ensure();
             if (!c) return;
@@ -172,7 +196,7 @@
             });
         }
 
-        return { setEnabled, playDrop, playMerge, playWatermelonFanfare, playPowerup, playGameOver };
+        return { setEnabled, playDrop, playImpact, playMerge, playWatermelonFanfare, playPowerup, playGameOver };
     })();
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -561,39 +585,54 @@
             }
         });
 
-        function tick(nowMs) {
-            const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastFrameMs) / 1000));
-            lastFrameMs = nowMs;
+        const FIXED_DT = SuikaEngine.FIXED_DT || (1 / 60);
+        let accumulator = 0;
 
-            const events = SuikaEngine.stepPhysics(state, dt);
-            if (events.length > 0) {
-                let needSync = false;
-                for (const ev of events) {
-                    if (ev.type === 'merge') {
-                        needSync = true;
-                        spawnMergeVfx(ev);
-                        if (ev.isWatermelon) {
-                            SuikaAudio.playWatermelonFanfare();
-                            statusMsg.textContent = '🍉 恭喜合成超巨大西瓜！！再合成一顆即可觸發終極爆破！';
-                        } else {
-                            SuikaAudio.playMerge(ev.tier, ev.combo);
-                            if (ev.combo >= 3) {
-                                statusMsg.textContent = `🔥 超爽 ${ev.combo} 連擊合成！獲得 +${ev.points} 分！`;
-                            }
-                        }
-                    } else if (ev.type === 'supernova') {
-                        needSync = true;
-                        spawnMergeVfx(ev);
+        function processEvents(events) {
+            if (!events || events.length === 0) return;
+            let needSync = false;
+            for (const ev of events) {
+                if (ev.type === 'merge') {
+                    needSync = true;
+                    spawnMergeVfx(ev);
+                    if (ev.isWatermelon) {
                         SuikaAudio.playWatermelonFanfare();
-                        statusMsg.textContent = `💥 雙西瓜終極爆破！狂賺 +${ev.points} 分並騰出超大空間！`;
-                    } else if (ev.type === 'gameover') {
-                        handleGameOver();
+                        statusMsg.textContent = '🍉 恭喜合成超巨大西瓜！！再合成一顆即可觸發終極爆破！';
+                    } else {
+                        SuikaAudio.playMerge(ev.tier, ev.combo);
+                        if (ev.combo >= 3) {
+                            statusMsg.textContent = `🔥 超爽 ${ev.combo} 連擊合成！獲得 +${ev.points} 分！`;
+                        }
                     }
+                } else if (ev.type === 'supernova') {
+                    needSync = true;
+                    spawnMergeVfx(ev);
+                    SuikaAudio.playWatermelonFanfare();
+                    statusMsg.textContent = `💥 雙西瓜終極爆破！狂賺 +${ev.points} 分並騰出超大空間！`;
+                } else if (ev.type === 'impact') {
+                    SuikaAudio.playImpact(ev.speed, ev.tier);
+                } else if (ev.type === 'gameover') {
+                    handleGameOver();
                 }
-                if (needSync && !state.gameOver) syncHud();
             }
+            if (needSync && !state.gameOver) syncHud();
+        }
 
-            updateVfx(dt);
+        function tick(nowMs) {
+            const frameDt = Math.min(0.066, Math.max(0.001, (nowMs - lastFrameMs) / 1000));
+            lastFrameMs = nowMs;
+            accumulator += frameDt;
+
+            let steps = 0;
+            while (accumulator >= FIXED_DT && steps < 4) {
+                const events = SuikaEngine.stepPhysics(state, FIXED_DT);
+                processEvents(events);
+                accumulator -= FIXED_DT;
+                steps += 1;
+            }
+            if (steps === 4) accumulator = 0;
+
+            updateVfx(frameDt);
             SuikaArt.drawScene(ctx, state, vfx, nowMs);
             requestAnimationFrame(tick);
         }

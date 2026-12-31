@@ -130,3 +130,51 @@ test('SuikaGame daily mode uses deterministic seed per Taiwan date and HTML DOM 
         assert.ok(html.includes(`id="${id}"`), `Missing DOM id="${id}" in SuikaGame.html`);
     }
 });
+
+test('SuikaGame upgraded solver delivers angular-coupled rolling torque and calm multi-layer stack stability', () => {
+    const state = SuikaEngine.createGameState({ seed: 2026 });
+    // Place a large stationary fruit on the floor and drop a smaller fruit off-center onto its right shoulder
+    state.fruits.push({
+        id: 1, tier: 4, x: 180, y: SuikaEngine.BOARD_H - SuikaEngine.WALL_PAD - 42,
+        vx: 0, vy: 0, r: 42, mass: 1764, angle: 0, omega: 0, age: 2, scaleAnim: 1, blinkPhase: 0, merged: false
+    });
+    state.currentTier = 1; // strawberry (r=20)
+    SuikaEngine.setAimX(state, 204); // off-center right shoulder
+    const preview = SuikaEngine.computeDropPreview(state);
+    assert.equal(preview.hitFruit, true);
+    assert.ok(preview.y < SuikaEngine.BOARD_H - SuikaEngine.WALL_PAD - 20);
+
+    const dropped = SuikaEngine.dropCurrentFruit(state);
+    assert.ok(dropped);
+    let sawImpact = false;
+    let maxAbsOmega = 0;
+    for (let i = 0; i < 120; i++) {
+        const evs = SuikaEngine.stepPhysics(state, SuikaEngine.FIXED_DT);
+        if (evs.some((e) => e.type === 'impact')) sawImpact = true;
+        maxAbsOmega = Math.max(maxAbsOmega, Math.abs(dropped.omega));
+    }
+    assert.equal(sawImpact, true, 'Expected impact event on landing');
+    assert.ok(maxAbsOmega > 0.5, `Expected angular rolling spin, got maxAbsOmega=${maxAbsOmega}`);
+    assert.ok(dropped.x > 215, `Expected fruit to roll down right shoulder, got x=${dropped.x}`);
+
+    // Drop 8 more varied fruits and verify stack stays strictly inside walls and settles calmly
+    const xs = [90, 140, 220, 270, 110, 180, 250, 160];
+    for (let k = 0; k < xs.length; k++) {
+        state.dropCooldown = 0;
+        SuikaEngine.setAimX(state, xs[k]);
+        SuikaEngine.dropCurrentFruit(state);
+        for (let step = 0; step < 30; step++) {
+            SuikaEngine.stepPhysics(state, SuikaEngine.FIXED_DT);
+        }
+    }
+    for (let step = 0; step < 180; step++) {
+        SuikaEngine.stepPhysics(state, SuikaEngine.FIXED_DT);
+    }
+    for (const f of state.fruits) {
+        assert.ok(Number.isFinite(f.x) && Number.isFinite(f.y));
+        assert.ok(f.x - f.r >= SuikaEngine.WALL_PAD - 0.5);
+        assert.ok(f.x + f.r <= SuikaEngine.BOARD_W - SuikaEngine.WALL_PAD + 0.5);
+        assert.ok(f.y + f.r <= SuikaEngine.BOARD_H - SuikaEngine.WALL_PAD + 0.5);
+        assert.ok(Math.hypot(f.vx, f.vy) < 40, `Expected settled stack, got speed=${Math.hypot(f.vx, f.vy)}`);
+    }
+});

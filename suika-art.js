@@ -521,11 +521,14 @@ const SuikaArt = (() => {
 
         drawContainer(ctx, state, nowMs);
 
-        // Aim guideline + hanging preview fruit (when not game over & not in pop mode)
+        // Aim guideline + smart landing predictor ring + hanging preview fruit
         if (!state.gameOver && !state.popMode) {
             const ax = state.aimX;
             const curDef = SuikaEngine.FRUITS[state.currentTier];
             const ready = state.dropCooldown <= 0;
+            const preview = typeof SuikaEngine.computeDropPreview === 'function'
+                ? SuikaEngine.computeDropPreview(state)
+                : { x: ax, y: h - 10 - curDef.radius, r: curDef.radius, hitFruit: false };
 
             ctx.save();
             ctx.strokeStyle = ready ? 'rgba(180, 83, 9, 0.36)' : 'rgba(180, 83, 9, 0.14)';
@@ -533,9 +536,23 @@ const SuikaArt = (() => {
             ctx.setLineDash([5, 6]);
             ctx.beginPath();
             ctx.moveTo(ax, state.dropY + curDef.radius * 0.8);
-            ctx.lineTo(ax, h - 10);
+            ctx.lineTo(ax, Math.max(state.dropY + curDef.radius, preview.y));
             ctx.stroke();
             ctx.setLineDash([]);
+
+            // Subtle translucent landing ghost ring so players see exact slope contact
+            if (ready && preview.y > state.dropY + curDef.radius * 0.6) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(preview.x, preview.y, preview.r, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(217, 119, 6, 0.08)';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(180, 83, 9, 0.28)';
+                ctx.lineWidth = 1.6;
+                ctx.setLineDash([4, 4]);
+                ctx.stroke();
+                ctx.restore();
+            }
 
             // Cute little fruit-picker cloud/claw indicator at top
             ctx.fillStyle = '#fffbeb';

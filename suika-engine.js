@@ -1,30 +1,48 @@
-/* SuikaGame (合成大西瓜) — Pure 2D Circle Rigid-Body Physics & Game Engine */
+/* SuikaGame (合成大西瓜) — Upgraded 2D Rigid-Body Sequential-Impulse Physics Engine */
 const SuikaEngine = (() => {
     const BOARD_W = 360;
     const BOARD_H = 520;
     const WALL_PAD = 8;
     const DANGER_Y = 92;
     const DROP_Y = 44;
-    const GRAVITY = 1220;
+    const GRAVITY = 1280;
     const SUBSTEPS = 6;
-    const SOLVER_ITERS = 6;
+    const SOLVER_ITERS = 8;
+    const FIXED_DT = 1 / 60;
     const DROP_COOLDOWN = 0.42;
     const OVERFLOW_LIMIT = 2.2;
     const COMBO_WINDOW = 1.45;
     const MAX_DROP_TIER = 4; // Drops are tiers 0..4 (cherry .. persimmon)
 
+    // Rigid-body material & stability constants
+    const SKIN_FRICTION = 0.28;      // Fruit-to-fruit Coulomb friction
+    const WALL_FRICTION = 0.22;      // Fruit-to-wood wall friction
+    const FLOOR_FRICTION = 0.36;     // Fruit-to-floor rolling friction
+    const RESTITUTION_FRUIT = 0.16;  // Subtle bouncy fruit skin on fast impact
+    const RESTITUTION_WALL = 0.20;
+    const RESTITUTION_FLOOR = 0.14;
+    const RESTITUTION_VEL_THRESH = 85;
+    const PENETRATION_SLOP = 0.22;   // Prevents micro-jitter in resting stacks
+    const POS_CORRECTION = 0.78;     // Baumgarte positional relaxation factor
+    const MAX_SPEED = 880;           // Caps violent merge-pinch launches
+    const MAX_OMEGA = 14;
+    const LINEAR_DAMP_RATE = 0.32;   // Framerate-independent air damping (1/s)
+    const ANGULAR_DAMP_RATE = 1.15;  // Framerate-independent rotational damping (1/s)
+    const SLEEP_LIN_SPEED = 5.5;
+    const SLEEP_ANG_SPEED = 0.08;
+
     const FRUITS = [
-        { tier: 0, id: 'cherry',     name: '櫻桃',   emoji: '🍒', radius: 14, score: 1,   color: '#e11d48', juice: '#fb7185' },
-        { tier: 1, id: 'strawberry', name: '草莓',   emoji: '🍓', radius: 20, score: 3,   color: '#f43f5e', juice: '#fda4af' },
-        { tier: 2, id: 'grape',      name: '葡萄',   emoji: '🍇', radius: 27, score: 6,   color: '#8b5cf6', juice: '#c4b5fd' },
-        { tier: 3, id: 'orange',     name: '砂糖橘', emoji: '🍊', radius: 34, score: 10,  color: '#f97316', juice: '#fdba74' },
-        { tier: 4, id: 'persimmon',  name: '紅柿子', emoji: '🍅', radius: 42, score: 15,  color: '#ea580c', juice: '#fb923c' },
-        { tier: 5, id: 'apple',      name: '蜜蘋果', emoji: '🍎', radius: 51, score: 21,  color: '#dc2626', juice: '#fca5a5' },
-        { tier: 6, id: 'pear',       name: '黃金梨', emoji: '🍐', radius: 60, score: 28,  color: '#eab308', juice: '#fde047' },
-        { tier: 7, id: 'peach',      name: '水蜜桃', emoji: '🍑', radius: 71, score: 36,  color: '#fb7185', juice: '#fecdd3' },
-        { tier: 8, id: 'pineapple',  name: '金鑽鳳梨', emoji: '🍍', radius: 82, score: 45, color: '#f59e0b', juice: '#fcd34d' },
-        { tier: 9, id: 'melon',      name: '哈密瓜', emoji: '🍈', radius: 94, score: 55,  color: '#84cc16', juice: '#bef264' },
-        { tier: 10, id: 'watermelon', name: '大西瓜', emoji: '🍉', radius: 108, score: 100, color: '#16a34a', juice: '#ef4444' }
+        { tier: 0, id: 'cherry',     name: '櫻桃',     emoji: '🍒', radius: 14,  score: 1,   color: '#e11d48', juice: '#fb7185' },
+        { tier: 1, id: 'strawberry', name: '草莓',     emoji: '🍓', radius: 20,  score: 3,   color: '#f43f5e', juice: '#fda4af' },
+        { tier: 2, id: 'grape',      name: '葡萄',     emoji: '🍇', radius: 27,  score: 6,   color: '#8b5cf6', juice: '#c4b5fd' },
+        { tier: 3, id: 'orange',     name: '砂糖橘',   emoji: '🍊', radius: 34,  score: 10,  color: '#f97316', juice: '#fdba74' },
+        { tier: 4, id: 'persimmon',  name: '紅柿子',   emoji: '🍅', radius: 42,  score: 15,  color: '#ea580c', juice: '#fb923c' },
+        { tier: 5, id: 'apple',      name: '蜜蘋果',   emoji: '🍎', radius: 51,  score: 21,  color: '#dc2626', juice: '#fca5a5' },
+        { tier: 6, id: 'pear',       name: '黃金梨',   emoji: '🍐', radius: 60,  score: 28,  color: '#eab308', juice: '#fde047' },
+        { tier: 7, id: 'peach',      name: '水蜜桃',   emoji: '🍑', radius: 71,  score: 36,  color: '#fb7185', juice: '#fecdd3' },
+        { tier: 8, id: 'pineapple',  name: '金鑽鳳梨', emoji: '🍍', radius: 82,  score: 45,  color: '#f59e0b', juice: '#fcd34d' },
+        { tier: 9, id: 'melon',      name: '哈密瓜',   emoji: '🍈', radius: 94,  score: 55,  color: '#84cc16', juice: '#bef264' },
+        { tier: 10, id: 'watermelon', name: '大西瓜',  emoji: '🍉', radius: 108, score: 100, color: '#16a34a', juice: '#ef4444' }
     ];
 
     // Weighted spawn distribution for tiers 0..4 (favors smaller starter fruits)
@@ -59,7 +77,6 @@ const SuikaEngine = (() => {
     }
 
     function pickSpawnTier(rng, dropCount = 0) {
-        // First 2 drops are always small (cherry/strawberry/grape) for a fair opening
         const maxTier = dropCount < 2 ? 2 : MAX_DROP_TIER;
         let total = 0;
         for (let i = 0; i <= maxTier; i++) total += SPAWN_WEIGHTS[i];
@@ -76,6 +93,43 @@ const SuikaEngine = (() => {
         const minX = WALL_PAD + r + 2;
         const maxX = BOARD_W - WALL_PAD - r - 2;
         return Math.max(minX, Math.min(maxX, x));
+    }
+
+    function ensureBodyProps(f) {
+        if (!f.mass || f.mass <= 0) f.mass = f.r * f.r;
+        if (!f.invMass) f.invMass = 1 / f.mass;
+        if (!f.invInertia) {
+            // Solid disk moment of inertia I = 0.5 * m * r^2
+            const inertia = 0.5 * f.mass * f.r * f.r;
+            f.invInertia = 1 / Math.max(1, inertia);
+        }
+        return f;
+    }
+
+    function createFruitBody(id, tier, x, y, vx = 0, vy = 0, isMerge = false) {
+        const def = FRUITS[tier];
+        const r = def.radius;
+        const mass = r * r;
+        const inertia = 0.5 * mass * r * r;
+        return {
+            id,
+            tier,
+            x,
+            y,
+            vx,
+            vy,
+            r,
+            mass,
+            invMass: 1 / mass,
+            invInertia: 1 / inertia,
+            angle: Math.sin(id * 1.7) * 0.22,
+            omega: 0,
+            age: 0,
+            scaleAnim: isMerge ? 0.52 : 0.92,
+            blinkPhase: (id * 1.37) % 6.28,
+            resting: false,
+            merged: false
+        };
     }
 
     function createGameState(opts = {}) {
@@ -127,39 +181,47 @@ const SuikaEngine = (() => {
         };
     }
 
-    function createFruitBody(id, tier, x, y, vx = 0, vy = 0, isMerge = false) {
-        const def = FRUITS[tier];
-        return {
-            id,
-            tier,
-            x,
-            y,
-            vx,
-            vy,
-            r: def.radius,
-            mass: def.radius * def.radius,
-            angle: (Math.sin(id * 1.7) * 0.25),
-            omega: 0,
-            age: 0,
-            scaleAnim: isMerge ? 0.55 : 0.92,
-            blinkPhase: (id * 1.37) % 6.28,
-            merged: false
-        };
-    }
-
     function setAimX(state, x) {
         if (state.gameOver) return state.aimX;
         state.aimX = clampDropX(x, state.currentTier);
         return state.aimX;
     }
 
+    /**
+     * Circle-sweep predictor from (aimX, dropY) straight down to first contact
+     * with either an existing fruit or the container floor.
+     */
+    function computeDropPreview(state) {
+        const tier = state.currentTier;
+        const r = FRUITS[tier].radius;
+        const ax = clampDropX(state.aimX, tier);
+        const floorCenterY = BOARD_H - WALL_PAD - r;
+        let landY = floorCenterY;
+        let hitFruit = false;
+
+        for (let i = 0; i < state.fruits.length; i++) {
+            const f = state.fruits[i];
+            if (f.y < DROP_Y) continue;
+            const dx = ax - f.x;
+            const sumR = r + f.r;
+            if (Math.abs(dx) < sumR) {
+                const dy = Math.sqrt(Math.max(0, sumR * sumR - dx * dx));
+                const contactY = f.y - dy;
+                if (contactY >= DROP_Y && contactY < landY) {
+                    landY = contactY;
+                    hitFruit = true;
+                }
+            }
+        }
+        return { x: ax, y: landY, r, hitFruit };
+    }
+
     function dropCurrentFruit(state) {
         if (state.gameOver || state.dropCooldown > 0 || state.popMode) return null;
         const tier = state.currentTier;
         const x = clampDropX(state.aimX, tier);
-        // Tiny deterministic horizontal micro-jitter (0.2px) prevents unnatural vertical stacking towers
-        const jitter = (state.rng() - 0.5) * 0.6;
-        const fruit = createFruitBody(state.nextId++, tier, x + jitter, DROP_Y, jitter * 12, 30, false);
+        const jitter = (state.rng() - 0.5) * 0.5;
+        const fruit = createFruitBody(state.nextId++, tier, x + jitter, DROP_Y, jitter * 10, 35, false);
         state.fruits.push(fruit);
         state.dropCount += 1;
         state.dropCooldown = DROP_COOLDOWN;
@@ -189,10 +251,11 @@ const SuikaEngine = (() => {
         state.shakeDir = -state.shakeDir;
         const dir = state.shakeDir;
         for (const f of state.fruits) {
-            const boost = 145 + (1 - f.tier / 12) * 110;
-            f.vx += dir * boost * (0.75 + state.rng() * 0.5);
-            f.vy -= (95 + state.rng() * 85);
-            f.omega += dir * (2.5 + state.rng() * 3.0);
+            f.resting = false;
+            const boost = 145 + (1 - f.tier / 12) * 115;
+            f.vx += dir * boost * (0.78 + state.rng() * 0.44);
+            f.vy -= (100 + state.rng() * 80);
+            f.omega += dir * (2.6 + state.rng() * 2.8);
         }
         return true;
     }
@@ -211,6 +274,10 @@ const SuikaEngine = (() => {
         }
         if (bestIdx === -1) return null;
         const [removed] = state.fruits.splice(bestIdx, 1);
+        // Wake neighboring fruits so they naturally collapse into the cleared gap
+        for (const f of state.fruits) {
+            f.resting = false;
+        }
         state.powerups.pop -= 1;
         state.popMode = false;
         return removed;
@@ -221,6 +288,17 @@ const SuikaEngine = (() => {
         if (comboCount === 3) return 1.5;
         if (comboCount === 2) return 1.2;
         return 1.0;
+    }
+
+    function clampBodyVelocities(f) {
+        const spdSq = f.vx * f.vx + f.vy * f.vy;
+        if (spdSq > MAX_SPEED * MAX_SPEED) {
+            const scale = MAX_SPEED / Math.sqrt(spdSq);
+            f.vx *= scale;
+            f.vy *= scale;
+        }
+        if (f.omega > MAX_OMEGA) f.omega = MAX_OMEGA;
+        else if (f.omega < -MAX_OMEGA) f.omega = -MAX_OMEGA;
     }
 
     function stepPhysics(state, dtSeconds) {
@@ -237,26 +315,30 @@ const SuikaEngine = (() => {
         }
 
         const subDt = dt / SUBSTEPS;
+        const linDamp = Math.exp(-LINEAR_DAMP_RATE * subDt);
+        const angDamp = Math.exp(-ANGULAR_DAMP_RATE * subDt);
         const minXWall = WALL_PAD;
         const maxXWall = BOARD_W - WALL_PAD;
         const floorY = BOARD_H - WALL_PAD;
+        let strongestImpact = null;
 
         for (let s = 0; s < SUBSTEPS; s++) {
             const fruits = state.fruits;
 
-            // 1. Integrate velocities and positions
+            // 1. Semi-implicit Euler integration with framerate-independent damping
             for (let i = 0; i < fruits.length; i++) {
-                const f = fruits[i];
+                const f = ensureBodyProps(fruits[i]);
                 f.vy += GRAVITY * subDt;
-                // Gentle air damping keeps stacks calm & snappy
-                f.vx *= 0.9985;
-                f.vy *= 0.999;
-                f.omega *= 0.994;
+                f.vx *= linDamp;
+                f.vy *= linDamp;
+                f.omega *= angDamp;
+                clampBodyVelocities(f);
 
                 f.x += f.vx * subDt;
                 f.y += f.vy * subDt;
                 f.angle += f.omega * subDt;
                 f.age += subDt;
+                f.inContact = false;
                 if (f.scaleAnim < 1) {
                     f.scaleAnim = Math.min(1, f.scaleAnim + subDt * 6.5);
                 }
@@ -272,7 +354,7 @@ const SuikaEngine = (() => {
                     if (b.merged || a.tier !== b.tier) continue;
                     const dx = b.x - a.x;
                     const dy = b.y - a.y;
-                    const minDist = a.r + b.r + 0.8;
+                    const minDist = a.r + b.r + 0.9;
                     if (dx * dx + dy * dy <= minDist * minDist) {
                         a.merged = true;
                         b.merged = true;
@@ -296,7 +378,6 @@ const SuikaEngine = (() => {
                                 points: pts,
                                 combo: state.comboCount
                             });
-                            // Radial blast push to surrounding fruits
                             for (let k = 0; k < fruits.length; k++) {
                                 const other = fruits[k];
                                 if (other.merged) continue;
@@ -304,9 +385,10 @@ const SuikaEngine = (() => {
                                 const ody = other.y - my;
                                 const od = Math.hypot(odx, ody) || 1;
                                 if (od < 240) {
-                                    const push = (1 - od / 240) * 280;
+                                    const push = (1 - od / 240) * 260;
                                     other.vx += (odx / od) * push;
-                                    other.vy += (ody / od) * push - 90;
+                                    other.vy += (ody / od) * push - 85;
+                                    other.resting = false;
                                 }
                             }
                         } else {
@@ -324,12 +406,30 @@ const SuikaEngine = (() => {
                                 nextTier,
                                 clampedX,
                                 clampedY,
-                                (a.vx + b.vx) * 0.35,
-                                Math.min((a.vy + b.vy) * 0.35, -55),
+                                (a.vx + b.vx) * 0.3,
+                                Math.min((a.vy + b.vy) * 0.3, -48),
                                 true
                             );
                             mergedBody.age = 0.6;
                             newFruits.push(mergedBody);
+
+                            // Controlled radial expansion nudge on immediately overlapping neighbors
+                            // so newly grown fruits pop outward smoothly without violent pinch launches
+                            for (let k = 0; k < fruits.length; k++) {
+                                const other = fruits[k];
+                                if (other.merged) continue;
+                                const odx = other.x - clampedX;
+                                const ody = other.y - clampedY;
+                                const od = Math.hypot(odx, ody) || 0.001;
+                                const need = nextDef.radius + other.r;
+                                if (od < need + 6) {
+                                    const overlapFrac = Math.min(1, (need + 6 - od) / Math.max(18, nextDef.radius));
+                                    const impulse = 55 + overlapFrac * 95;
+                                    other.vx += (odx / od) * impulse;
+                                    other.vy += (ody / od) * impulse - 24;
+                                    other.resting = false;
+                                }
+                            }
 
                             events.push({
                                 type: 'merge',
@@ -350,94 +450,194 @@ const SuikaEngine = (() => {
                 state.fruits = fruits.filter((f) => !f.merged).concat(newFruits);
             }
 
-            // 3. Iterative rigid-body collision solver (circle-circle + container walls)
+            // 3. Sequential-Impulse Rigid-Body Solver (velocity + rotation + positional relaxation)
             const active = state.fruits;
             for (let iter = 0; iter < SOLVER_ITERS; iter++) {
-                // Circle-circle collisions
+                // 3a. Circle-circle contacts with true angular-coupled Coulomb friction
                 for (let i = 0; i < active.length; i++) {
-                    const a = active[i];
+                    const a = ensureBodyProps(active[i]);
                     for (let j = i + 1; j < active.length; j++) {
-                        const b = active[j];
+                        const b = ensureBodyProps(active[j]);
                         const dx = b.x - a.x;
                         const dy = b.y - a.y;
-                        const distSq = dx * dx + dy * dy;
                         const minDist = a.r + b.r;
+                        const distSq = dx * dx + dy * dy;
                         if (distSq >= minDist * minDist) continue;
 
                         const dist = Math.sqrt(distSq) || 0.0001;
                         const nx = dx / dist;
                         const ny = dy / dist;
                         const overlap = minDist - dist;
+                        a.inContact = true;
+                        b.inContact = true;
 
-                        const totalMass = a.mass + b.mass;
-                        const ratioA = b.mass / totalMass;
-                        const ratioB = a.mass / totalMass;
+                        const invMassSum = a.invMass + b.invMass;
 
-                        // Positional correction (softened slightly for rock-solid stacking)
-                        const corr = overlap * 0.82;
-                        a.x -= nx * corr * ratioA;
-                        a.y -= ny * corr * ratioA;
-                        b.x += nx * corr * ratioB;
-                        b.y += ny * corr * ratioB;
+                        // Positional relaxation with tiny slop for rock-steady stacks
+                        if (overlap > PENETRATION_SLOP) {
+                            const corr = (overlap - PENETRATION_SLOP) * POS_CORRECTION;
+                            const moveA = corr * (a.invMass / invMassSum);
+                            const moveB = corr * (b.invMass / invMassSum);
+                            a.x -= nx * moveA;
+                            a.y -= ny * moveA;
+                            b.x += nx * moveB;
+                            b.y += ny * moveB;
+                        }
 
-                        // Relative velocity along normal (only apply impulse on first solver pass)
-                        if (iter === 0) {
-                            const rvx = b.vx - a.vx;
-                            const rvy = b.vy - a.vy;
-                            const velAlongNormal = rvx * nx + rvy * ny;
-                            if (velAlongNormal < 0) {
-                                const restitution = Math.abs(velAlongNormal) > 85 ? 0.16 : 0.02;
-                                const invMassSum = (1 / a.mass) + (1 / b.mass);
-                                const jImp = (-(1 + restitution) * velAlongNormal) / invMassSum;
-                                const ix = jImp * nx;
-                                const iy = jImp * ny;
-                                a.vx -= ix / a.mass;
-                                a.vy -= iy / a.mass;
-                                b.vx += ix / b.mass;
-                                b.vy += iy / b.mass;
-
-                                // Tangential rolling friction
-                                const tx = -ny;
-                                const ty = nx;
-                                const vt = rvx * tx + rvy * ty;
-                                const jt = (-vt * 0.22) / invMassSum;
-                                a.vx -= (jt * tx) / a.mass;
-                                a.vy -= (jt * ty) / a.mass;
-                                b.vx += (jt * tx) / b.mass;
-                                b.vy += (jt * ty) / b.mass;
-
-                                a.omega -= (vt / Math.max(12, a.r)) * 0.12;
-                                b.omega += (vt / Math.max(12, b.r)) * 0.12;
+                        // Normal impulse (solved across every iteration for stiff multi-layer stacks!)
+                        const rvx = b.vx - a.vx;
+                        const rvy = b.vy - a.vy;
+                        const velAlongNormal = rvx * nx + rvy * ny;
+                        if (velAlongNormal < 0) {
+                            const impactSpd = -velAlongNormal;
+                            if (iter === 0 && impactSpd > 145) {
+                                if (!strongestImpact || impactSpd > strongestImpact.speed) {
+                                    strongestImpact = {
+                                        type: 'impact',
+                                        speed: impactSpd,
+                                        tier: Math.max(a.tier, b.tier),
+                                        x: a.x + nx * a.r,
+                                        y: a.y + ny * a.r
+                                    };
+                                }
                             }
+                            const e = (iter === 0 && impactSpd > RESTITUTION_VEL_THRESH) ? RESTITUTION_FRUIT : 0;
+                            const jn = (-(1 + e) * velAlongNormal) / invMassSum;
+                            const ix = jn * nx;
+                            const iy = jn * ny;
+                            a.vx -= ix * a.invMass;
+                            a.vy -= iy * a.invMass;
+                            b.vx += ix * b.invMass;
+                            b.vy += iy * b.invMass;
+
+                            // Tangential contact velocity including angular surface velocity (omega x r)
+                            // Tangent vector t = (-ny, nx)
+                            const tx = -ny;
+                            const ty = nx;
+                            const vt = (b.vx - a.vx) * tx + (b.vy - a.vy) * ty - (a.omega * a.r + b.omega * b.r);
+                            const effTangentialInvMass = invMassSum
+                                + (a.r * a.r) * a.invInertia
+                                + (b.r * b.r) * b.invInertia;
+                            let jt = -vt / effTangentialInvMass;
+                            const maxJt = jn * SKIN_FRICTION;
+                            if (jt > maxJt) jt = maxJt;
+                            else if (jt < -maxJt) jt = -maxJt;
+
+                            const ftx = jt * tx;
+                            const fty = jt * ty;
+                            a.vx -= ftx * a.invMass;
+                            a.vy -= fty * a.invMass;
+                            b.vx += ftx * b.invMass;
+                            b.vy += fty * b.invMass;
+
+                            // Coupled rolling torque on both circles
+                            a.omega += (a.r * jt) * a.invInertia;
+                            b.omega += (b.r * jt) * b.invInertia;
                         }
                     }
                 }
 
-                // Container floor and side walls
+                // 3b. Container walls & floor with angular-coupled rolling friction
                 for (let i = 0; i < active.length; i++) {
                     const f = active[i];
+                    // Left wall (normal = +1, 0; tangent = 0, +1)
                     if (f.x - f.r < minXWall) {
                         f.x = minXWall + f.r;
-                        if (f.vx < 0) f.vx = -f.vx * 0.24;
-                        f.omega = f.vy / Math.max(12, f.r) * 0.4;
+                        f.inContact = true;
+                        if (f.vx < 0) {
+                            const imp = -f.vx;
+                            const e = (iter === 0 && imp > RESTITUTION_VEL_THRESH) ? RESTITUTION_WALL : 0;
+                            const jn = (1 + e) * imp * f.mass;
+                            f.vx = e * imp;
+                            // Tangential friction along left wall
+                            const vt = f.vy - f.omega * f.r;
+                            const effInv = f.invMass + (f.r * f.r) * f.invInertia;
+                            let jt = -vt / effInv;
+                            const maxJt = jn * WALL_FRICTION;
+                            jt = Math.max(-maxJt, Math.min(maxJt, jt));
+                            f.vy += jt * f.invMass;
+                            f.omega -= (f.r * jt) * f.invInertia;
+                        }
                     } else if (f.x + f.r > maxXWall) {
+                        // Right wall
                         f.x = maxXWall - f.r;
-                        if (f.vx > 0) f.vx = -f.vx * 0.24;
-                        f.omega = -f.vy / Math.max(12, f.r) * 0.4;
+                        f.inContact = true;
+                        if (f.vx > 0) {
+                            const imp = f.vx;
+                            const e = (iter === 0 && imp > RESTITUTION_VEL_THRESH) ? RESTITUTION_WALL : 0;
+                            const jn = (1 + e) * imp * f.mass;
+                            f.vx = -e * imp;
+                            const vt = f.vy + f.omega * f.r;
+                            const effInv = f.invMass + (f.r * f.r) * f.invInertia;
+                            let jt = -vt / effInv;
+                            const maxJt = jn * WALL_FRICTION;
+                            jt = Math.max(-maxJt, Math.min(maxJt, jt));
+                            f.vy += jt * f.invMass;
+                            f.omega += (f.r * jt) * f.invInertia;
+                        }
                     }
+
+                    // Floor
                     if (f.y + f.r > floorY) {
                         f.y = floorY - f.r;
+                        f.inContact = true;
                         if (f.vy > 0) {
-                            f.vy = Math.abs(f.vy) > 90 ? -f.vy * 0.18 : 0;
+                            const imp = f.vy;
+                            if (iter === 0 && imp > 155) {
+                                if (!strongestImpact || imp > strongestImpact.speed) {
+                                    strongestImpact = {
+                                        type: 'impact',
+                                        speed: imp,
+                                        tier: f.tier,
+                                        x: f.x,
+                                        y: floorY
+                                    };
+                                }
+                            }
+                            const e = (iter === 0 && imp > RESTITUTION_VEL_THRESH) ? RESTITUTION_FLOOR : 0;
+                            const jn = (1 + e) * imp * f.mass;
+                            f.vy = -e * imp;
+
+                            // True rolling contact against floor: contact point vel = vx - omega * r
+                            const vt = f.vx - f.omega * f.r;
+                            const effInv = f.invMass + (f.r * f.r) * f.invInertia;
+                            let jt = -vt / effInv;
+                            const maxJt = jn * FLOOR_FRICTION;
+                            jt = Math.max(-maxJt, Math.min(maxJt, jt));
+                            f.vx += jt * f.invMass;
+                            f.omega -= (f.r * jt) * f.invInertia;
                         }
-                        f.vx *= 0.965;
-                        f.omega = f.vx / Math.max(12, f.r);
+                        // Gentle rolling resistance on floor so fruits settle naturally
+                        f.vx *= Math.exp(-0.9 * subDt);
                     }
+                }
+            }
+
+            // 4. Micro-velocity sleep stabilization for calm resting stacks
+            for (let i = 0; i < active.length; i++) {
+                const f = active[i];
+                clampBodyVelocities(f);
+                if (f.inContact) {
+                    const spd = Math.hypot(f.vx, f.vy);
+                    if (spd < SLEEP_LIN_SPEED && Math.abs(f.omega) < SLEEP_ANG_SPEED) {
+                        f.vx *= 0.8;
+                        f.vy *= 0.8;
+                        f.omega *= 0.75;
+                        f.resting = true;
+                    } else {
+                        f.resting = false;
+                    }
+                } else {
+                    f.resting = false;
                 }
             }
         }
 
-        // 4. Danger-line overflow check (only settled fruits with age > 1.05s)
+        if (strongestImpact) {
+            events.push(strongestImpact);
+        }
+
+        // 5. Danger-line overflow check (only settled fruits with age > 1.05s)
         let isOverflowing = false;
         for (let i = 0; i < state.fruits.length; i++) {
             const f = state.fruits[i];
@@ -479,11 +679,13 @@ const SuikaEngine = (() => {
         WALL_PAD,
         DANGER_Y,
         DROP_Y,
+        FIXED_DT,
         OVERFLOW_LIMIT,
         FRUITS,
         getTaiwanDateKey,
         createRng,
         clampDropX,
+        computeDropPreview,
         createGameState,
         setAimX,
         dropCurrentFruit,
