@@ -45,6 +45,56 @@ const SuikaEngine = (() => {
         { tier: 10, id: 'watermelon', name: '大西瓜',  emoji: '🍉', radius: 108, score: 100, color: '#16a34a', juice: '#ef4444' }
     ];
 
+    const THEMES = {
+        classic: {
+            id: 'classic',
+            name: '經典果鋪',
+            icon: '🍉',
+            items: FRUITS.map((f) => ({ name: f.name, emoji: f.emoji, color: f.color, juice: f.juice }))
+        },
+        bakery: {
+            id: 'bakery',
+            name: '夢幻甜點屋',
+            icon: '🍰',
+            items: [
+                { name: '糖果球',     emoji: '🍬', color: '#f472b6', juice: '#fbcfe8' },
+                { name: '草莓大福',   emoji: '🍡', color: '#fb7185', juice: '#ffe4e6' },
+                { name: '巧克餅乾',   emoji: '🍪', color: '#b45309', juice: '#fde68a' },
+                { name: '奶油馬卡龍', emoji: '🧁', color: '#c084fc', juice: '#f3e8ff' },
+                { name: '草莓甜甜圈', emoji: '🍩', color: '#ec4899', juice: '#f9a8d4' },
+                { name: '焦糖布丁',   emoji: '🍮', color: '#f59e0b', juice: '#fef08a' },
+                { name: '藍莓杯子糕', emoji: '🫐', color: '#6366f1', juice: '#c7d2fe' },
+                { name: '蜂蜜鬆餅',   emoji: '🧇', color: '#d97706', juice: '#fde68a' },
+                { name: '提拉米蘇',   emoji: '🍰', color: '#92400e', juice: '#fed7aa' },
+                { name: '抹茶聖代塔', emoji: '🍵', color: '#65a30d', juice: '#d9f99d' },
+                { name: '草莓千層糕', emoji: '🎂', color: '#e11d48', juice: '#fda4af' }
+            ]
+        },
+        neon: {
+            id: 'neon',
+            name: '霓虹星際球',
+            icon: '🌌',
+            items: [
+                { name: '紅矮微星',   emoji: '🔴', color: '#ff2a85', juice: '#ff85b3' },
+                { name: '電漿粉星',   emoji: '🩷', color: '#f43f5e', juice: '#fda4af' },
+                { name: '紫晶衛星',   emoji: '🟣', color: '#a855f7', juice: '#e9d5ff' },
+                { name: '橘光火星',   emoji: '🟠', color: '#fb923c', juice: '#fed7aa' },
+                { name: '熔岩行星',   emoji: '🔥', color: '#f97316', juice: '#fdba74' },
+                { name: '赤紅脈衝星', emoji: '🌟', color: '#ef4444', juice: '#fecaca' },
+                { name: '雷電金星',   emoji: '⚡', color: '#facc15', juice: '#fef08a' },
+                { name: '櫻花星雲',   emoji: '🌸', color: '#f472b6', juice: '#fbcfe8' },
+                { name: '光環土星',   emoji: '🪐', color: '#38bdf8', juice: '#bae6fd' },
+                { name: '翡翠海王星', emoji: '🟢', color: '#34d399', juice: '#a7f3d0' },
+                { name: '超新星母體', emoji: '🌌', color: '#22d3ee', juice: '#67e8f9' }
+            ]
+        }
+    };
+
+    function getThemeItem(themeId, tier) {
+        const theme = THEMES[themeId] || THEMES.classic;
+        return theme.items[tier] || THEMES.classic.items[tier] || FRUITS[0];
+    }
+
     // Weighted spawn distribution for tiers 0..4 (favors smaller starter fruits)
     const SPAWN_WEIGHTS = [0.28, 0.27, 0.21, 0.15, 0.09];
 
@@ -99,11 +149,24 @@ const SuikaEngine = (() => {
         if (!f.mass || f.mass <= 0) f.mass = f.r * f.r;
         if (!f.invMass) f.invMass = 1 / f.mass;
         if (!f.invInertia) {
-            // Solid disk moment of inertia I = 0.5 * m * r^2
             const inertia = 0.5 * f.mass * f.r * f.r;
             f.invInertia = 1 / Math.max(1, inertia);
         }
+        if (typeof f.squash !== 'number') f.squash = 0;
+        if (typeof f.squashVel !== 'number') f.squashVel = 0;
+        if (typeof f.squashAngle !== 'number') f.squashAngle = 0;
+        if (typeof f.happyTimer !== 'number') f.happyTimer = 0;
         return f;
+    }
+
+    function applySquashImpulse(f, impactSpeed, nx, ny) {
+        if (impactSpeed < 75) return;
+        const amt = Math.min(0.24, (impactSpeed - 55) / 1450);
+        if (amt > Math.abs(f.squash) * 0.75) {
+            f.squash = -amt;
+            f.squashVel = -amt * 4.5;
+            f.squashAngle = Math.atan2(ny, nx);
+        }
     }
 
     function createFruitBody(id, tier, x, y, vx = 0, vy = 0, isMerge = false) {
@@ -126,6 +189,10 @@ const SuikaEngine = (() => {
             omega: 0,
             age: 0,
             scaleAnim: isMerge ? 0.52 : 0.92,
+            squash: isMerge ? 0.22 : 0,
+            squashVel: isMerge ? 1.8 : 0,
+            squashAngle: 0,
+            happyTimer: isMerge ? 1.15 : 0,
             blinkPhase: (id * 1.37) % 6.28,
             resting: false,
             merged: false
@@ -490,8 +557,10 @@ const SuikaEngine = (() => {
                         const velAlongNormal = rvx * nx + rvy * ny;
                         if (velAlongNormal < 0) {
                             const impactSpd = -velAlongNormal;
-                            if (iter === 0 && impactSpd > 145) {
-                                if (!strongestImpact || impactSpd > strongestImpact.speed) {
+                            if (iter === 0) {
+                                applySquashImpulse(a, impactSpd, nx, ny);
+                                applySquashImpulse(b, impactSpd, -nx, -ny);
+                                if (impactSpd > 145 && (!strongestImpact || impactSpd > strongestImpact.speed)) {
                                     strongestImpact = {
                                         type: 'impact',
                                         speed: impactSpd,
@@ -583,8 +652,9 @@ const SuikaEngine = (() => {
                         f.inContact = true;
                         if (f.vy > 0) {
                             const imp = f.vy;
-                            if (iter === 0 && imp > 155) {
-                                if (!strongestImpact || imp > strongestImpact.speed) {
+                            if (iter === 0) {
+                                applySquashImpulse(f, imp, 0, 1);
+                                if (imp > 155 && (!strongestImpact || imp > strongestImpact.speed)) {
                                     strongestImpact = {
                                         type: 'impact',
                                         speed: imp,
@@ -613,10 +683,24 @@ const SuikaEngine = (() => {
                 }
             }
 
-            // 4. Micro-velocity sleep stabilization for calm resting stacks
+            // 4. Micro-velocity sleep stabilization + jelly squash spring oscillator
             for (let i = 0; i < active.length; i++) {
                 const f = active[i];
                 clampBodyVelocities(f);
+                // Damped harmonic spring for squash-and-stretch jelly bounce
+                if (Math.abs(f.squash) > 0.0008 || Math.abs(f.squashVel) > 0.005) {
+                    const springAcc = -240 * f.squash - 15 * f.squashVel;
+                    f.squashVel += springAcc * subDt;
+                    f.squash += f.squashVel * subDt;
+                    f.squash = Math.max(-0.28, Math.min(0.28, f.squash));
+                } else {
+                    f.squash = 0;
+                    f.squashVel = 0;
+                }
+                if (f.happyTimer > 0) {
+                    f.happyTimer = Math.max(0, f.happyTimer - subDt);
+                }
+
                 if (f.inContact) {
                     const spd = Math.hypot(f.vx, f.vy);
                     if (spd < SLEEP_LIN_SPEED && Math.abs(f.omega) < SLEEP_ANG_SPEED) {
@@ -661,13 +745,15 @@ const SuikaEngine = (() => {
         return events;
     }
 
-    function formatShareReport(state, bestScore = 0) {
-        const topFruit = FRUITS[state.maxTierReached] || FRUITS[0];
-        const modeLabel = state.mode === 'daily' ? `📅 每日種子 (${state.dateKey})` : '🍉 經典模式';
+    function formatShareReport(state, bestScore = 0, themeId = 'classic') {
+        const theme = THEMES[themeId] || THEMES.classic;
+        const topItem = getThemeItem(theme.id, state.maxTierReached);
+        const topLabel = theme.items[10].name;
+        const modeLabel = state.mode === 'daily' ? `📅 每日種子 (${state.dateKey})` : `${theme.icon} ${theme.name}`;
         const lines = [
             `🍉 合成大西瓜｜${modeLabel}`,
             `🏆 本局分數：${state.score.toLocaleString()} 分（最高紀錄：${Math.max(state.score, bestScore).toLocaleString()}）`,
-            `✨ 最高合成：${topFruit.emoji} ${topFruit.name}${state.watermelonsCrafted > 0 ? `（大西瓜 ×${state.watermelonsCrafted}）` : ''}`,
+            `✨ 最高合成：${topItem.emoji} ${topItem.name}${state.watermelonsCrafted > 0 ? `（${topLabel} ×${state.watermelonsCrafted}）` : ''}`,
             `來安姆工具箱一起挑戰合成大西瓜！`
         ];
         return lines.join('\n');
@@ -682,6 +768,8 @@ const SuikaEngine = (() => {
         FIXED_DT,
         OVERFLOW_LIMIT,
         FRUITS,
+        THEMES,
+        getThemeItem,
         getTaiwanDateKey,
         createRng,
         clampDropX,

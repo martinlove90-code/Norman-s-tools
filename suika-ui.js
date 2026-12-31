@@ -2,6 +2,18 @@
 (() => {
     const STORAGE_KEY = 'suikaGameProgress';
 
+    const THEME_ORDER = ['classic', 'bakery', 'neon'];
+
+    function vibrate(pattern) {
+        try {
+            if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+                navigator.vibrate(pattern);
+            }
+        } catch {
+            // ignore unsupported haptics
+        }
+    }
+
     function loadProgress() {
         try {
             const raw = typeof toolStorage !== 'undefined' ? toolStorage.get(STORAGE_KEY) : localStorage.getItem(STORAGE_KEY);
@@ -13,7 +25,8 @@
                 maxTierEver: Number(parsed.maxTierEver) || 0,
                 watermelonsEver: Number(parsed.watermelonsEver) || 0,
                 gamesPlayed: Number(parsed.gamesPlayed) || 0,
-                soundOn: parsed.soundOn !== false
+                soundOn: parsed.soundOn !== false,
+                theme: THEME_ORDER.includes(parsed.theme) ? parsed.theme : 'classic'
             };
         } catch {
             return defaultProgress();
@@ -27,7 +40,8 @@
             maxTierEver: 0,
             watermelonsEver: 0,
             gamesPlayed: 0,
-            soundOn: true
+            soundOn: true,
+            theme: 'classic'
         };
     }
 
@@ -200,12 +214,14 @@
     })();
 
     document.addEventListener('DOMContentLoaded', () => {
+        const stageShell = document.getElementById('stageShell');
         const canvas = document.getElementById('suikaCanvas');
         const nextCanvas = document.getElementById('nextFruitCanvas');
         const scoreVal = document.getElementById('scoreVal');
         const bestVal = document.getElementById('bestVal');
         const comboPill = document.getElementById('comboPill');
         const statusMsg = document.getElementById('suikaStatusMsg');
+        const themeToggleBtn = document.getElementById('themeToggleBtn');
         const soundToggleBtn = document.getElementById('soundToggleBtn');
         const modeClassicBtn = document.getElementById('modeClassicBtn');
         const modeDailyBtn = document.getElementById('modeDailyBtn');
@@ -232,6 +248,7 @@
         const progress = loadProgress();
         SuikaAudio.setEnabled(progress.soundOn);
 
+        let currentTheme = progress.theme || 'classic';
         let currentMode = 'classic';
         let state = SuikaEngine.createGameState({ mode: currentMode });
         let isDragging = false;
@@ -241,7 +258,12 @@
             particles: [],
             rings: [],
             popups: [],
-            hitShake: 0
+            confetti: [],
+            hitShake: 0,
+            hitStop: 0,
+            flashAlpha: 0,
+            flashX: 180,
+            flashY: 260
         };
 
         // Configure crisp HiDPI canvas matching logical 360x520 board
@@ -257,11 +279,12 @@
         function buildEvolutionStrip() {
             evoStrip.innerHTML = '';
             SuikaEngine.FRUITS.forEach((f) => {
+                const themed = SuikaEngine.getThemeItem(currentTheme, f.tier);
                 const chip = document.createElement('span');
                 chip.className = 'evo-chip';
                 chip.dataset.tier = String(f.tier);
-                chip.title = `${f.name} (+${f.score}分)`;
-                chip.textContent = f.emoji;
+                chip.title = `${themed.name} (+${f.score}分)`;
+                chip.textContent = themed.emoji;
                 evoStrip.appendChild(chip);
             });
         }
@@ -275,12 +298,17 @@
         }
 
         function syncHud() {
+            if (stageShell) stageShell.dataset.theme = currentTheme;
+            const themeObj = SuikaEngine.THEMES[currentTheme] || SuikaEngine.THEMES.classic;
+            themeToggleBtn.textContent = themeObj.icon;
+            themeToggleBtn.title = `目前主題：${themeObj.name}（點擊切換）`;
+
             scoreVal.textContent = state.score.toLocaleString();
             const best = Math.max(state.score, getCurrentBest());
             bestVal.textContent = best.toLocaleString();
 
-            SuikaArt.renderFruitBadge(nextCanvas, state.nextTier);
-            const nextDef = SuikaEngine.FRUITS[state.nextTier];
+            SuikaArt.renderFruitBadge(nextCanvas, state.nextTier, currentTheme);
+            const nextDef = SuikaEngine.getThemeItem(currentTheme, state.nextTier);
             nextCanvas.setAttribute('aria-label', `下一顆：${nextDef.name}`);
 
             shakeBadge.textContent = String(state.powerups.shake);
@@ -300,7 +328,6 @@
                 comboPill.hidden = true;
             }
 
-            // Highlight unlocked tiers in evolution strip
             const chips = evoStrip.children;
             for (let i = 0; i < chips.length; i++) {
                 chips[i].classList.toggle('unlocked', i <= state.maxTierReached);
@@ -323,53 +350,97 @@
             }
         }
 
+        function spawnConfetti(count = 48) {
+            const palette = ['#f43f5e', '#fbbf24', '#34d399', '#38bdf8', '#c084fc', '#fb923c', '#ffffff'];
+            for (let i = 0; i < count; i++) {
+                vfx.confetti.push({
+                    x: 20 + Math.random() * (SuikaEngine.BOARD_W - 40),
+                    y: -10 - Math.random() * 90,
+                    vx: (Math.random() - 0.5) * 90,
+                    vy: 85 + Math.random() * 140,
+                    w: 6 + Math.random() * 5,
+                    h: 4 + Math.random() * 3,
+                    rot: Math.random() * Math.PI * 2,
+                    vrot: (Math.random() - 0.5) * 9,
+                    flip: Math.random() * Math.PI * 2,
+                    vflip: 6 + Math.random() * 8,
+                    color: palette[i % palette.length],
+                    alpha: 1,
+                    life: 1.7 + Math.random() * 1.1
+                });
+            }
+        }
+
         function spawnMergeVfx(ev) {
-            const def = SuikaEngine.FRUITS[ev.tier] || SuikaEngine.FRUITS[0];
-            const count = ev.type === 'supernova' ? 36 : (10 + ev.tier * 2);
+            const baseDef = SuikaEngine.FRUITS[ev.tier] || SuikaEngine.FRUITS[0];
+            const themed = SuikaEngine.getThemeItem(currentTheme, ev.tier);
+            const count = ev.type === 'supernova' ? 42 : (12 + ev.tier * 2);
             for (let i = 0; i < count; i++) {
                 const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
-                const spd = (ev.type === 'supernova' ? 140 : 65) + Math.random() * 145;
+                const spd = (ev.type === 'supernova' ? 150 : 70) + Math.random() * 155;
                 vfx.particles.push({
                     x: ev.x,
                     y: ev.y,
                     vx: Math.cos(a) * spd,
-                    vy: Math.sin(a) * spd - 40,
+                    vy: Math.sin(a) * spd - 45,
                     size: 3 + Math.random() * (ev.type === 'supernova' ? 5.5 : 3.5),
-                    color: i % 3 === 0 ? '#ffffff' : (i % 2 === 0 ? def.juice : def.color),
+                    color: i % 3 === 0 ? '#ffffff' : (i % 2 === 0 ? themed.juice : themed.color),
                     alpha: 1,
-                    life: 0.45 + Math.random() * 0.35
+                    life: 0.48 + Math.random() * 0.35
                 });
             }
             vfx.rings.push({
                 x: ev.x,
                 y: ev.y,
-                r: def.radius * 0.45,
-                maxR: def.radius * (ev.type === 'supernova' ? 2.6 : 1.75),
-                color: ev.type === 'supernova' ? '#facc15' : def.juice,
-                width: ev.type === 'supernova' ? 6 : 3.5,
-                alpha: 0.9
+                r: baseDef.radius * 0.45,
+                maxR: baseDef.radius * (ev.type === 'supernova' ? 2.8 : 1.85),
+                color: ev.type === 'supernova' ? '#facc15' : themed.juice,
+                width: ev.type === 'supernova' ? 6 : 3.8,
+                alpha: 0.92
             });
             const label = ev.type === 'supernova'
-                ? `🍉 終極爆破 +${ev.points}!`
+                ? `${themed.emoji} 終極爆破 +${ev.points}!`
                 : (ev.combo >= 2 ? `+${ev.points} (${ev.combo}連!)` : `+${ev.points}`);
             vfx.popups.push({
                 x: Math.max(46, Math.min(SuikaEngine.BOARD_W - 46, ev.x)),
                 y: Math.max(30, ev.y - 12),
-                vy: -48,
+                vy: -52,
                 text: label,
-                color: ev.type === 'supernova' || ev.isWatermelon ? '#dc2626' : '#b45309',
-                size: ev.type === 'supernova' || ev.isWatermelon ? 18 : (ev.combo >= 2 ? 16 : 14),
+                color: ev.type === 'supernova' || ev.isWatermelon ? '#dc2626' : (currentTheme === 'neon' ? '#fde047' : '#b45309'),
+                size: ev.type === 'supernova' || ev.isWatermelon ? 19 : (ev.combo >= 2 ? 16 : 14),
                 alpha: 1
             });
+
+            // High-tier Hit-Stop, Full-Jar Confetti, Golden Radial Flash & Haptics!
             if (ev.type === 'supernova' || ev.isWatermelon) {
-                vfx.hitShake = 7;
+                vfx.hitShake = 8.5;
+                vfx.hitStop = 0.13;
+                vfx.flashAlpha = 0.9;
+                vfx.flashX = ev.x;
+                vfx.flashY = ev.y;
+                spawnConfetti(58);
+                vibrate([25, 35, 25, 35, 45]);
+            } else if (ev.tier >= 8) {
+                vfx.hitShake = 5.5;
+                vfx.hitStop = 0.08;
+                vfx.flashAlpha = 0.55;
+                vfx.flashX = ev.x;
+                vfx.flashY = ev.y;
+                if (ev.tier >= 9) spawnConfetti(32);
+                vibrate([18, 28, 24]);
+            } else if (ev.combo >= 3) {
+                vfx.hitShake = 4;
+                vibrate([14, 24, 18]);
             } else if (ev.tier >= 6) {
                 vfx.hitShake = 3.5;
+                vibrate(16);
+            } else {
+                vibrate(11);
             }
         }
 
         function spawnPopVfx(fruit) {
-            const def = SuikaEngine.FRUITS[fruit.tier];
+            const themed = SuikaEngine.getThemeItem(currentTheme, fruit.tier);
             for (let i = 0; i < 16; i++) {
                 const a = (Math.PI * 2 * i) / 16;
                 const spd = 70 + Math.random() * 110;
@@ -379,7 +450,7 @@
                     vx: Math.cos(a) * spd,
                     vy: Math.sin(a) * spd - 30,
                     size: 3.5 + Math.random() * 3,
-                    color: i % 2 === 0 ? def.color : def.juice,
+                    color: i % 2 === 0 ? themed.color : themed.juice,
                     alpha: 1,
                     life: 0.45
                 });
@@ -388,7 +459,7 @@
                 x: fruit.x,
                 y: fruit.y - 10,
                 vy: -42,
-                text: `🔨 敲碎 ${def.name}`,
+                text: `🔨 敲碎 ${themed.name}`,
                 color: '#dc2626',
                 size: 14,
                 alpha: 1
@@ -397,6 +468,7 @@
 
         function updateVfx(dt) {
             if (vfx.hitShake > 0) vfx.hitShake = Math.max(0, vfx.hitShake - dt * 22);
+            if (vfx.flashAlpha > 0) vfx.flashAlpha = Math.max(0, vfx.flashAlpha - dt * 2.6);
             for (let i = vfx.particles.length - 1; i >= 0; i--) {
                 const p = vfx.particles[i];
                 p.vy += 420 * dt;
@@ -411,6 +483,18 @@
                 r.r += (r.maxR - r.r) * Math.min(1, dt * 11);
                 r.alpha -= dt * 2.4;
                 if (r.alpha <= 0) vfx.rings.splice(i, 1);
+            }
+            for (let i = vfx.confetti.length - 1; i >= 0; i--) {
+                const c = vfx.confetti[i];
+                c.vy += 155 * dt;
+                c.vx *= Math.exp(-0.6 * dt);
+                c.x += (c.vx + Math.sin(c.flip * 0.7) * 28) * dt;
+                c.y += c.vy * dt;
+                c.rot += c.vrot * dt;
+                c.flip += c.vflip * dt;
+                c.life -= dt;
+                c.alpha = Math.min(1, Math.max(0, c.life * 1.4));
+                if (c.life <= 0 || c.y > SuikaEngine.BOARD_H + 20) vfx.confetti.splice(i, 1);
             }
             for (let i = vfx.popups.length - 1; i >= 0; i--) {
                 const pop = vfx.popups[i];
@@ -567,6 +651,18 @@
             if (currentMode !== 'daily') startNewGame('daily');
         });
 
+        themeToggleBtn.addEventListener('click', () => {
+            const idx = THEME_ORDER.indexOf(currentTheme);
+            currentTheme = THEME_ORDER[(idx + 1) % THEME_ORDER.length];
+            progress.theme = currentTheme;
+            saveProgress(progress);
+            buildEvolutionStrip();
+            const themeObj = SuikaEngine.THEMES[currentTheme];
+            statusMsg.textContent = `${themeObj.icon} 已切換為「${themeObj.name}」主題！`;
+            vibrate(10);
+            syncHud();
+        });
+
         soundToggleBtn.addEventListener('click', () => {
             progress.soundOn = !progress.soundOn;
             SuikaAudio.setEnabled(progress.soundOn);
@@ -575,7 +671,7 @@
         });
 
         overShareBtn.addEventListener('click', async () => {
-            const text = SuikaEngine.formatShareReport(state, getCurrentBest());
+            const text = SuikaEngine.formatShareReport(state, getCurrentBest(), currentTheme);
             try {
                 await navigator.clipboard.writeText(text);
                 overShareBtn.textContent = '✅ 已複製戰績！';
@@ -596,8 +692,9 @@
                     needSync = true;
                     spawnMergeVfx(ev);
                     if (ev.isWatermelon) {
+                        const topDef = SuikaEngine.getThemeItem(currentTheme, 10);
                         SuikaAudio.playWatermelonFanfare();
-                        statusMsg.textContent = '🍉 恭喜合成超巨大西瓜！！再合成一顆即可觸發終極爆破！';
+                        statusMsg.textContent = `${topDef.emoji} 恭喜合成終極「${topDef.name}」！！再合一個觸發終極爆破！`;
                     } else {
                         SuikaAudio.playMerge(ev.tier, ev.combo);
                         if (ev.combo >= 3) {
@@ -608,7 +705,7 @@
                     needSync = true;
                     spawnMergeVfx(ev);
                     SuikaAudio.playWatermelonFanfare();
-                    statusMsg.textContent = `💥 雙西瓜終極爆破！狂賺 +${ev.points} 分並騰出超大空間！`;
+                    statusMsg.textContent = `💥 雙頂階終極爆破！狂賺 +${ev.points} 分並騰出超大空間！`;
                 } else if (ev.type === 'impact') {
                     SuikaAudio.playImpact(ev.speed, ev.tier);
                 } else if (ev.type === 'gameover') {
@@ -621,8 +718,17 @@
         function tick(nowMs) {
             const frameDt = Math.min(0.066, Math.max(0.001, (nowMs - lastFrameMs) / 1000));
             lastFrameMs = nowMs;
-            accumulator += frameDt;
 
+            // Brief dramatic Hit-Stop freeze-frame on monumental merges (tier >= 8 / Watermelon)
+            if (vfx.hitStop > 0) {
+                vfx.hitStop = Math.max(0, vfx.hitStop - frameDt);
+                updateVfx(frameDt * 0.45);
+                SuikaArt.drawScene(ctx, state, vfx, nowMs, currentTheme);
+                requestAnimationFrame(tick);
+                return;
+            }
+
+            accumulator += frameDt;
             let steps = 0;
             while (accumulator >= FIXED_DT && steps < 4) {
                 const events = SuikaEngine.stepPhysics(state, FIXED_DT);
@@ -633,7 +739,7 @@
             if (steps === 4) accumulator = 0;
 
             updateVfx(frameDt);
-            SuikaArt.drawScene(ctx, state, vfx, nowMs);
+            SuikaArt.drawScene(ctx, state, vfx, nowMs, currentTheme);
             requestAnimationFrame(tick);
         }
 

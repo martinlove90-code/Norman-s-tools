@@ -51,9 +51,10 @@ body.suika-page .suika-title-row h1 {
     flex-shrink: 0;
 }
 
-body.suika-page button.suika-mode-btn,
-body.suika-page button.suika-icon-btn {
+body.suika-page .container.suika-app button.suika-mode-btn,
+body.suika-page .container.suika-app button.suika-icon-btn {
     width: auto;
+    min-width: 0;
     min-height: 0;
     height: auto;
     margin: 0;
@@ -61,8 +62,8 @@ body.suika-page button.suika-icon-btn {
     background: rgba(30, 41, 59, 0.85);
     color: #cbd5e1;
     border-radius: 9px;
-    padding: 5px 8px;
-    font-size: 0.76rem;
+    padding: 5px 7px !important;
+    font-size: 0.74rem;
     font-weight: 700;
     line-height: 1.15;
     white-space: nowrap;
@@ -71,16 +72,16 @@ body.suika-page button.suika-icon-btn {
     transition: transform 0.14s ease, background 0.15s ease, border-color 0.15s ease;
 }
 
-body.suika-page button.suika-mode-btn.active {
+body.suika-page .container.suika-app button.suika-mode-btn.active {
     background: linear-gradient(135deg, #f59e0b, #ea580c);
     color: #fffbeb;
     border-color: rgba(254, 215, 170, 0.75);
     box-shadow: 0 3px 10px rgba(234, 88, 12, 0.35);
 }
 
-body.suika-page button.suika-icon-btn {
-    padding: 5px 7px;
-    font-size: 0.84rem;
+body.suika-page .container.suika-app button.suika-icon-btn {
+    padding: 5px 6px !important;
+    font-size: 0.82rem;
 }
 
 .suika-daily-badge {
@@ -181,6 +182,19 @@ body.suika-page button.suika-icon-btn {
     border: 3px solid #d97706;
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(254, 243, 199, 0.35);
     background: #fef7e4;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.suika-stage-shell[data-theme="bakery"] {
+    border-color: #ec4899;
+    box-shadow: 0 10px 28px rgba(219, 39, 119, 0.32), inset 0 0 0 1px rgba(255, 228, 230, 0.45);
+    background: #fff5f7;
+}
+
+.suika-stage-shell[data-theme="neon"] {
+    border-color: #22d3ee;
+    box-shadow: 0 0 24px rgba(34, 211, 238, 0.38), 0 12px 30px rgba(0, 0, 0, 0.55);
+    background: #090d1f;
 }
 
 .suika-canvas {
@@ -417,8 +431,8 @@ body.suika-page button.suika-btn-swap {
     .suika-stage-shell {
         max-width: min(360px, calc((100dvh - 290px) * 0.692));
     }
-    .suika-title-row h1 {
-        font-size: 1.12rem;
+    body.suika-page .suika-title-row h1 {
+        font-size: 1.02rem;
     }
     .suika-stat-val {
         font-size: 1.05rem;

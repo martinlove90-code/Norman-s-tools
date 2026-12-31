@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>合成大西瓜 Suika Merge・安姆工具箱</title>
     <link rel="stylesheet" href="theme.css">
-    <link rel="stylesheet" href="suika-game.css?v=3">
+    <link rel="stylesheet" href="suika-game.css?v=7">
     <meta name="theme-color" content="#0f172a">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -21,9 +21,10 @@
         <header class="suika-top-bar">
             <div class="suika-title-row">
                 <h1>🍉 合成大西瓜</h1>
-                <div class="suika-mode-group" role="group" aria-label="選擇遊戲模式">
+                <div class="suika-mode-group" role="group" aria-label="選擇遊戲模式與主題">
                     <button type="button" id="modeClassicBtn" class="suika-mode-btn active" aria-pressed="true">🍉 經典</button>
                     <button type="button" id="modeDailyBtn" class="suika-mode-btn" aria-pressed="false">📅 每日</button>
+                    <button type="button" id="themeToggleBtn" class="suika-icon-btn" aria-label="切換視覺主題" title="切換主題：經典果鋪 / 夢幻甜點屋 / 霓虹星際球">🎨</button>
                     <button type="button" id="soundToggleBtn" class="suika-icon-btn" aria-pressed="true" aria-label="切換音效" title="切換音效">🔊</button>
                 </div>
             </div>
@@ -48,7 +49,7 @@
             <div id="evoStrip" class="suika-evo-strip" aria-label="水果合成進化圖鑑"></div>
         </header>
 
-        <section class="suika-stage-shell" aria-label="合成大西瓜物理舞台">
+        <section id="stageShell" class="suika-stage-shell" data-theme="classic" aria-label="合成大西瓜物理舞台">
             <div id="comboPill" class="suika-combo-pill" hidden>🔥 COMBO ×2</div>
             <canvas id="suikaCanvas" class="suika-canvas" aria-label="合成大西瓜畫布"></canvas>
 
@@ -93,9 +94,9 @@
     </main>
 
     <script src="storage.js"></script>
-    <script src="suika-engine.js?v=2"></script>
-    <script src="suika-art.js?v=2"></script>
-    <script src="suika-ui.js?v=2"></script>
+    <script src="suika-engine.js?v=3"></script>
+    <script src="suika-art.js?v=3"></script>
+    <script src="suika-ui.js?v=3"></script>
     <script src="pwa-register.js?v=1" defer></script>
 </body>
 </html>

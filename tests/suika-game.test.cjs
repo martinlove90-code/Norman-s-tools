@@ -178,3 +178,28 @@ test('SuikaGame upgraded solver delivers angular-coupled rolling torque and calm
         assert.ok(Math.hypot(f.vx, f.vy) < 40, `Expected settled stack, got speed=${Math.hypot(f.vx, f.vy)}`);
     }
 });
+
+test('SuikaGame provides 3 visual themes (classic, bakery, neon) and jelly squash-and-stretch spring physics', () => {
+    for (const tid of ['classic', 'bakery', 'neon']) {
+        assert.ok(SuikaEngine.THEMES[tid], `Missing theme ${tid}`);
+        assert.equal(SuikaEngine.THEMES[tid].items.length, 11);
+        const top = SuikaEngine.getThemeItem(tid, 10);
+        assert.ok(top.name && top.emoji);
+    }
+    const state = SuikaEngine.createGameState({ seed: 303 });
+    const f = SuikaEngine.dropCurrentFruit(state);
+    let sawSquash = false;
+    for (let i = 0; i < 90; i++) {
+        SuikaEngine.stepPhysics(state, SuikaEngine.FIXED_DT);
+        if (Math.abs(f.squash) > 0.03) sawSquash = true;
+    }
+    assert.equal(sawSquash, true, 'Expected jelly squash deformation upon landing impact');
+    // After settling, spring returns cleanly near 0
+    for (let i = 0; i < 90; i++) {
+        SuikaEngine.stepPhysics(state, SuikaEngine.FIXED_DT);
+    }
+    assert.ok(Math.abs(f.squash) < 0.01, `Expected squash spring to damp to ~0, got ${f.squash}`);
+
+    const bakeryReport = SuikaEngine.formatShareReport(state, 888, 'bakery');
+    assert.ok(bakeryReport.includes('夢幻甜點屋'));
+});
