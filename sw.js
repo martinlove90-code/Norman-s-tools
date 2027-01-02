@@ -1,5 +1,5 @@
-/* Service Worker for 安姆的專屬控制台 (Norman's Tools) v4.6 */
-const CACHE_VERSION = 'norman-tools-v4.6';
+/* Service Worker for 安姆的專屬控制台 (Norman's Tools) v4.7 */
+const CACHE_VERSION = 'norman-tools-v4.7';
 const CORE_ASSETS = [
     './',
     './index.html',

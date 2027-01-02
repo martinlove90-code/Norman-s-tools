@@ -309,13 +309,21 @@
             };
         }
 
-        function clientToCell(clientX, clientY) {
+        function clientToCell(clientX, clientY, clampInsideCanvas = false) {
             const rect = canvas.getBoundingClientRect();
             const x = clientX - rect.left;
             const y = clientY - rect.top;
+            const inCanvas = x >= 0 && x <= rect.width && y >= 0 && y <= rect.height;
             const stride = layout.cellSize + layout.gap;
             const relX = x - layout.offsetX;
             const relY = y - layout.offsetY;
+
+            if (clampInsideCanvas && inCanvas && state) {
+                const col = Math.max(1, Math.min(state.cols, Math.floor(relX / stride) + 1));
+                const row = Math.max(1, Math.min(state.rows, Math.floor(relY / stride) + 1));
+                return { row, col, inside: true };
+            }
+
             if (relX < -layout.gap || relY < -layout.gap) return { row: 0, col: 0, inside: false };
             const col = Math.floor(relX / stride) + 1;
             const row = Math.floor(relY / stride) + 1;
@@ -463,76 +471,9 @@
             }, 340);
         }
 
-        // Pointer Events (strictly tracks ONLY the first active finger)
-        canvas.addEventListener('pointerdown', (ev) => {
-            if (!state || state.completed || !winModal.hidden || !deadlockModal.hidden) return;
-            // Allow tapping immediately during short bloom celebration to skip wait
-            if (activePointerId !== null) return; // Ignore 2nd finger!
-            ev.preventDefault();
+        let visRect = null;
 
-            const hit = clientToCell(ev.clientX, ev.clientY);
-            if (!hit.inside) return;
-            const blk = BlockBloomEngine.getBlockAt(state, hit.row, hit.col);
-            if (!blk) return;
-
-            activePointerId = ev.pointerId;
-            dragBlockId = blk.id;
-            dragEndRow = blk.row;
-            dragEndCol = blk.col;
-            dragEval = BlockBloomEngine.evaluateDrag(state, blk.id, blk.row, blk.col);
-            lastExactAlert = dragEval.status === 'exact';
-            try { canvas.setPointerCapture(ev.pointerId); } catch {}
-            BloomAudio.playTick(1);
-            triggerHaptic(6);
-            updatePreviewPill();
-        });
-
-        canvas.addEventListener('pointermove', (ev) => {
-            if (activePointerId === null || ev.pointerId !== activePointerId || !dragBlockId) return;
-            ev.preventDefault();
-
-            const hit = clientToCell(ev.clientX, ev.clientY);
-            if (!hit.inside) {
-                if (dragEval && !dragEval.outOfBounds) {
-                    dragEval = BlockBloomEngine.evaluateDrag(state, dragBlockId, 0, 0);
-                    lastExactAlert = false;
-                    updatePreviewPill();
-                }
-                return;
-            }
-            if (hit.row !== dragEndRow || hit.col !== dragEndCol || (dragEval && dragEval.outOfBounds)) {
-                dragEndRow = hit.row;
-                dragEndCol = hit.col;
-                dragEval = BlockBloomEngine.evaluateDrag(state, dragBlockId, dragEndRow, dragEndCol);
-                if (dragEval.status === 'exact') {
-                    if (!lastExactAlert) {
-                        BloomAudio.playExact();
-                        triggerHaptic(16);
-                        lastExactAlert = true;
-                    }
-                } else {
-                    lastExactAlert = false;
-                    BloomAudio.playTick(dragEval.area || 1);
-                    triggerHaptic(5);
-                }
-                updatePreviewPill();
-            }
-        });
-
-        function finishPointer(ev, cancelled = false) {
-            if (activePointerId === null || ev.pointerId !== activePointerId) return;
-            try { canvas.releasePointerCapture(ev.pointerId); } catch {}
-            const blkId = dragBlockId;
-            const endR = dragEndRow;
-            const endC = dragEndCol;
-            const evResult = dragEval;
-            cancelActiveDrag();
-
-            if (cancelled || !blkId || !evResult || evResult.outOfBounds) {
-                BloomAudio.playSnapBack();
-                return;
-            }
-
+        function executeCommit(blkId, endR, endC) {
             const res = BlockBloomEngine.commitDrag(state, blkId, endR, endC);
             if (res.cleared) {
                 spawnBloomVfx(res.eval.cells, res.removedBlock.direction);
@@ -548,7 +489,102 @@
                 } else {
                     statusMsg.textContent = `🌸 綻放成功！還剩 ${state.blocks.length} 個種子方塊。`;
                 }
-            } else {
+                return true;
+            }
+            return false;
+        }
+
+        // Pointer Events (strictly tracks ONLY the first active finger)
+        canvas.addEventListener('pointerdown', (ev) => {
+            if (!state || state.completed || !winModal.hidden || !deadlockModal.hidden) return;
+            if (activePointerId !== null) return; // Ignore 2nd finger!
+            ev.preventDefault();
+
+            const hit = clientToCell(ev.clientX, ev.clientY, false);
+            if (!hit.inside) return;
+            const blk = BlockBloomEngine.getBlockAt(state, hit.row, hit.col);
+            if (!blk) return;
+
+            activePointerId = ev.pointerId;
+            dragBlockId = blk.id;
+            dragEndRow = blk.row;
+            dragEndCol = blk.col;
+            dragEval = BlockBloomEngine.evaluateDrag(state, blk.id, blk.row, blk.col);
+            const startBox = cellToRect(blk.row, blk.col);
+            visRect = { x: startBox.x, y: startBox.y, w: startBox.w, h: startBox.h };
+            lastExactAlert = dragEval.status === 'exact';
+            try { canvas.setPointerCapture(ev.pointerId); } catch {}
+
+            // Instant bloom if a 1-cell block is tapped
+            if (dragEval.valid && dragEval.status === 'exact') {
+                const id = dragBlockId;
+                const r = dragEndRow;
+                const c = dragEndCol;
+                try { canvas.releasePointerCapture(ev.pointerId); } catch {}
+                cancelActiveDrag();
+                visRect = null;
+                executeCommit(id, r, c);
+                return;
+            }
+
+            BloomAudio.playTick(1);
+            triggerHaptic(6);
+            updatePreviewPill();
+        });
+
+        canvas.addEventListener('pointermove', (ev) => {
+            if (activePointerId === null || ev.pointerId !== activePointerId || !dragBlockId) return;
+            ev.preventDefault();
+
+            const hit = clientToCell(ev.clientX, ev.clientY, true);
+            if (!hit.inside) {
+                if (dragEval && !dragEval.outOfBounds) {
+                    dragEval = BlockBloomEngine.evaluateDrag(state, dragBlockId, 0, 0);
+                    lastExactAlert = false;
+                    updatePreviewPill();
+                }
+                return;
+            }
+            if (hit.row !== dragEndRow || hit.col !== dragEndCol || (dragEval && dragEval.outOfBounds)) {
+                dragEndRow = hit.row;
+                dragEndCol = hit.col;
+                dragEval = BlockBloomEngine.evaluateDrag(state, dragBlockId, dragEndRow, dragEndCol);
+
+                // Instant Auto-Bloom as soon as exact legal area is reached — effortless flow!
+                if (dragEval.valid && dragEval.status === 'exact') {
+                    const id = dragBlockId;
+                    const r = dragEndRow;
+                    const c = dragEndCol;
+                    try { canvas.releasePointerCapture(ev.pointerId); } catch {}
+                    cancelActiveDrag();
+                    visRect = null;
+                    executeCommit(id, r, c);
+                    return;
+                }
+
+                lastExactAlert = false;
+                BloomAudio.playTick(dragEval.area || 1);
+                triggerHaptic(5);
+                updatePreviewPill();
+            }
+        });
+
+        function finishPointer(ev, cancelled = false) {
+            if (activePointerId === null || ev.pointerId !== activePointerId) return;
+            try { canvas.releasePointerCapture(ev.pointerId); } catch {}
+            const blkId = dragBlockId;
+            const endR = dragEndRow;
+            const endC = dragEndCol;
+            const evResult = dragEval;
+            cancelActiveDrag();
+            visRect = null;
+
+            if (cancelled || !blkId || !evResult || evResult.outOfBounds) {
+                BloomAudio.playSnapBack();
+                return;
+            }
+
+            if (!executeCommit(blkId, endR, endC)) {
                 BloomAudio.playSnapBack();
             }
         }
@@ -725,16 +761,26 @@
                 ctx.restore();
             }
 
-            // 3. Active drag selection rectangle preview
+            // 3. Active drag selection rectangle preview (silky interpolated glide)
             if (dragBlockId && dragEval && dragEval.rect) {
                 const dr = dragEval.rect;
                 const tl = cellToRect(dr.minR, dr.minC);
                 const br = cellToRect(dr.maxR, dr.maxC);
-                const rw = (br.x + br.w) - tl.x;
-                const rh = (br.y + br.h) - tl.y;
+                const tw = (br.x + br.w) - tl.x;
+                const th = (br.y + br.h) - tl.y;
+
+                if (!visRect) {
+                    visRect = { x: tl.x, y: tl.y, w: tw, h: th };
+                } else {
+                    const k = 0.38;
+                    visRect.x += (tl.x - visRect.x) * k;
+                    visRect.y += (tl.y - visRect.y) * k;
+                    visRect.w += (tw - visRect.w) * k;
+                    visRect.h += (th - visRect.h) * k;
+                }
 
                 ctx.save();
-                roundRectPath(ctx, tl.x - 2, tl.y - 2, rw + 4, rh + 4, 12);
+                roundRectPath(ctx, visRect.x - 2, visRect.y - 2, visRect.w + 4, visRect.h + 4, 12);
                 if (dragEval.status === 'exact') {
                     ctx.fillStyle = 'rgba(34, 197, 94, 0.34)';
                     ctx.strokeStyle = '#16a34a';
@@ -764,7 +810,14 @@
                 const isDraggingThis = dragBlockId === b.id;
 
                 ctx.save();
-                if (isHinted) {
+                if (isDraggingThis) {
+                    ctx.translate(box.x + box.w * 0.5, box.y + box.h * 0.5);
+                    ctx.scale(1.06, 1.06);
+                    ctx.translate(-(box.x + box.w * 0.5), -(box.y + box.h * 0.5));
+                    ctx.shadowColor = 'rgba(15, 23, 42, 0.30)';
+                    ctx.shadowBlur = 12;
+                    ctx.shadowOffsetY = 4;
+                } else if (isHinted) {
                     const pulse = 1 + Math.sin(nowMs * 0.009) * 0.06;
                     ctx.translate(box.x + box.w * 0.5, box.y + box.h * 0.5);
                     ctx.scale(pulse, pulse);
@@ -773,8 +826,8 @@
                     ctx.shadowBlur = 16;
                 } else {
                     ctx.shadowColor = 'rgba(15, 23, 42, 0.24)';
-                    ctx.shadowBlur = isDraggingThis ? 10 : 5;
-                    ctx.shadowOffsetY = isDraggingThis ? 4 : 2.5;
+                    ctx.shadowBlur = 5;
+                    ctx.shadowOffsetY = 2.5;
                 }
 
                 const grad = ctx.createLinearGradient(box.x, box.y, box.x, box.y + box.h);
