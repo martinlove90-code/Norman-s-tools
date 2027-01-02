@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>方塊大滿足 Block Bloom・安姆工具箱</title>
+    <link rel="stylesheet" href="theme.css">
+    <link rel="stylesheet" href="block-bloom.css?v=1">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body class="tool-page bloom-page">
+    <nav class="site-header" aria-label="網站導覽">
+        <a href="index.html" class="site-brand"><span class="brand-mark" aria-hidden="true">✦</span>安姆工具箱</a>
+        <a href="index.html" class="back-link">← 返回控制台</a>
+    </nav>
+
+    <main class="container bloom-app">
+        <!-- Home View -->
+        <section id="homeView" class="bloom-home-card" aria-label="方塊大滿足首頁">
+            <div class="bloom-hero-icon" aria-hidden="true">🌸</div>
+            <h1 class="bloom-hero-title">方塊大滿足</h1>
+            <p class="bloom-hero-sub">Block Bloom・花園數字面積解謎</p>
+            <div id="homeProgressPill" class="bloom-progress-pill">🌱 已綻放 0 / 30 關</div>
+            <p class="bloom-hero-desc">按住種子方塊拖曳覆蓋剛好的格數，讓花朵盛放騰出空間，清空整個花園棋盤！</p>
+            <div class="bloom-home-actions">
+                <button type="button" id="homeContinueBtn" class="bloom-btn-primary">▶ 繼續遊戲（第 1 關）</button>
+                <div class="bloom-home-row">
+                    <button type="button" id="homeLevelsBtn" class="bloom-btn-soft">🗺️ 選擇關卡</button>
+                    <button type="button" id="homeSettingsBtn" class="bloom-btn-soft">⚙️ 設定</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Game View -->
+        <section id="gameView" class="bloom-game-view" hidden aria-label="方塊大滿足遊戲畫面">
+            <header class="bloom-top-bar">
+                <div class="bloom-level-meta">
+                    <span id="levelBadge" class="bloom-level-badge">第 1 關</span>
+                    <span id="stageTitle" class="bloom-stage-title">花園初綻・教學關</span>
+                </div>
+                <div class="bloom-top-actions">
+                    <span id="remainBadge" class="bloom-remain-badge" title="剩餘種子方塊">🌱 3</span>
+                    <button type="button" id="pauseBtn" class="bloom-icon-btn" aria-label="暫停與選單" title="暫停 / 選關 / 設定">⏸️</button>
+                </div>
+            </header>
+
+            <div id="stageContainer" class="bloom-stage-shell">
+                <div id="dragPreviewPill" class="bloom-drag-pill" hidden>0 / 4</div>
+                <canvas id="bloomCanvas" class="bloom-canvas" aria-label="方塊大滿足花園棋盤"></canvas>
+
+                <!-- Win Overlay (tap or button skips celebration immediately) -->
+                <div id="winModal" class="bloom-modal" hidden>
+                    <div class="bloom-modal-card bloom-win-card" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+                        <div class="bloom-modal-emoji" aria-hidden="true">🌸✨</div>
+                        <h2 id="winTitle">本關完成！</h2>
+                        <p id="winSub" class="bloom-modal-sub">整座花園都綻放開來了！</p>
+                        <div class="bloom-modal-actions">
+                            <button type="button" id="nextLevelBtn" class="bloom-btn-primary">下一關 →</button>
+                            <button type="button" id="winReplayBtn" class="bloom-btn-soft">🔄 重玩本關</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Deadlock Notice -->
+                <div id="deadlockModal" class="bloom-modal" hidden>
+                    <div class="bloom-modal-card" role="dialog" aria-modal="true" aria-labelledby="deadlockTitle">
+                        <div class="bloom-modal-emoji" aria-hidden="true">🪨💦</div>
+                        <h2 id="deadlockTitle">目前無合法操作</h2>
+                        <p id="deadlockDesc" class="bloom-modal-sub">請重新開始本關。</p>
+                        <div class="bloom-modal-actions">
+                            <button type="button" id="deadlockRestartBtn" class="bloom-btn-primary">🔄 重新開始</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <p id="bloomStatusMsg" class="bloom-status-msg" role="status" aria-live="polite">按住種子方塊拖曳覆蓋剛好的格數！</p>
+
+            <div class="bloom-dock" role="group" aria-label="遊戲操作按鈕">
+                <button type="button" id="hintBtn" class="bloom-dock-btn bloom-btn-hint">
+                    <span class="dock-icon" aria-hidden="true">💡</span>
+                    <span id="hintBtnLabel" class="dock-label">提示</span>
+                </button>
+                <button type="button" id="restartBtn" class="bloom-dock-btn">
+                    <span class="dock-icon" aria-hidden="true">🔄</span>
+                    <span class="dock-label">重新開始</span>
+                </button>
+                <button type="button" id="quickLevelsBtn" class="bloom-dock-btn">
+                    <span class="dock-icon" aria-hidden="true">🗺️</span>
+                    <span class="dock-label">選關</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Pause Modal -->
+        <div id="pauseModal" class="bloom-overlay-modal" hidden>
+            <div class="bloom-modal-card" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+                <h2 id="pauseTitle">⏸️ 遊戲暫停</h2>
+                <p id="pauseSub" class="bloom-modal-sub">第 1 關</p>
+                <div class="bloom-modal-actions">
+                    <button type="button" id="resumeBtn" class="bloom-btn-primary">▶ 繼續遊玩</button>
+                    <button type="button" id="pauseLevelsBtn" class="bloom-btn-soft">🗺️ 選擇關卡</button>
+                    <button type="button" id="pauseSettingsBtn" class="bloom-btn-soft">⚙️ 音效與震動設定</button>
+                    <button type="button" id="pauseHomeBtn" class="bloom-btn-soft">🏡 返回首頁</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Level Select Modal -->
+        <div id="levelModal" class="bloom-overlay-modal" hidden>
+            <div class="bloom-modal-card bloom-levels-card" role="dialog" aria-modal="true" aria-labelledby="levelModalTitle">
+                <div class="bloom-modal-header">
+                    <h2 id="levelModalTitle">🗺️ 選擇關卡（30 關）</h2>
+                    <button type="button" id="levelModalCloseBtn" class="bloom-close-btn" aria-label="關閉選關視窗">✕</button>
+                </div>
+                <div id="levelGrid" class="bloom-level-grid"></div>
+            </div>
+        </div>
+
+        <!-- Settings Modal -->
+        <div id="settingsModal" class="bloom-overlay-modal" hidden>
+            <div class="bloom-modal-card" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+                <div class="bloom-modal-header">
+                    <h2 id="settingsTitle">⚙️ 遊戲設定</h2>
+                    <button type="button" id="settingsCloseBtn" class="bloom-close-btn" aria-label="關閉設定視窗">✕</button>
+                </div>
+                <div class="bloom-setting-list">
+                    <label class="bloom-setting-row">
+                        <span>🔊 遊戲音效</span>
+                        <input type="checkbox" id="soundSettingToggle" checked>
+                    </label>
+                    <label class="bloom-setting-row">
+                        <span>📳 震動觸覺回饋</span>
+                        <input type="checkbox" id="hapticSettingToggle" checked>
+                    </label>
+                </div>
+                <div class="bloom-modal-actions">
+                    <button type="button" id="resetProgressBtn" class="bloom-btn-danger">🗑️ 清除所有通關進度</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="storage.js"></script>
+    <script src="block-bloom-engine.js?v=1"></script>
+    <script src="block-bloom-levels.js?v=1"></script>
+    <script src="block-bloom-ui.js?v=1"></script>
+    <script src="pwa-register.js?v=1" defer></script>
+</body>
+</html>

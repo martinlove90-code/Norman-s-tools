@@ -1,0 +1,487 @@
+/* Block Bloom (方塊大滿足) — Garden Theme Portrait One-Hand Mobile-First Styles */
+body.bloom-page {
+    padding-bottom: 12px;
+}
+
+.bloom-page .site-header {
+    padding: 8px 14px;
+    margin-bottom: 6px;
+}
+
+.bloom-page .container.bloom-app {
+    width: 100%;
+    max-width: 440px;
+    min-width: 0;
+    box-sizing: border-box;
+    margin: 0 auto;
+    padding: 10px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* Home Card */
+.bloom-home-card {
+    background: linear-gradient(165deg, rgba(20, 83, 45, 0.42), rgba(30, 41, 59, 0.92));
+    border: 1.5px solid rgba(134, 239, 172, 0.35);
+    border-radius: 20px;
+    padding: 26px 20px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.38);
+}
+
+.bloom-home-card[hidden],
+.bloom-game-view[hidden] {
+    display: none;
+}
+
+.bloom-hero-icon {
+    font-size: 3.2rem;
+    line-height: 1;
+    filter: drop-shadow(0 6px 14px rgba(244, 114, 182, 0.45));
+}
+
+.bloom-hero-title {
+    margin: 0;
+    font-size: 1.7rem;
+    font-weight: 900;
+    color: #fef9c3;
+    letter-spacing: 0.04em;
+}
+
+.bloom-hero-sub {
+    margin: -4px 0 2px;
+    font-size: 0.85rem;
+    color: #86efac;
+    font-weight: 700;
+}
+
+.bloom-progress-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 14px;
+    border-radius: 999px;
+    background: rgba(22, 163, 74, 0.25);
+    border: 1px solid rgba(134, 239, 172, 0.45);
+    color: #dcfce7;
+    font-size: 0.84rem;
+    font-weight: 800;
+}
+
+.bloom-hero-desc {
+    margin: 4px 0 8px;
+    font-size: 0.88rem;
+    line-height: 1.55;
+    color: #cbd5e1;
+    max-width: 310px;
+}
+
+.bloom-home-actions {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.bloom-home-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+/* Buttons (explicit specificity over theme.css mobile button rules) */
+body.bloom-page .container.bloom-app button.bloom-btn-primary,
+body.bloom-page .container.bloom-app button.bloom-btn-soft,
+body.bloom-page .container.bloom-app button.bloom-btn-danger {
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 12px 14px !important;
+    border-radius: 13px;
+    font-size: 0.94rem;
+    font-weight: 800;
+    cursor: pointer;
+    border: none;
+    box-shadow: none;
+    transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+body.bloom-page .container.bloom-app button.bloom-btn-primary {
+    background: linear-gradient(135deg, #22c55e, #15803d);
+    color: #f0fdf4;
+    box-shadow: 0 6px 18px rgba(22, 163, 74, 0.38);
+}
+
+body.bloom-page .container.bloom-app button.bloom-btn-soft {
+    background: rgba(51, 65, 85, 0.88);
+    color: #e2e8f0;
+    border: 1px solid rgba(148, 163, 184, 0.32);
+}
+
+body.bloom-page .container.bloom-app button.bloom-btn-danger {
+    background: rgba(190, 18, 60, 0.25);
+    color: #fda4af;
+    border: 1px solid rgba(251, 113, 133, 0.45);
+}
+
+/* Game View */
+.bloom-game-view {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.bloom-top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: rgba(30, 41, 59, 0.85);
+    border: 1px solid rgba(134, 239, 172, 0.26);
+    border-radius: 14px;
+    padding: 7px 10px;
+}
+
+.bloom-level-meta {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+
+.bloom-level-badge {
+    flex-shrink: 0;
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    color: #ffffff;
+    font-size: 0.78rem;
+    font-weight: 900;
+    padding: 3px 9px;
+    border-radius: 999px;
+}
+
+.bloom-stage-title {
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: #fef3c7;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bloom-top-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.bloom-remain-badge {
+    background: rgba(20, 83, 45, 0.55);
+    border: 1px solid rgba(134, 239, 172, 0.4);
+    color: #bbf7d0;
+    font-size: 0.82rem;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+body.bloom-page .container.bloom-app button.bloom-icon-btn {
+    width: auto;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 5px 8px !important;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    background: rgba(51, 65, 85, 0.85);
+    color: #f8fafc;
+    font-size: 0.9rem;
+    line-height: 1;
+    box-shadow: none;
+    cursor: pointer;
+}
+
+/* Garden Board Stage */
+.bloom-stage-shell {
+    position: relative;
+    width: 100%;
+    box-sizing: border-box;
+    max-width: min(390px, calc(100dvh - 255px));
+    aspect-ratio: 1 / 1;
+    margin: 0 auto;
+    border-radius: 20px;
+    overflow: hidden;
+    border: 3px solid #65a30d;
+    background: linear-gradient(180deg, #f7fee7, #ecfccb 55%, #d9f99d);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42), inset 0 0 0 2px rgba(255, 255, 255, 0.55);
+}
+
+.bloom-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: pointer;
+}
+
+/* Floating Above-Finger Area Preview Pill */
+.bloom-drag-pill {
+    position: absolute;
+    z-index: 6;
+    transform: translate(-50%, -100%);
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 0.88rem;
+    font-weight: 900;
+    white-space: nowrap;
+    pointer-events: none;
+    color: #ffffff;
+    background: rgba(30, 41, 59, 0.92);
+    border: 2px solid #facc15;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32);
+    transition: background 0.1s ease, border-color 0.1s ease;
+}
+
+.bloom-drag-pill[hidden] {
+    display: none;
+}
+
+.bloom-drag-pill.is-exact {
+    background: #16a34a;
+    border-color: #dcfce7;
+}
+
+.bloom-drag-pill.is-error {
+    background: #dc2626;
+    border-color: #fecaca;
+}
+
+.bloom-status-msg {
+    margin: 0;
+    text-align: center;
+    font-size: 0.82rem;
+    line-height: 1.38;
+    color: #cbd5e1;
+    min-height: 1.4em;
+}
+
+/* Bottom Dock */
+.bloom-dock {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+body.bloom-page .container.bloom-app button.bloom-dock-btn {
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 8px 6px !important;
+    border-radius: 13px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(30, 41, 59, 0.92);
+    color: #f8fafc;
+    box-shadow: none;
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+body.bloom-page .container.bloom-app button.bloom-btn-hint {
+    background: linear-gradient(180deg, rgba(202, 138, 4, 0.34), rgba(30, 41, 59, 0.94));
+    border-color: rgba(250, 204, 21, 0.45);
+}
+
+.bloom-dock-btn .dock-icon {
+    font-size: 1.15rem;
+    line-height: 1;
+}
+
+.bloom-dock-btn .dock-label {
+    font-size: 0.76rem;
+    font-weight: 700;
+}
+
+/* Modals */
+.bloom-modal,
+.bloom-overlay-modal {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    background: rgba(15, 23, 42, 0.76);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.bloom-overlay-modal {
+    position: fixed;
+    z-index: 50;
+}
+
+.bloom-modal[hidden],
+.bloom-overlay-modal[hidden] {
+    display: none;
+}
+
+.bloom-modal-card {
+    width: 100%;
+    max-width: 330px;
+    background: linear-gradient(180deg, #1e293b, #0f172a);
+    border: 2px solid rgba(134, 239, 172, 0.45);
+    border-radius: 18px;
+    padding: 20px 18px;
+    text-align: center;
+    color: #f8fafc;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+
+.bloom-levels-card {
+    max-width: 380px;
+    max-height: 82dvh;
+    display: flex;
+    flex-direction: column;
+}
+
+.bloom-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.bloom-modal-header h2,
+.bloom-modal-card h2 {
+    margin: 0;
+    font-size: 1.15rem;
+}
+
+body.bloom-page .container.bloom-app button.bloom-close-btn {
+    width: auto;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 4px 9px !important;
+    border-radius: 8px;
+    background: rgba(51, 65, 85, 0.85);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    font-size: 0.9rem;
+    box-shadow: none;
+    cursor: pointer;
+}
+
+.bloom-modal-emoji {
+    font-size: 2.3rem;
+    margin-bottom: 6px;
+}
+
+.bloom-modal-sub {
+    margin: 6px 0 14px;
+    font-size: 0.86rem;
+    color: #cbd5e1;
+}
+
+.bloom-modal-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* Level Grid */
+.bloom-level-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    overflow-y: auto;
+    padding: 2px;
+}
+
+body.bloom-page .container.bloom-app button.bloom-level-tile {
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 8px 4px !important;
+    border-radius: 11px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(30, 41, 59, 0.9);
+    color: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-size: 0.84rem;
+    font-weight: 800;
+    box-shadow: none;
+    cursor: pointer;
+}
+
+body.bloom-page .container.bloom-app button.bloom-level-tile.is-cleared {
+    background: linear-gradient(180deg, rgba(22, 163, 74, 0.35), rgba(30, 41, 59, 0.94));
+    border-color: rgba(134, 239, 172, 0.55);
+}
+
+body.bloom-page .container.bloom-app button.bloom-level-tile.is-current {
+    border-color: #facc15;
+    box-shadow: 0 0 10px rgba(250, 204, 21, 0.45);
+}
+
+body.bloom-page .container.bloom-app button.bloom-level-tile:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+}
+
+/* Settings */
+.bloom-setting-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.bloom-setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(30, 41, 59, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.bloom-setting-row input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    accent-color: #22c55e;
+    cursor: pointer;
+}
+
+@media (max-width: 480px) {
+    .bloom-page .container.bloom-app {
+        padding: 6px 10px 10px;
+        gap: 6px;
+    }
+    .bloom-stage-shell {
+        max-width: min(358px, calc(100dvh - 250px));
+    }
+}

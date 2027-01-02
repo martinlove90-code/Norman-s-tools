@@ -1,5 +1,5 @@
-/* Service Worker for 安姆的專屬控制台 (Norman's Tools) v4.5 */
-const CACHE_VERSION = 'norman-tools-v4.5';
+/* Service Worker for 安姆的專屬控制台 (Norman's Tools) v4.6 */
+const CACHE_VERSION = 'norman-tools-v4.6';
 const CORE_ASSETS = [
     './',
     './index.html',
@@ -33,6 +33,11 @@ const CORE_ASSETS = [
     './suika-engine.js',
     './suika-art.js',
     './suika-ui.js',
+    './BlockBloom.html',
+    './block-bloom.css',
+    './block-bloom-engine.js',
+    './block-bloom-levels.js',
+    './block-bloom-ui.js',
     './CurrencyConverter.html',
     './currency-converter.js',
     './SplitBill.html',
