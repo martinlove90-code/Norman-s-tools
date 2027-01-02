@@ -111,7 +111,7 @@ const BlockBloomLevels = (() => {
             index: 7,
             title: '單行花道',
             stageLabel: '理解箭頭',
-            tip: '箭頭方塊只能沿著箭頭方向走一直線喔！',
+            tip: '箭頭方塊需往箭頭方向延伸（例如 ← 可往左、左上或左下拉出矩形）！',
             rows: 4,
             cols: 4,
             holes: [],

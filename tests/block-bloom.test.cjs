@@ -108,3 +108,27 @@ test('BlockBloom spec checklist 5 & 6: all 30 levels are 100% solver-verified, e
         assert.ok(html.includes(`id="${id}"`), `Missing DOM id="${id}" in BlockBloom.html`);
     }
 });
+
+test('BlockBloom arrow blocks allow directional half-plane 2D rectangles (e.g. left allows left, top-left, bottom-left) while rejecting opposite or orthogonal-only drags', () => {
+    const lv = {
+        id: 'test-halfplane',
+        rows: 5,
+        cols: 5,
+        holes: [],
+        rocks: [],
+        blocks: [
+            { id: 'L', row: 3, col: 4, area: 4, direction: 'left' }
+        ]
+    };
+    const state = BlockBloomEngine.createLevelState(lv);
+
+    // Straight left (1x4 -> 3,1), top-left (2x2 -> 2,3), bottom-left (2x2 -> 4,3) are ALL valid!
+    assert.equal(BlockBloomEngine.evaluateDrag(state, 'L', 3, 1).valid, true);
+    assert.equal(BlockBloomEngine.evaluateDrag(state, 'L', 2, 3).valid, true);
+    assert.equal(BlockBloomEngine.evaluateDrag(state, 'L', 4, 3).valid, true);
+
+    // Opposite right (2x2 -> 4,5) and pure vertical (2x1 / 4x1 on col 4) are rejected!
+    assert.equal(BlockBloomEngine.evaluateDrag(state, 'L', 4, 5).status, 'wrong_dir');
+    assert.equal(BlockBloomEngine.evaluateDrag(state, 'L', 1, 4).status, 'wrong_dir');
+    assert.equal(BlockBloomEngine.evaluateDrag(state, 'L', 5, 4).status, 'wrong_dir');
+});

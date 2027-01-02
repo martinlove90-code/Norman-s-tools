@@ -88,16 +88,16 @@ const BlockBloomEngine = (() => {
         const width = maxC - minC + 1;
         const area = height * width;
 
-        // Check arrow direction constraint
+        // Check arrow direction constraint (allows straight line OR 2D rectangle extending toward the arrow's half-plane)
         let directionError = false;
         if (block.direction === 'right') {
-            if (endRow !== startR || endCol < startC) directionError = true;
+            if (endCol < startC || (endCol === startC && endRow !== startR)) directionError = true;
         } else if (block.direction === 'left') {
-            if (endRow !== startR || endCol > startC) directionError = true;
+            if (endCol > startC || (endCol === startC && endRow !== startR)) directionError = true;
         } else if (block.direction === 'down') {
-            if (endCol !== startC || endRow < startR) directionError = true;
+            if (endRow < startR || (endRow === startR && endCol !== startC)) directionError = true;
         } else if (block.direction === 'up') {
-            if (endCol !== startC || endRow > startR) directionError = true;
+            if (endRow > startR || (endRow === startR && endCol !== startC)) directionError = true;
         }
 
         // Build occupied map of other remaining blocks
@@ -150,35 +150,10 @@ const BlockBloomEngine = (() => {
     function findValidMovesForBlock(state, block) {
         const moves = [];
         const area = block.area;
-        const dirs = block.direction;
-
-        if (dirs === 'right') {
-            const endC = block.col + area - 1;
-            const ev = evaluateDrag(state, block.id, block.row, endC);
-            if (ev.valid) moves.push({ blockId: block.id, endRow: block.row, endCol: endC, eval: ev });
-            return moves;
-        }
-        if (dirs === 'left') {
-            const endC = block.col - area + 1;
-            const ev = evaluateDrag(state, block.id, block.row, endC);
-            if (ev.valid) moves.push({ blockId: block.id, endRow: block.row, endCol: endC, eval: ev });
-            return moves;
-        }
-        if (dirs === 'down') {
-            const endR = block.row + area - 1;
-            const ev = evaluateDrag(state, block.id, endR, block.col);
-            if (ev.valid) moves.push({ blockId: block.id, endRow: endR, endCol: block.col, eval: ev });
-            return moves;
-        }
-        if (dirs === 'up') {
-            const endR = block.row - area + 1;
-            const ev = evaluateDrag(state, block.id, endR, block.col);
-            if (ev.valid) moves.push({ blockId: block.id, endRow: endR, endCol: block.col, eval: ev });
-            return moves;
-        }
-
-        // 'any': enumerate all factor pairs (h, w) where h * w === area across all 4 quadrants
         const seen = new Set();
+
+        // Enumerate all factor pairs (h, w) where h * w === area across all 4 quadrants;
+        // evaluateDrag enforces directional half-plane, bounds, and obstacle constraints.
         for (let h = 1; h <= area; h++) {
             if (area % h !== 0) continue;
             const w = area / h;
